@@ -11,6 +11,7 @@ import {
     addReaction,
     createOrGetChat
 } from '../services/firebaseService';
+import { markChatAsRead } from '../services/messageNotificationService';
 import { getUserProfile, getDisplayName } from '../services/profileService';
 import { getIPFSUrl } from '../config/pinata';
 import NewChatModal from '../components/NewChatModal';
@@ -90,13 +91,20 @@ const Messages = () => {
                 // Only scroll if new messages were added (not just updated)
                 if (messagesData.length > prevMessages.length) {
                     setTimeout(scrollToBottom, 100);
+                    
+                    // Mark chat as read when new messages arrive in the selected chat
+                    if (account && selectedChat.id) {
+                        markChatAsRead(account, selectedChat.id).catch(err => 
+                            console.error('Error marking chat as read:', err)
+                        );
+                    }
                 }
                 return messagesData;
             });
         });
 
         return () => unsubscribe();
-    }, [selectedChat]);
+    }, [selectedChat, account]);
 
     // Subscribe to online status of chat participants
     useEffect(() => {
@@ -378,7 +386,15 @@ const Messages = () => {
                                     return (
                                         <div
                                             key={chat.id}
-                                            onClick={() => setSelectedChat(chat)}
+                                            onClick={() => {
+                                                setSelectedChat(chat);
+                                                // Mark chat as read when selected
+                                                if (account && chat.id) {
+                                                    markChatAsRead(account, chat.id).catch(err => 
+                                                        console.error('Error marking chat as read:', err)
+                                                    );
+                                                }
+                                            }}
                                             className={`flex items-center space-x-3 p-4 cursor-pointer transition-colors ${selectedChat?.id === chat.id
                                                 ? 'bg-white/10'
                                                 : 'hover:bg-white/5'

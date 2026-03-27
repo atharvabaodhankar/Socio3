@@ -1,15 +1,36 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useWeb3 } from '../context/Web3Context';
 import { useTipNotifications } from '../hooks/useTipNotifications';
+import { useUnreadMessages } from '../hooks/useUnreadMessages';
+import { subscribeToMyChats } from '../services/firebaseService';
 import ConnectWalletButton from './ConnectWalletButton';
 import SearchModal from './SearchModal';
 
 const Navbar = () => {
   const location = useLocation();
-  const { isConnected } = useWeb3();
+  const { isConnected, account } = useWeb3();
   const { unreadCount } = useTipNotifications();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [chats, setChats] = useState([]);
+  
+  // Subscribe to user's chats for unread message tracking
+  useEffect(() => {
+    if (!account) {
+      setChats([]);
+      return;
+    }
+
+    const unsubscribe = subscribeToMyChats(account, (chatsData) => {
+      setChats(chatsData);
+    }, (error) => {
+      console.error('[Navbar] Error subscribing to chats:', error);
+    });
+
+    return () => unsubscribe();
+  }, [account]);
+
+  const { unreadCount: unreadMessagesCount } = useUnreadMessages(account, chats);
 
   // Keyboard shortcut for search (Ctrl+K)
   React.useEffect(() => {
@@ -119,6 +140,14 @@ const Navbar = () => {
                     {unreadCount > 9 ? '9+' : unreadCount}
                   </div>
                 )}
+                
+                {item.path === '/messages' && unreadMessagesCount > 0 && (
+                  <div className={`absolute top-1 transition-all duration-300 bg-red-500 text-white text-[10px] min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center border-2 z-10 ${
+                    item.path === location.pathname ? 'border-white/20' : 'border-black'
+                  } right-1 group-hover:right-3`}>
+                    {unreadMessagesCount > 9 ? '9+' : unreadMessagesCount}
+                  </div>
+                )}
               </Link>
             ))}
           </div>
@@ -151,6 +180,11 @@ const Navbar = () => {
                 {item.path === '/profile' && unreadCount > 0 && (
                   <span className="absolute top-2 right-2 bg-red-500 text-white text-[10px] min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center border-2 border-black">
                     {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
+                {item.path === '/messages' && unreadMessagesCount > 0 && (
+                  <span className="absolute top-2 right-2 bg-red-500 text-white text-[10px] min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center border-2 border-black">
+                    {unreadMessagesCount > 9 ? '9+' : unreadMessagesCount}
                   </span>
                 )}
               </Link>

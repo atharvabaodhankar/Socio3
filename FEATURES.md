@@ -254,7 +254,10 @@ Complete documentation of all features available in the Socio3 decentralized soc
 **Chat Features:**
 - Chat list with recent conversations
 - Last message preview
-- Unread message indicators
+- Unread message indicators (red badge with count)
+- Real-time unread count updates
+- Automatic mark as read when viewing chat
+- Notification badges on Messages icon (desktop & mobile)
 - Online status badges
 - Profile picture in chat
 - Navigate to user profile from chat
@@ -545,8 +548,10 @@ Complete documentation of all features available in the Socio3 decentralized soc
 - Like notifications
 - Comment notifications
 - Report notifications
+- Unread message notifications (red badge)
 - Real-time updates
-- Notification badges
+- Notification badges on navigation icons
+- Badge count display (1-9 or 9+)
 
 ### Accessibility
 - Keyboard navigation
@@ -677,6 +682,8 @@ Complete documentation of all features available in the Socio3 decentralized soc
 - Instant notifications
 - Real-time comments
 - Live like counts
+- Unread message tracking
+- Automatic read status updates
 
 ### Error Recovery
 - Automatic retries
@@ -724,6 +731,7 @@ Complete documentation of all features available in the Socio3 decentralized soc
 ✅ Follow/unfollow users
 ✅ ETH tipping system
 ✅ Real-time messaging
+✅ Unread message notifications
 ✅ Content discovery (Explore, Search)
 ✅ Community reporting
 ✅ Automatic moderation
