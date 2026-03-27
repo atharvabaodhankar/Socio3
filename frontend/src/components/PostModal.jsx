@@ -652,7 +652,7 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
                         >
                           {getDisplayName(comment.userAddress)}
                         </span>
-                        {comment.text}
+                        {comment.comment}
                       </p>
                       {comment.timestamp && (
                         <p className="text-gray-400 text-xs mt-1">

@@ -21,7 +21,7 @@ export const likePost = async (userAddress, postId, postAuthor, postData = {}) =
     
     const likedPostDocument = {
       userAddress: userAddress.toLowerCase(),
-      postId: postId,
+      postId: String(postId),
       postAuthor: postAuthor.toLowerCase(),
       postCaption: postData.caption || '',
       postImageUrl: postData.imageUrl || '',
@@ -43,7 +43,7 @@ export const unlikePost = async (userAddress, postId) => {
     const q = query(
       likedPostsRef,
       where('userAddress', '==', userAddress.toLowerCase()),
-      where('postId', '==', postId)
+      where('postId', '==', String(postId))
     );
 
     const querySnapshot = await getDocs(q);
@@ -68,7 +68,7 @@ export const isPostLiked = async (userAddress, postId) => {
     const q = query(
       likedPostsRef,
       where('userAddress', '==', userAddress.toLowerCase()),
-      where('postId', '==', postId),
+      where('postId', '==', String(postId)),
       limit(1)
     );
 
@@ -131,7 +131,7 @@ export const getPostLikeCount = async (postId) => {
     const likedPostsRef = collection(db, LIKED_POSTS_COLLECTION);
     const q = query(
       likedPostsRef,
-      where('postId', '==', postId)
+      where('postId', '==', String(postId))
     );
 
     const querySnapshot = await getDocs(q);

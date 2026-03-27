@@ -629,7 +629,7 @@ const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
                   >
                     {getDisplayName(comment.userAddress)}
                   </span>
-                  {comment.text}
+                  {comment.comment}
                 </p>
               </div>
             ))}

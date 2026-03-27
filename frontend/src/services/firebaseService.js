@@ -43,15 +43,18 @@ export const likePost = async (postId, userAddress) => {
   }
 
   try {
+    // Convert postId to string to ensure Firebase compatibility
+    const postIdStr = String(postId);
+    
     // Add like document
     await addDoc(collection(db, LIKES_COLLECTION), {
-      postId,
+      postId: postIdStr,
       userAddress: userAddress.toLowerCase(),
       timestamp: serverTimestamp()
     });
 
     // Update post stats
-    const postStatsRef = doc(db, POST_STATS_COLLECTION, postId);
+    const postStatsRef = doc(db, POST_STATS_COLLECTION, postIdStr);
     const postStatsDoc = await getDoc(postStatsRef);
 
     if (postStatsDoc.exists()) {
@@ -66,7 +69,7 @@ export const likePost = async (postId, userAddress) => {
       });
     }
 
-    console.log(`[Firebase] Liked post ${postId}`);
+    console.log(`[Firebase] Liked post ${postIdStr}`);
   } catch (error) {
     console.error('Error liking post:', error);
     throw error;
@@ -80,10 +83,13 @@ export const unlikePost = async (postId, userAddress) => {
   }
 
   try {
+    // Convert postId to string to ensure Firebase compatibility
+    const postIdStr = String(postId);
+    
     // Find and delete the like document
     const likesQuery = query(
       collection(db, LIKES_COLLECTION),
-      where('postId', '==', postId),
+      where('postId', '==', postIdStr),
       where('userAddress', '==', userAddress.toLowerCase())
     );
 
@@ -97,12 +103,12 @@ export const unlikePost = async (postId, userAddress) => {
     await batch.commit();
 
     // Update post stats
-    const postStatsRef = doc(db, POST_STATS_COLLECTION, postId);
+    const postStatsRef = doc(db, POST_STATS_COLLECTION, postIdStr);
     await setDoc(postStatsRef, {
       likeCount: increment(-1)
     }, { merge: true });
 
-    console.log(`[Firebase] Unliked post ${postId}`);
+    console.log(`[Firebase] Unliked post ${postIdStr}`);
   } catch (error) {
     console.error('Error unliking post:', error);
     throw error;
@@ -115,9 +121,12 @@ export const isPostLiked = async (postId, userAddress) => {
   }
 
   try {
+    // Convert postId to string to ensure Firebase compatibility
+    const postIdStr = String(postId);
+    
     const likesQuery = query(
       collection(db, LIKES_COLLECTION),
-      where('postId', '==', postId),
+      where('postId', '==', postIdStr),
       where('userAddress', '==', userAddress.toLowerCase()),
       limit(1)
     );
@@ -136,7 +145,7 @@ export const getPostLikeCount = async (postId) => {
   }
 
   try {
-    const postStatsRef = doc(db, POST_STATS_COLLECTION, postId);
+    const postStatsRef = doc(db, POST_STATS_COLLECTION, String(postId));
     const postStatsDoc = await getDoc(postStatsRef);
 
     if (postStatsDoc.exists()) {
@@ -157,15 +166,18 @@ export const addComment = async (postId, userAddress, comment) => {
   }
 
   try {
+    // Convert postId to string to ensure Firebase compatibility
+    const postIdStr = String(postId);
+    
     await addDoc(collection(db, COMMENTS_COLLECTION), {
-      postId,
+      postId: postIdStr,
       userAddress: userAddress.toLowerCase(),
       comment,
       timestamp: serverTimestamp()
     });
 
     // Update post stats
-    const postStatsRef = doc(db, POST_STATS_COLLECTION, postId);
+    const postStatsRef = doc(db, POST_STATS_COLLECTION, postIdStr);
     const postStatsDoc = await getDoc(postStatsRef);
 
     if (postStatsDoc.exists()) {
@@ -180,7 +192,7 @@ export const addComment = async (postId, userAddress, comment) => {
       });
     }
 
-    console.log(`[Firebase] Added comment to post ${postId}`);
+    console.log(`[Firebase] Added comment to post ${postIdStr}`);
   } catch (error) {
     console.error('Error adding comment:', error);
     throw error;
@@ -195,7 +207,7 @@ export const getComments = async (postId) => {
   try {
     const commentsQuery = query(
       collection(db, COMMENTS_COLLECTION),
-      where('postId', '==', postId),
+      where('postId', '==', String(postId)),
       orderBy('timestamp', 'desc')
     );
 
@@ -224,7 +236,7 @@ export const subscribeToComments = (postId, callback) => {
 
   const commentsQuery = query(
     collection(db, COMMENTS_COLLECTION),
-    where('postId', '==', postId),
+    where('postId', '==', String(postId)),
     orderBy('timestamp', 'desc')
   );
 
@@ -246,7 +258,7 @@ export const getCommentCount = async (postId) => {
   }
 
   try {
-    const postStatsRef = doc(db, POST_STATS_COLLECTION, postId);
+    const postStatsRef = doc(db, POST_STATS_COLLECTION, String(postId));
     const postStatsDoc = await getDoc(postStatsRef);
 
     if (postStatsDoc.exists()) {
@@ -292,7 +304,7 @@ export const incrementShareCount = async (postId) => {
   }
 
   try {
-    const postStatsRef = doc(db, POST_STATS_COLLECTION, postId);
+    const postStatsRef = doc(db, POST_STATS_COLLECTION, String(postId));
     const postStatsDoc = await getDoc(postStatsRef);
 
     if (postStatsDoc.exists()) {
@@ -307,7 +319,7 @@ export const incrementShareCount = async (postId) => {
       });
     }
 
-    console.log(`[Firebase] Incremented share count for post ${postId}`);
+    console.log(`[Firebase] Incremented share count for post ${String(postId)}`);
   } catch (error) {
     console.error('Error incrementing share count:', error);
     throw error;

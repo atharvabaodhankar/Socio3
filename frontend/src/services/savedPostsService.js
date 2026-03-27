@@ -21,7 +21,7 @@ export const savePost = async (userAddress, postId, postAuthor, postData = {}) =
     
     const savedPostDocument = {
       userAddress: userAddress.toLowerCase(),
-      postId: postId,
+      postId: String(postId),
       postAuthor: postAuthor.toLowerCase(),
       postCaption: postData.caption || '',
       postImageUrl: postData.imageUrl || '',
@@ -43,7 +43,7 @@ export const unsavePost = async (userAddress, postId) => {
     const q = query(
       savedPostsRef,
       where('userAddress', '==', userAddress.toLowerCase()),
-      where('postId', '==', postId)
+      where('postId', '==', String(postId))
     );
 
     const querySnapshot = await getDocs(q);
@@ -68,7 +68,7 @@ export const isPostSaved = async (userAddress, postId) => {
     const q = query(
       savedPostsRef,
       where('userAddress', '==', userAddress.toLowerCase()),
-      where('postId', '==', postId),
+      where('postId', '==', String(postId)),
       limit(1)
     );
 
