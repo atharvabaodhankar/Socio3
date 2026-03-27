@@ -65,16 +65,15 @@ export const subscribeToUnreadCount = (userAddress, chatsData, callback) => {
     const unsubscribers = [];
     let unreadCounts = {};
     const lastReadCache = {}; // Cache to avoid repeated Firebase reads
+    let readyChats = new Set(); // Track which chats have loaded read status
+
+    const calculateTotal = () => {
+      const totalUnread = Object.values(unreadCounts).reduce((sum, count) => sum + count, 0);
+      callback(totalUnread);
+    };
 
     chatsData.forEach(chat => {
-      // Subscribe to messages in this chat's subcollection
-      const messagesRef = collection(db, 'chats', chat.id, 'messages');
-      const messagesQuery = query(
-        messagesRef,
-        orderBy('timestamp', 'desc')
-      );
-
-      // Also subscribe to read status changes for this chat
+      // Subscribe to read status FIRST to ensure it's loaded before counting messages
       const readStatusRef = doc(db, MESSAGE_READ_STATUS_COLLECTION, `${userAddress.toLowerCase()}_${chat.id}`);
       const readStatusUnsubscribe = onSnapshot(readStatusRef, (readDoc) => {
         if (readDoc.exists()) {
@@ -82,9 +81,22 @@ export const subscribeToUnreadCount = (userAddress, chatsData, callback) => {
         } else {
           lastReadCache[chat.id] = null;
         }
+        readyChats.add(chat.id);
       });
 
+      // Subscribe to messages in this chat's subcollection
+      const messagesRef = collection(db, 'chats', chat.id, 'messages');
+      const messagesQuery = query(
+        messagesRef,
+        orderBy('timestamp', 'desc')
+      );
+
       const messagesUnsubscribe = onSnapshot(messagesQuery, (snapshot) => {
+        // Wait for read status to be loaded before counting
+        if (!readyChats.has(chat.id)) {
+          return;
+        }
+
         // Use cached last read timestamp
         const lastReadTimestamp = lastReadCache[chat.id];
         
@@ -112,14 +124,11 @@ export const subscribeToUnreadCount = (userAddress, chatsData, callback) => {
         });
 
         unreadCounts[chat.id] = unreadInChat;
-        
-        // Calculate total unread count
-        const totalUnread = Object.values(unreadCounts).reduce((sum, count) => sum + count, 0);
-        callback(totalUnread);
+        calculateTotal();
       });
 
-      unsubscribers.push(messagesUnsubscribe);
       unsubscribers.push(readStatusUnsubscribe);
+      unsubscribers.push(messagesUnsubscribe);
     });
 
     // Return cleanup function
