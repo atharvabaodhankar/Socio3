@@ -51,7 +51,7 @@ const Profile = () => {
 
   // Fetch posts for this profile - ensure it updates when account changes
   const { posts, loading, error, refetch } = usePosts(profileAddress);
-  const { getFollowerCount, getFollowers, getFollowing } = useContracts();
+  const { getFollowerCount, getFollowers, getFollowing, socialContract } = useContracts();
   const { followerCount: liveFollowerCount } = useFollow(profileAddress);
 
   // Load user profile and tip stats
@@ -71,20 +71,20 @@ const Profile = () => {
     }
   }, [profileAddress, provider, account, isOwnProfile]); // Add account as dependency
 
-  // Separate effect to load following count
+  // Separate effect to load following count - use direct contract view function to avoid eth_getLogs RPC limits
   useEffect(() => {
-    if (profileAddress) {
+    if (profileAddress && socialContract) {
       const loadFollowingCount = async () => {
         try {
-          const following = await getFollowing(profileAddress);
-          setFollowingCount(following.length);
+          const count = await socialContract.getFollowingCount(profileAddress);
+          setFollowingCount(Number(count));
         } catch (error) {
           console.error('Error loading following count:', error);
         }
       };
       loadFollowingCount();
     }
-  }, [profileAddress, getFollowing]);
+  }, [profileAddress, socialContract]);
 
   const loadUserProfile = async () => {
     if (!profileAddress || !provider) {

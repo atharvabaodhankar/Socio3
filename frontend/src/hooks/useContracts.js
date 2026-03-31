@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { ethers } from 'ethers';
 import { useWeb3 } from '../context/Web3Context';
 import { 
   CONTRACT_ADDRESSES, 
   POST_CONTRACT_ABI, 
-  SOCIAL_CONTRACT_ABI 
+  SOCIAL_CONTRACT_ABI,
+  DEPLOYMENT_BLOCK
 } from '../config/contracts';
 
 export const useContracts = () => {
@@ -272,7 +273,49 @@ export const useContracts = () => {
     }
   };
 
-  const getFollowers = async (userAddress) => {
+  // Helper for safety with large block ranges on some RPCs (Adaptive version)
+  const queryFilterChunked = useCallback(async (contract, filter, fromBlock) => {
+    if (!provider) return [];
+    
+    try {
+      const latestBlock = await provider.getBlockNumber();
+      // Start fresh each call - don't carry over degraded chunk size from previous failures
+      let CHUNK_SIZE = 500;
+      let allLogs = [];
+      
+      let currentFrom = fromBlock;
+      while (currentFrom <= latestBlock) {
+        const currentTo = Math.min(currentFrom + CHUNK_SIZE - 1, latestBlock);
+        
+        try {
+          console.log(`[queryFilterChunked] Fetching logs from ${currentFrom} to ${currentTo}`);
+          const logs = await contract.queryFilter(filter, currentFrom, currentTo);
+          allLogs = [...allLogs, ...logs];
+          currentFrom = currentTo + 1;
+          
+          // Small delay to prevent hitting rate limits
+          if (currentFrom <= latestBlock) {
+            await new Promise(resolve => setTimeout(resolve, 100));
+          }
+        } catch (error) {
+          // If we hit a block range limit, try halving the chunk size
+          const errorMsg = (error.message || "").toLowerCase();
+          if ((errorMsg.includes("block range") || errorMsg.includes("limit") || errorMsg.includes("-32603") || errorMsg.includes("range exceeds")) && CHUNK_SIZE > 10) {
+            console.warn(`[queryFilterChunked] Range limit hit, retrying with smaller chunks (halving from ${CHUNK_SIZE})`);
+            CHUNK_SIZE = Math.max(10, Math.floor(CHUNK_SIZE / 2));
+            continue;
+          }
+          throw error;
+        }
+      }
+      return allLogs;
+    } catch (err) {
+      console.error('[queryFilterChunked] Fatal Error:', err);
+      return [];
+    }
+  }, [provider]);
+
+  const getFollowers = useCallback(async (userAddress) => {
     if (!socialContract) return [];
     
     try {
@@ -281,8 +324,8 @@ export const useContracts = () => {
       const unfollowFilter = socialContract.filters.UserUnfollowed(null, userAddress);
       
       const [followEvents, unfollowEvents] = await Promise.all([
-        socialContract.queryFilter(followFilter),
-        socialContract.queryFilter(unfollowFilter)
+        queryFilterChunked(socialContract, followFilter, DEPLOYMENT_BLOCK),
+        queryFilterChunked(socialContract, unfollowFilter, DEPLOYMENT_BLOCK)
       ]);
 
       // Combine and sort events by block number and log index
@@ -309,9 +352,9 @@ export const useContracts = () => {
       console.error('Error getting followers:', error);
       return [];
     }
-  };
+  }, [socialContract, queryFilterChunked]);
 
-  const getFollowing = async (userAddress) => {
+  const getFollowing = useCallback(async (userAddress) => {
     if (!socialContract) return [];
     
     try {
@@ -320,8 +363,8 @@ export const useContracts = () => {
       const unfollowFilter = socialContract.filters.UserUnfollowed(userAddress, null);
       
       const [followEvents, unfollowEvents] = await Promise.all([
-        socialContract.queryFilter(followFilter),
-        socialContract.queryFilter(unfollowFilter)
+        queryFilterChunked(socialContract, followFilter, DEPLOYMENT_BLOCK),
+        queryFilterChunked(socialContract, unfollowFilter, DEPLOYMENT_BLOCK)
       ]);
 
       // Combine and sort events
@@ -348,7 +391,7 @@ export const useContracts = () => {
       console.error('Error getting following:', error);
       return [];
     }
-  };
+  }, [socialContract, queryFilterChunked]);
 
   return {
     postContract,

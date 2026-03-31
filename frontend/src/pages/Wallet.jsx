@@ -10,7 +10,7 @@ import {
   copyToClipboard,
   getWelcomeGiftStatus
 } from "../services/walletService";
-import { requestTestETHAdmin } from "../services/faucetService";
+import { requestTestPOLAdmin } from "../services/faucetService";
 
 const Wallet = () => {
   const navigate = useNavigate();
@@ -97,19 +97,19 @@ const Wallet = () => {
     setFaucetMessage('');
     
     try {
-      const result = await requestTestETHAdmin(account);
+      const result = await requestTestPOLAdmin(account);
       
       if (result.success) {
-        setFaucetMessage('✅ Successfully received 0.005 ETH! Refreshing balance...');
+        setFaucetMessage('✅ Successfully received 0.005 POL! Refreshing balance...');
         setTimeout(() => {
           fetchBalance();
           setFaucetMessage('');
         }, 3000);
       } else {
-        setFaucetMessage(`❌ ${result.error || 'Failed to request ETH. Please try again later.'}`);
+        setFaucetMessage(`❌ ${result.error || 'Failed to request POL. Please try again later.'}`);
       }
     } catch (error) {
-      setFaucetMessage(`❌ ${error.message || 'Failed to request ETH'}`);
+      setFaucetMessage(`❌ ${error.message || 'Failed to request POL'}`);
     } finally {
       setRequestingFaucet(false);
     }
@@ -179,7 +179,7 @@ const Wallet = () => {
             ) : (
               <>
                 <div className="text-5xl font-bold text-white mb-2">
-                  {parseFloat(balance).toFixed(4)} <span className="text-3xl text-white/60">ETH</span>
+                  {parseFloat(balance).toFixed(4)} <span className="text-3xl text-white/60">POL</span>
                 </div>
                 <div className="text-xl text-white/60">
                   ≈ ${(parseFloat(balance) * 2000).toFixed(2)} USD
@@ -196,10 +196,10 @@ const Wallet = () => {
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
               </svg>
-              <span>View on Etherscan</span>
+              <span>View on Explorer</span>
             </button>
             
-            {parseFloat(balance) < 0.01 && (
+            {parseFloat(balance) < 0.1 && (
               <button
                 onClick={handleRequestFaucet}
                 disabled={requestingFaucet}
@@ -215,7 +215,7 @@ const Wallet = () => {
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1" />
                     </svg>
-                    <span>Request Test ETH</span>
+                    <span>Request Test POL</span>
                   </>
                 )}
               </button>
@@ -274,7 +274,7 @@ const Wallet = () => {
             </div>
           </div>
           <div className="text-2xl font-bold text-white mb-1">
-            {loading ? '...' : tipStats.totalReceived} ETH
+            {loading ? '...' : tipStats.totalReceived} POL
           </div>
           <div className="text-sm text-white/60">Tips Received</div>
           <div className="text-xs text-white/40 mt-1">{tipStats.receivedCount} transactions</div>
@@ -289,7 +289,7 @@ const Wallet = () => {
             </div>
           </div>
           <div className="text-2xl font-bold text-white mb-1">
-            {loading ? '...' : tipStats.totalSent} ETH
+            {loading ? '...' : tipStats.totalSent} POL
           </div>
           <div className="text-sm text-white/60">Tips Sent</div>
           <div className="text-xs text-white/40 mt-1">{tipStats.sentCount} transactions</div>
@@ -319,7 +319,7 @@ const Wallet = () => {
             </div>
           </div>
           <div className={`text-2xl font-bold mb-1 ${netBalance >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-            {loading ? '...' : `${netBalance >= 0 ? '+' : ''}${netBalance.toFixed(4)}`} ETH
+            {loading ? '...' : `${netBalance >= 0 ? '+' : ''}${netBalance.toFixed(4)}`} POL
           </div>
           <div className="text-sm text-white/60">Net Tips</div>
           <div className="text-xs text-white/40 mt-1">Received - Sent</div>
@@ -338,7 +338,7 @@ const Wallet = () => {
             <div className="flex-1">
               <h3 className="text-lg font-semibold text-white mb-1">Welcome Gift Received! 🎉</h3>
               <p className="text-white/60 text-sm">
-                You received {welcomeGift.amount} ETH as a welcome gift to get started on Socio3
+                You received {welcomeGift.amount} POL as a welcome gift to get started on Socio3
               </p>
               {welcomeGift.txHash && (
                 <button
@@ -463,7 +463,7 @@ const Wallet = () => {
                     }`}
                   >
                     {tx.type === "received" ? "+" : "-"}
-                    {parseFloat(tx.amount).toFixed(4)} ETH
+                    {parseFloat(tx.amount).toFixed(4)} POL
                   </div>
                   <div className="text-sm text-white/60">
                     {formatRelativeTime(tx.timestamp)}
@@ -480,7 +480,7 @@ const Wallet = () => {
               onClick={() => window.open(getEtherscanLink(account), '_blank')}
               className="bg-white/10 hover:bg-white/20 border border-white/20 px-6 py-3 rounded-xl font-medium transition-colors text-white flex items-center justify-center space-x-2 mx-auto"
             >
-              <span>View All on Etherscan</span>
+              <span>View All on Explorer</span>
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
               </svg>

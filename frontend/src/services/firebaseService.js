@@ -350,14 +350,15 @@ export const getMultiplePostStats = async (postIds) => {
   }
 };
 
-// Welcome gift tracking functions
-export const hasReceivedWelcomeGift = async (userAddress) => {
+// Welcome gift tracking functions (Network aware with chainId)
+export const hasReceivedWelcomeGift = async (userAddress, chainId = 80002) => {
   if (!isFirebaseConfigured()) {
     return false;
   }
 
   try {
-    const userDocRef = doc(db, WELCOME_GIFTS_COLLECTION, userAddress.toLowerCase());
+    const docId = `${chainId}_${userAddress.toLowerCase()}`;
+    const userDocRef = doc(db, WELCOME_GIFTS_COLLECTION, docId);
     const userDoc = await getDoc(userDocRef);
     return userDoc.exists();
   } catch (error) {
@@ -366,38 +367,42 @@ export const hasReceivedWelcomeGift = async (userAddress) => {
   }
 };
 
-export const recordWelcomeGift = async (userAddress, txHash) => {
+export const recordWelcomeGift = async (userAddress, txHash, chainId = 80002) => {
   if (!isFirebaseConfigured()) {
     console.warn('Firebase not configured, skipping welcome gift record');
     return;
   }
 
   try {
-    const userDocRef = doc(db, WELCOME_GIFTS_COLLECTION, userAddress.toLowerCase());
+    const docId = `${chainId}_${userAddress.toLowerCase()}`;
+    const userDocRef = doc(db, WELCOME_GIFTS_COLLECTION, docId);
     await setDoc(userDocRef, {
       userAddress: userAddress.toLowerCase(),
+      chainId,
       txHash,
       timestamp: serverTimestamp(),
       giftSent: true
     });
 
-    console.log(`[Firebase] Recorded welcome gift for ${userAddress}`);
+    console.log(`[Firebase] Recorded welcome gift for ${userAddress} on chain ${chainId}`);
   } catch (error) {
     console.error('Error recording welcome gift:', error);
     throw error;
   }
 };
 
-export const recordFailedWelcomeGift = async (userAddress, error) => {
+export const recordFailedWelcomeGift = async (userAddress, error, chainId = 80002) => {
   if (!isFirebaseConfigured()) {
     console.warn('Firebase not configured, skipping failed gift record');
     return;
   }
 
   try {
-    const userDocRef = doc(db, WELCOME_GIFTS_COLLECTION, userAddress.toLowerCase());
+    const docId = `${chainId}_${userAddress.toLowerCase()}`;
+    const userDocRef = doc(db, WELCOME_GIFTS_COLLECTION, docId);
     await setDoc(userDocRef, {
       userAddress: userAddress.toLowerCase(),
+      chainId,
       error: error.message || String(error),
       timestamp: serverTimestamp(),
       giftSent: false

@@ -8,9 +8,9 @@ import {
   isUsernameAvailable 
 } from '../services/profileService';
 import { createUserMapping } from '../services/userMappingService';
-import { requestTestETHAdmin } from '../services/faucetService';
+import { requestTestPOLAdmin } from '../services/faucetService';
 import { markUserAsWelcomed } from '../services/firebaseService';
-import { checkUserNeedsETH } from '../services/faucetService';
+import { checkUserNeedsPOL } from '../services/faucetService';
 import LoadingModal from './LoadingModal';
 import SuccessModal from './SuccessModal';
 import ErrorModal from './ErrorModal';
@@ -41,28 +41,28 @@ const EditProfileModal = ({ isOpen, onClose, onProfileUpdate }) => {
   const [transactionHash, setTransactionHash] = useState('');
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [needsETH, setNeedsETH] = useState(false);
+  const [needsPOL, setNeedsPOL] = useState(false);
   const [checkingBalance, setCheckingBalance] = useState(false);
-  const [gettingETH, setGettingETH] = useState(false);
+  const [gettingPOL, setGettingPOL] = useState(false);
 
   // Load existing profile data when modal opens
   useEffect(() => {
     if (isOpen && account) {
       loadProfile();
-      checkETHBalance();
+      checkPOLBalance();
     }
   }, [isOpen, account]);
 
-  const checkETHBalance = async () => {
+  const checkPOLBalance = async () => {
     if (!provider || !account) return;
     
     try {
       setCheckingBalance(true);
-      const needsETH = await checkUserNeedsETH(provider, account);
-      setNeedsETH(needsETH);
+      const needsPOL = await checkUserNeedsPOL(provider, account);
+      setNeedsPOL(needsPOL);
     } catch (error) {
-      console.error('Error checking ETH balance:', error);
-      setNeedsETH(false);
+      console.error('Error checking POL balance:', error);
+      setNeedsPOL(false);
     } finally {
       setCheckingBalance(false);
     }
@@ -139,32 +139,32 @@ const EditProfileModal = ({ isOpen, onClose, onProfileUpdate }) => {
     }
   };
 
-  const handleGetETH = async () => {
+  const handleGetPOL = async () => {
     if (!account) return;
     
     try {
-      setGettingETH(true);
-      console.log('[GetETH] Requesting ETH for new user...');
+      setGettingPOL(true);
+      console.log('[GetPOL] Requesting POL for new user...');
       
-      const result = await requestTestETHAdmin(account);
+      const result = await requestTestPOLAdmin(account);
       
       if (result.success) {
-        console.log('[GetETH] ETH sent successfully:', result);
+        console.log('[GetPOL] POL sent successfully:', result);
         await markUserAsWelcomed(account, result);
-        setNeedsETH(false);
-        setSuccessMessage(`🎉 Great! We've sent you ${result.amount} ETH. You can now create your profile!`);
+        setNeedsPOL(false);
+        setSuccessMessage(`🎉 Great! We've sent you ${result.amount} POL. You can now create your profile!`);
         setShowSuccessModal(true);
       } else {
-        console.error('[GetETH] Failed to send ETH:', result.error);
-        setErrorMessage(`Failed to send ETH: ${result.error}`);
+        console.error('[GetPOL] Failed to send POL:', result.error);
+        setErrorMessage(`Failed to send POL: ${result.error}`);
         setShowErrorModal(true);
       }
     } catch (error) {
-      console.error('[GetETH] Error:', error);
-      setErrorMessage(`Error getting ETH: ${error.message}`);
+      console.error('[GetPOL] Error:', error);
+      setErrorMessage(`Error getting POL: ${error.message}`);
       setShowErrorModal(true);
     } finally {
-      setGettingETH(false);
+      setGettingPOL(false);
     }
   };
   const checkUsernameAvailability = async (username) => {
@@ -315,9 +315,9 @@ const EditProfileModal = ({ isOpen, onClose, onProfileUpdate }) => {
     setTransactionHash('');
     setSuccessMessage('');
     
-    // If this was an ETH gift, refresh balance check
-    if (needsETH) {
-      checkETHBalance();
+    // If this was an POL gift, refresh balance check
+    if (needsPOL) {
+      checkPOLBalance();
     } else {
       // If this was profile creation, close the modal
       onClose();
@@ -377,8 +377,8 @@ const EditProfileModal = ({ isOpen, onClose, onProfileUpdate }) => {
           <div className="flex justify-center items-center py-16">
             <div className="w-8 h-8 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
           </div>
-        ) : needsETH && !profileData.exists ? (
-          /* ETH Required Step - Matching Website Theme */
+        ) : needsPOL && !profileData.exists ? (
+          /* POL Required Step - Matching Website Theme */
           <div className="p-6">
             <div className="text-center mb-8">
               <div className="w-16 h-16 bg-white/10 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -388,11 +388,11 @@ const EditProfileModal = ({ isOpen, onClose, onProfileUpdate }) => {
               </div>
               
               <h3 className="text-xl font-semibold text-white mb-2">
-                ETH Required for Profile Creation
+                POL Required for Profile Creation
               </h3>
               
               <p className="text-white/60 text-sm max-w-md mx-auto">
-                You need ETH to pay for blockchain transactions. We'll send you free test ETH to get started.
+                You need POL to pay for blockchain transactions. We'll send you free test POL to get started.
               </p>
             </div>
             
@@ -400,11 +400,11 @@ const EditProfileModal = ({ isOpen, onClose, onProfileUpdate }) => {
               <div className="bg-white/5 border border-white/10 rounded-xl p-4">
                 <div className="flex items-center justify-between py-2">
                   <span className="text-white/60 text-sm">Gift Amount</span>
-                  <span className="text-white font-medium">0.005 ETH</span>
+                  <span className="text-white font-medium">0.5 POL</span>
                 </div>
                 <div className="flex items-center justify-between py-2">
                   <span className="text-white/60 text-sm">Network</span>
-                  <span className="text-white font-medium">Sepolia Testnet</span>
+                  <span className="text-white font-medium">Polygon Amoy Testnet</span>
                 </div>
                 <div className="flex items-center justify-between py-2">
                   <span className="text-white/60 text-sm">Your Address</span>
@@ -415,27 +415,27 @@ const EditProfileModal = ({ isOpen, onClose, onProfileUpdate }) => {
               </div>
               
               <button
-                onClick={handleGetETH}
-                disabled={gettingETH}
+                onClick={handleGetPOL}
+                disabled={gettingPOL}
                 className="w-full px-4 py-3 bg-white hover:bg-white/90 text-black rounded-xl font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center"
               >
-                {gettingETH ? (
+                {gettingPOL ? (
                   <>
                     <div className="animate-spin rounded-full h-4 w-4 border-2 border-black border-t-transparent mr-2"></div>
-                    Sending ETH...
+                    Sending POL...
                   </>
                 ) : (
                   <>
                     <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
                     </svg>
-                    Get Free ETH
+                    Get Free POL
                   </>
                 )}
               </button>
               
               <p className="text-white/40 text-xs text-center">
-                Free test ETH for Sepolia testnet only
+                Free test POL for Polygon Amoy testnet only
               </p>
             </div>
           </div>
@@ -574,7 +574,7 @@ const EditProfileModal = ({ isOpen, onClose, onProfileUpdate }) => {
         )}
 
         {/* Footer */}
-        {!needsETH || profileData.exists ? (
+        {!needsPOL || profileData.exists ? (
           <div className="flex items-center justify-end space-x-4 p-6 border-t border-white/10">
             <button
               onClick={onClose}

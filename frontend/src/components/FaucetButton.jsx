@@ -1,18 +1,18 @@
 import { useState } from 'react';
-import { requestTestETHAdmin } from '../services/faucetService';
+import { requestTestPOLAdmin } from '../services/faucetService';
 
 const FaucetButton = ({ userAddress, onSuccess }) => {
   const [isRequesting, setIsRequesting] = useState(false);
   const [result, setResult] = useState(null);
 
-  const handleRequestETH = async () => {
+  const handleRequestPOL = async () => {
     if (!userAddress) return;
     
     setIsRequesting(true);
     setResult(null);
     
     try {
-      const response = await requestTestETHAdmin(userAddress);
+      const response = await requestTestPOLAdmin(userAddress);
       setResult(response);
       
       if (response.success && onSuccess) {
@@ -32,8 +32,8 @@ const FaucetButton = ({ userAddress, onSuccess }) => {
     <div className="bg-gray-800 rounded-lg p-4 border border-gray-700">
       <div className="flex items-center justify-between mb-3">
         <div>
-          <h3 className="text-lg font-semibold text-white">Sepolia Faucet</h3>
-          <p className="text-sm text-gray-400">Get test ETH for transactions</p>
+          <h3 className="text-lg font-semibold text-white">Polygon Amoy Faucet</h3>
+          <p className="text-sm text-gray-400">Get test POL for transactions</p>
         </div>
         <div className="text-2xl">🚰</div>
       </div>
@@ -47,7 +47,7 @@ const FaucetButton = ({ userAddress, onSuccess }) => {
           {result.success ? (
             <div>
               <p className="text-green-400 text-sm font-medium">
-                ✅ Successfully received {result.amount} ETH!
+                ✅ Successfully received {result.amount} POL!
               </p>
               {result.explorerUrl && (
                 <a
@@ -69,7 +69,7 @@ const FaucetButton = ({ userAddress, onSuccess }) => {
       )}
       
       <button
-        onClick={handleRequestETH}
+        onClick={handleRequestPOL}
         disabled={isRequesting || !userAddress}
         className="w-full px-4 py-2 bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 text-white rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
       >
@@ -81,13 +81,13 @@ const FaucetButton = ({ userAddress, onSuccess }) => {
         ) : (
           <>
             <span className="mr-2">🎁</span>
-            Request Test ETH
+            Request Test POL
           </>
         )}
       </button>
       
       <p className="text-xs text-gray-500 mt-2 text-center">
-        Free Sepolia testnet ETH • 0.005 ETH per request
+        Free Polygon Amoy testnet POL • 0.5 POL per request
       </p>
     </div>
   );

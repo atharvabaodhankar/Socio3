@@ -1,11 +1,11 @@
 {
-  "network": "sepolia",
-  "chainId": "11155111",
-  "timestamp": "2026-01-20T10:29:11.631Z",
+  "network": "amoy",
+  "chainId": "80002",
+  "timestamp": "2026-03-31T14:43:51.205Z",
   "deployer": "0xF5CaF845421A21D2326f3bA04Fb99eD0F75B8465",
   "contracts": {
-    "PostContract": "0x5d5C1d313f580027204e04E8D4E3162f37A661CF",
-    "SocialContract": "0xedb788eb4c9D5B0919C9e9c81947B8417FF57788",
-    "ProfileContract": "0x314FBc86715eD6a8f07C775e775CD4E61CF903Df"
+    "PostContract": "0x7d5D39d99A29b56bF53E84720Dea05E553Ef05e4",
+    "SocialContract": "0x31586ddDC7d8fb5980460A4FA5297671ffeEFF0E",
+    "ProfileContract": "0x7593beA3aFEA055b66186cd4B9db6476D3F8aA6b"
   }
 }

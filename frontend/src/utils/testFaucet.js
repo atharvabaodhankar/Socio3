@@ -1,5 +1,5 @@
 // Test script for faucet functionality
-import { requestTestETHAdmin, checkFaucetStatus, checkUserNeedsETH } from '../services/faucetService';
+import { requestTestPOLAdmin, checkFaucetStatus, checkUserNeedsPOL } from '../services/faucetService';
 import { hasUserBeenWelcomed, markUserAsWelcomed, getWelcomeGiftHistory, getWelcomeGiftStats } from '../services/firebaseService';
 
 // Test the faucet service
@@ -21,7 +21,7 @@ export const testFaucetService = async () => {
     
     // Test 3: Test faucet request (commented out to avoid spam)
     console.log('3. Faucet request test - commented out to avoid spam');
-    // const result = await requestTestETHAdmin(testAddress);
+    // const result = await requestTestPOLAdmin(testAddress);
     // console.log('Faucet result:', result);
     
     console.log('✅ Faucet service tests completed');
@@ -56,7 +56,7 @@ export const testFirebaseWelcomeSystem = async () => {
     // Test 4: Mark user as welcomed (test only - don't actually mark)
     console.log('4. Testing markUserAsWelcomed (dry run)...');
     console.log('Would mark user as welcomed with test data');
-    // await markUserAsWelcomed(testAddress, { success: true, amount: '0.005 ETH', transactionHash: 'test' });
+    // await markUserAsWelcomed(testAddress, { success: true, amount: '0.5 POL', transactionHash: 'test' });
     
     console.log('✅ Firebase welcome gift system tests completed');
     

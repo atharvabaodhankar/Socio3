@@ -111,10 +111,10 @@ export const formatRelativeTime = (timestamp) => {
   return date.toLocaleDateString();
 };
 
-// Get Etherscan link for address
+// Get Explorer link for address
 export const getEtherscanLink = (address, type = 'address') => {
-  const network = 'sepolia'; // Change based on your network
-  return `https://${network}.etherscan.io/${type}/${address}`;
+  const baseUrl = 'https://amoy.polygonscan.com';
+  return `${baseUrl}/${type}/${address}`;
 };
 
 // Copy to clipboard helper

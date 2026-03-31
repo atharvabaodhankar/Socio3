@@ -25,7 +25,7 @@ contract PostContract {
     uint256 public postCount;
     
     // Configurable thresholds
-    uint256 public reportThreshold = 5; // Minimum reports needed
+    uint256 public reportThreshold = 10; // Minimum reports needed
     uint256 public reportToLikeRatio = 2; // Reports must be 2x likes to auto-remove
     address public owner;
     
@@ -157,6 +157,23 @@ contract PostContract {
         }
         
         return activePosts;
+    }
+
+    function getPostsPaginated(uint256 _offset, uint256 _limit)
+        public view returns (Post[] memory posts_, uint256 total) {
+        
+        total = postCount;
+        uint256 end = _offset + _limit > postCount ? postCount : _offset + _limit;
+        Post[] memory page = new Post[](_limit);
+        uint256 idx = 0;
+        
+        for (uint256 i = _offset + 1; i <= end; i++) {
+            if (!posts[i].isRemoved) {
+                page[idx] = posts[i];
+                idx++;
+            }
+        }
+        return (page, total);
     }
 
     function getPostsByAuthor(address _author) public view returns (Post[] memory) {
