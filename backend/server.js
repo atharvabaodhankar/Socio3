@@ -25,9 +25,10 @@ const PORT = process.env.PORT || 3001;
 // CORS — allow frontend origin only
 // In development: also allow localhost:5173 (Vite default)
 const allowedOrigins = [
-  process.env.FRONTEND_ORIGIN,           // production Vercel URL (socio3.vercel.app)
+  process.env.FRONTEND_ORIGIN,           // production Vercel URL
   'https://socio3.app',                   // custom domain
   'https://www.socio3.app',
+  'https://socio3.vercel.app',
   'http://localhost:5173',                // Vite dev server
   'http://localhost:3000',
 ].filter(Boolean);
@@ -36,12 +37,24 @@ app.use(cors({
   origin: (origin, callback) => {
     // Allow requests with no origin (mobile apps, curl, Postman)
     if (!origin) return callback(null, true);
-    if (allowedOrigins.includes(origin)) return callback(null, true);
-    callback(new Error(`CORS: origin ${origin} not allowed`));
+    
+    // Check if origin is in list or is a subdomain of socio3.app or vercel.app
+    const isAllowed = allowedOrigins.includes(origin) || 
+                     origin.endsWith('socio3.app') || 
+                     origin.endsWith('vercel.app');
+
+    if (isAllowed) {
+      callback(null, true);
+    } else {
+      console.warn(`[CORS] Request blocked from origin: ${origin}`);
+      callback(new Error(`CORS: origin ${origin} not allowed`));
+    }
   },
   methods: ['GET', 'POST', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
+  credentials: true,
 }));
+
 
 app.use(express.json());
 
