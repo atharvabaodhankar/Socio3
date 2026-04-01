@@ -6,6 +6,7 @@ import { getDisplayName } from "../services/profileService";
 import { getIPFSUrl } from "../config/pinata";
 import FollowButton from "../components/FollowButton";
 import AutoScrollButton from "../components/AutoScrollButton";
+import ConnectWalletButton from "../components/ConnectWalletButton";
 
 const Search = () => {
   const navigate = useNavigate();
@@ -44,9 +45,12 @@ const Search = () => {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] text-center">
         <h2 className="text-2xl font-bold mb-4">Connect Wallet to Search</h2>
-        <p className="text-gray-400">
+        <p className="text-gray-400 mb-8">
           Connect your wallet to search for users and discover the community.
         </p>
+        <div className="w-full max-w-xs mx-auto">
+          <ConnectWalletButton />
+        </div>
       </div>
     );
   }

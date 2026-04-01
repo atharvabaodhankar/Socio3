@@ -6,6 +6,7 @@ import { savePostSettings } from '../services/postSettingsService';
 import LoadingModal from '../components/LoadingModal';
 import SuccessModal from '../components/SuccessModal';
 import ErrorModal from '../components/ErrorModal';
+import ConnectWalletButton from '../components/ConnectWalletButton';
 
 const Upload = () => {
   const { isConnected, account } = useWeb3();
@@ -182,7 +183,10 @@ const Upload = () => {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] text-center">
         <h2 className="text-2xl font-bold mb-4">Connect Wallet to Upload</h2>
-        <p className="text-gray-400">Connect your wallet to start sharing your content with the world.</p>
+        <p className="text-gray-400 mb-8">Connect your wallet to start sharing your content with the world.</p>
+        <div className="w-full max-w-xs mx-auto">
+          <ConnectWalletButton />
+        </div>
       </div>
     );
   }

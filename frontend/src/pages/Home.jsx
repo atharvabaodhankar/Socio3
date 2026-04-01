@@ -12,7 +12,7 @@ import AutoScrollButton from '../components/AutoScrollButton';
 
 const Home = () => {
   const navigate = useNavigate();
-  const { isConnected, account, formatAddress, provider } = useWeb3();
+  const { isConnected, account, formatAddress, provider, connectWallet } = useWeb3();
   // Remove activeTab state since we only show following feed
   const [selectedPostIndex, setSelectedPostIndex] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -69,7 +69,10 @@ const Home = () => {
 
             {/* CTA Buttons */}
             <div className="flex flex-col sm:flex-row gap-4 justify-center items-center mb-16">
-              <button className="bg-white hover:bg-white/90 text-black px-8 py-4 text-lg font-semibold rounded-xl transition-all duration-200 hover:scale-105">
+              <button 
+                onClick={connectWallet}
+                className="bg-white hover:bg-white/90 text-black px-8 py-4 text-lg font-semibold rounded-xl transition-all duration-200 hover:scale-105 active:scale-95"
+              >
                 Connect Wallet
               </button>
               <Link 
@@ -230,7 +233,10 @@ const Home = () => {
               Join the future of social media. Connect your wallet and start sharing.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <button className="bg-white hover:bg-white/90 text-black px-10 py-4 text-lg font-semibold rounded-xl transition-all duration-200 hover:scale-105">
+              <button 
+                onClick={connectWallet}
+                className="bg-white hover:bg-white/90 text-black px-10 py-4 text-lg font-semibold rounded-xl transition-all duration-200 hover:scale-105 active:scale-95 w-full sm:w-auto"
+              >
                 Connect Wallet
               </button>
               <Link 

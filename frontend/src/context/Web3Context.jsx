@@ -108,7 +108,7 @@ export const Web3Provider = ({ children }) => {
 
       // Check if we're on the correct network
       if (Number(network.chainId) !== NETWORK_CONFIG.chainId) {
-        await switchToSepoliaNetwork();
+        await switchToCorrectNetwork();
       }
 
     } catch (error) {
@@ -121,7 +121,9 @@ export const Web3Provider = ({ children }) => {
     }
   };
 
-  const switchToSepoliaNetwork = async () => {
+  const switchToCorrectNetwork = async () => {
+    if (!window.ethereum) return;
+    
     try {
       await window.ethereum.request({
         method: 'wallet_switchEthereumChain',
@@ -139,6 +141,7 @@ export const Web3Provider = ({ children }) => {
                 chainName: NETWORK_CONFIG.chainName,
                 rpcUrls: [NETWORK_CONFIG.rpcUrl],
                 blockExplorerUrls: [NETWORK_CONFIG.blockExplorer],
+                nativeCurrency: NETWORK_CONFIG.nativeCurrency
               },
             ],
           });
@@ -202,6 +205,7 @@ export const Web3Provider = ({ children }) => {
     isConnecting,
     connectWallet,
     disconnectWallet,
+    switchToCorrectNetwork,
     formatAddress,
     isConnected: !!account,
     isCorrectNetwork: chainId === NETWORK_CONFIG.chainId

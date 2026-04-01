@@ -7,6 +7,7 @@ const ConnectWalletButton = ({ showText = true, forceShowTextOnHover = false }) 
     isConnecting, 
     connectWallet, 
     disconnectWallet, 
+    switchToCorrectNetwork,
     formatAddress,
     isCorrectNetwork 
   } = useWeb3();
@@ -15,9 +16,15 @@ const ConnectWalletButton = ({ showText = true, forceShowTextOnHover = false }) 
     return (
       <div className={`flex items-center ${showText ? 'space-x-3' : 'flex-col space-y-4 group-hover:flex-row group-hover:space-y-0 group-hover:space-x-3'}`}>
         {!isCorrectNetwork && (showText || forceShowTextOnHover) && (
-          <div className={`bg-white/10 border border-white/20 text-white/80 px-3 py-1 rounded-full text-sm font-medium ${!showText && forceShowTextOnHover ? 'hidden group-hover:block' : ''}`}>
-            Wrong Network
-          </div>
+          <button
+            onClick={switchToCorrectNetwork}
+            className={`bg-orange-500/20 border border-orange-500/40 text-orange-400 px-3 py-1.5 rounded-xl text-sm font-semibold hover:bg-orange-500/30 transition-all flex items-center gap-2 whitespace-nowrap ${!showText && forceShowTextOnHover ? 'hidden group-hover:flex' : ''}`}
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+            </svg>
+            Switch to Amoy
+          </button>
         )}
         <div className={`bg-white/5 border border-white/10 rounded-xl flex items-center transition-all ${showText ? 'px-4 py-2 space-x-3' : 'p-3 group-hover:px-4 group-hover:py-2 group-hover:space-x-3'}`}>
           <div className="w-2 h-2 bg-white rounded-full animate-pulse flex-shrink-0"></div>

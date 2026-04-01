@@ -16,6 +16,7 @@ import { useLikedPosts } from '../hooks/useLikedPosts';
 import { useSavedPosts } from '../hooks/useSavedPosts';
 import { createOrGetChat } from '../services/firebaseService';
 import UserListModal from '../components/UserListModal';
+import ConnectWalletButton from '../components/ConnectWalletButton';
 import { 
   getUserStats, 
   getFollowerAddresses, 
@@ -177,7 +178,10 @@ const Profile = () => {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] text-center">
         <h2 className="text-2xl font-bold mb-4">Connect Wallet to View Your Profile</h2>
-        <p className="text-white/60">Connect your wallet to view your profile and interact with the community.</p>
+        <p className="text-white/60 mb-8">Connect your wallet to view your profile and interact with the community.</p>
+        <div className="w-full max-w-xs mx-auto">
+          <ConnectWalletButton />
+        </div>
       </div>
     );
   }

@@ -11,6 +11,7 @@ import {
   getWelcomeGiftStatus
 } from "../services/walletService";
 import { requestTestPOLAdmin } from "../services/faucetService";
+import ConnectWalletButton from "../components/ConnectWalletButton";
 
 const Wallet = () => {
   const navigate = useNavigate();
@@ -137,9 +138,12 @@ const Wallet = () => {
         <h2 className="text-2xl font-bold mb-4 text-white">
           Connect Wallet to View Details
         </h2>
-        <p className="text-white/60 max-w-md">
+        <p className="text-white/60 max-w-md mb-8">
           Connect your wallet to view your balance, transaction history, and manage your crypto assets.
         </p>
+        <div className="w-full max-w-xs">
+          <ConnectWalletButton />
+        </div>
       </div>
     );
   }
