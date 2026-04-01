@@ -1556,4 +1556,15 @@ Run through this checklist in the browser after deploying:
 
 *Document updated for Polygon Amoy migration.*
 *Contract addresses: PostContract `0x7d5D39d99A29b56bF53E84720Dea05E553Ef05e4`, SocialContract `0x31586ddDC7d8fb5980460A4FA5297671ffeEFF0E`, ProfileContract `0x7593beA3aFEA055b66186cd4B9db6476D3F8aA6b`*
-*Last updated: April 2026*
+*Last updated: April 1, 2026 (Migration Complete)*
+
+---
+
+## 10. Robust Blockchain Writes (Gas Optimization)
+
+Since The Graph handles all **Read** operations, contract **Writes** (Posts, Follows, Tips) are managed by `ethers.js`. To prevent "gas price below minimum" errors on Polygon Amoy, we use:
+
+1.  **30 Gwei Tip Floor:** Always requests at least 30 Gwei `maxPriorityFeePerGas`.
+2.  **EIP-1559 Compliance:** `maxFeePerGas = (BaseFee * 2) + PriorityFee`.
+3.  **1.2x Gas Limit Buffer:** Every on-chain estimate is multiplied by 1.2 to prevent simulation failure.
+

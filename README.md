@@ -1,5 +1,8 @@
 # Socio3 - Decentralized Social Media Platform
 
+> [!IMPORTANT]
+> **🚀 2026 PERFORMANCE UPDATE**: Socio3 has transitioned to a high-performance **GraphQL** architecture powered by **The Graph Protocol** on **Polygon Amoy**. This migration eliminated RPC rate-limiting and introduced robust gas-handling for seamless L2 social interactions. See [MIGRATION_REPORT.md](./MIGRATION_REPORT.md) for details.
+
 A production-grade Web3 social media platform that merges traditional social networking features with blockchain technology. Built as a fully decentralized application (dApp), Socio3 provides users with true content ownership, transparent moderation, and direct creator monetization through Ethereum smart contracts.
 
 ## 📌 Project Overview
