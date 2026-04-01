@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useWeb3 } from '../context/Web3Context';
-import { usePosts } from '../hooks/usePosts';
 import { useFeed } from '../hooks/useFeed';
 import { useTrendingCreators } from '../hooks/useTrending';
 import { getDisplayName } from '../services/profileService';
@@ -18,19 +17,17 @@ const Home = () => {
   const [selectedPostIndex, setSelectedPostIndex] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   
-  // Fetch all posts
-  const { posts, loading: postsLoading, error: postsError } = usePosts();
-  
-  // Get feed data
+  // useFeed fetches its own posts from The Graph — no usePosts() needed here
   const { 
     followingFeed, 
     allPostsFeed, 
     hasFollowingUsers, 
-    loading: feedLoading 
-  } = useFeed(posts);
+    loading: feedLoading,
+    error: feedError
+  } = useFeed();
   
-  // Get suggested creators to follow (exclude current user)
-  const { trendingCreators } = useTrendingCreators(posts, account, 3);
+  // Get suggested creators to follow (exclude current user) — from The Graph
+  const { trendingCreators } = useTrendingCreators(account, 3);
 
   if (!isConnected) {
     return (
@@ -339,13 +336,13 @@ const Home = () => {
 
           {/* Feed Content */}
           <div className="space-y-6">
-            {postsLoading || feedLoading ? (
+            {feedLoading ? (
               <div className="flex justify-center items-center py-16">
                 <div className="w-8 h-8 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
               </div>
-            ) : postsError ? (
+            ) : feedError ? (
               <div className="text-center py-16">
-                <p className="text-white/60 mb-4">Error loading posts: {postsError}</p>
+                <p className="text-white/60 mb-4">Error loading posts: {feedError}</p>
                 <button 
                   onClick={() => window.location.reload()} 
                   className="bg-white hover:bg-white/80 text-black px-6 py-3 rounded-xl font-medium transition-colors"
