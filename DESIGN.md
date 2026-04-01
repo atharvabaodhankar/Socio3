@@ -20,10 +20,13 @@ Socio3 merges the familiar feel of social networks with the transparency, securi
 - **Hosting:** Vercel or Firebase Hosting
 
 ### **Backend / Off-chain**
-- **Database:** Firebase Firestore (real-time comments, notifications, and temporary caching)
-- **Storage:** IPFS via Pinata or Web3.Storage (for media uploads)
+- **Server:** Node.js + Express.js (Deployed on Railway)
+- **Database:** Firebase Firestore (real-time comments, notifications)
+- **Cache:** Upstash Redis (7-day TTL for IPFS metadata)
+- **Storage:** IPFS via Pinata (images and metadata JSON)
+- **Security:** Faucet proxying with server-side master password
 - **Authentication:** Wallet-based login (no passwords, no email)
-- **Functions:** Firebase Cloud Functions for triggering notifications and post updates
+
 
 ### **Blockchain Layer**
 - **Smart Contract Framework:** Hardhat
@@ -54,12 +57,13 @@ Socio3 merges the familiar feel of social networks with the transparency, securi
 
 2. **Create Post**
    - User uploads an image/video (stored on IPFS).
-   - Adds caption, hashtags → stored in Firestore.
+   - Backend creates metadata JSON and pins it to IPFS via Pinata.
    - The IPFS hash and wallet address are written to the blockchain.
 
 3. **View Feed**
-   - Posts are fetched from Firestore (metadata verified via blockchain).
-   - Feed is ordered by time, likes, or tips.
+   - Feed data is fetched from **The Graph (GraphQL)** for speed.
+   - Post metadata is fetched from **Backend /api/ipfs/:hash**.
+   - Backend checks **Redis cache** (HIT returns in ~5ms).
    - Users can interact with posts in real-time.
 
 4. **Interactions**
@@ -155,10 +159,10 @@ Animations: **Framer Motion (fade-in, pop, hover effects)**
 ## 🔐 8. Security Considerations
 
 * Verify wallet signatures for sensitive operations.
-* Validate and sanitize captions before uploading.
-* Use contract modifiers for access control (e.g., only author can delete post).
+* Faucet master password stored in Backend `.env` (never exposed to frontend).
+* IPFS metadata cached in Redis to prevent gateway rate-limiting.
+* Rate-limit faucet requests per wallet address (24-hour TTL in Redis).
 * Pin all IPFS uploads for permanence.
-* Rate-limit posting via Firebase functions to prevent spam.
 
 ---
 

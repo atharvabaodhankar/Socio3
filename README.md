@@ -54,44 +54,28 @@ Socio3 implements a hybrid architecture that strategically distributes functiona
 │  │  (Vite +     │─▶│  Wallet      │◀─│  Web3 Client │          │
 │  │   React 19)  │  │  Integration │  │              │          │
 │  └──────────────┘  └──────────────┘  └──────────────┘          │
-└─────────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
+└───────────────────────┬───────────────────┬─────────────────────┘
+                        │                   │
+                        ▼                   ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│                        API/SERVICE LAYER                         │
+│                        SERVICE LAYER                             │
 │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐          │
-│  │  Firebase    │  │  IPFS        │  │  Sepolia RPC │          │
-│  │  Firestore   │  │  (Pinata)    │  │  (Infura)    │          │
-│  │  Real-time   │  │  Gateway     │  │  Endpoint    │          │
+│  │  Node.js     │  │  The Graph   │  │  Firebase    │          │
+│  │  Backend     │  │  (GraphQL)   │  │  Firestore   │          │
+│  │ (Express.js) │  │  Search/Feed │  │  Real-time   │          │
+│  └──────────────┘  └──────────────┘  └──────────────┘          │
+└──────────┬──────────────────────────────────────────────────────┘
+           │
+           ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                        DATA & STATE LAYER                        │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐          │
+│  │  Upstash     │  │  Polygon     │  │  IPFS        │          │
+│  │    Redis     │  │    Amoy      │  │  (Pinata)    │          │
+│  │ (Metadata)   │  │ (Contracts)  │  │  (Storage)   │          │
 │  └──────────────┘  └──────────────┘  └──────────────┘          │
 └─────────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                    BUSINESS LOGIC LAYER                          │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐          │
-│  │ PostContract │  │SocialContract│  │ProfileContract│         │
-│  │              │  │              │  │              │          │
-│  │ • Posts      │  │ • Follows    │  │ • Profiles   │          │
-│  │ • Reports    │  │ • Likes      │  │ • Usernames  │          │
-│  │ • Moderation │  │ • Tips       │  │ • IPFS Hash  │          │
-│  └──────────────┘  └──────────────┘  └──────────────┘          │
-│                 Sepolia Testnet (EVM)                            │
-└─────────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                      DATA STORAGE LAYER                          │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐          │
-│  │  Ethereum    │  │  IPFS        │  │  Firebase    │          │
-│  │  State       │  │  Content     │  │  Documents   │          │
-│  │              │  │              │  │              │          │
-│  │ • Post IDs   │  │ • Images     │  │ • Comments   │          │
-│  │ • Social     │  │ • Profile    │  │ • Notifications│         │
-│  │   Graph      │  │   Data       │  │ • User Status│          │
-│  │ • Reports    │  │ • Metadata   │  │ • ETH Gifts  │          │
-│  └──────────────┘  └──────────────┘  └──────────────┘          │
-└─────────────────────────────────────────────────────────────────┘
+
 ```
 
 ### Layer Descriptions
@@ -117,24 +101,27 @@ Socio3 implements a hybrid architecture that strategically distributes functiona
 - Frontend validates inputs before sending transactions
 - IPFS gateway uses authenticated tokens
 
-#### 2. API/Service Layer
+#### 2. Service Layer (High Performance)
+
+**Node.js Backend (Express)**:
+- **Purpose**: Performance optimization and security proxy.
+- **Roles**: IPFS metadata caching (Redis) and Faucet proxying.
+- **Security**: Holds the Faucet master password server-side, preventing exposure in the browser bundle.
+- **Caching**: Implements a 7-day TTL cache for IPFS metadata using Upstash Redis.
+
+**The Graph (GraphQL)**:
+- **Purpose**: Efficient blockchain data indexing.
+- **Data Indexed**: Posts, follows, likes, profile updates.
+- **Performance**: Replaces slow RPC calls with high-speed GraphQL queries.
 
 **Firebase Firestore**:
-- **Purpose**: Real-time data synchronization
-- **Data Stored**: Comments, notifications, user online status, ETH gift tracking
-- **Access Pattern**: Direct client SDK connections with security rules
-- **Scalability**: Auto-scaling NoSQL database
+- **Purpose**: Real-time social engagement.
+- **Data Stored**: Comments, notifications, user online status.
+- **Access Pattern**: Direct client SDK connections with security rules.
 
-**IPFS (Pinata)**:
-- **Purpose**: Decentralized content storage
-- **Data Stored**: Post images, profile pictures, cover images, metadata JSON
-- **Access Pattern**: Upload via Pinata API, retrieve via authenticated gateway
-- **Persistence**: Content pinned to prevent garbage collection
-
-**Sepolia RPC (Infura)**:
-- **Purpose**: Ethereum testnet connectivity
-- **Access Pattern**: Read operations via Infura, write operations via MetaMask
-- **Rate Limiting**: Managed through Infura project quotas
+**Polygon Amoy RPC**:
+- **Purpose**: L2 Blockchain connectivity.
+- **Access Pattern**: Read operations via RPC fallback, write operations via MetaMask.
 
 #### 3. Business Logic Layer (Smart Contracts)
 
@@ -190,27 +177,27 @@ User Action → Frontend Validation → MetaMask Popup → Transaction Signing
 → Event Emission → Frontend Listener → UI Update
 ```
 
-#### Frontend ↔ IPFS
+#### Frontend ↔ Backend ↔ Redis/IPFS
 ```
-Media Upload → Pinata API (multipart/form-data) → IPFS Network → Content Hash 
-→ Store Hash in Smart Contract → Retrieve via Gateway URL
+Client Request → Express Backend → Redis Cache Check 
+  HIT  → Return JSON (5ms)
+  MISS → Fetch IPFS → Store in Redis (7 day TTL) → Return JSON
 ```
 
-#### Frontend ↔ Firebase
+#### Frontend ↔ Backend ↔ Faucet
 ```
-User Action → Firebase SDK → Firestore REST API → Real-time Listener 
-→ WebSocket Update → UI Refresh
+User (Low Funds) → POST /api/faucet → Backend (Auth Check & Rate Limit)
+→ Proxies with MASTER_PASSWORD (hidden) → External Faucet API
+→ User receives native tokens
 ```
 
 ### Security Boundaries
 
-**Wallet Level**: Private keys isolated in MetaMask, never exposed to application
+**Wallet Level**: Private keys isolated in MetaMask, never exposed to application.
 
-**Smart Contract Level**: Access control modifiers (`onlyOwner`), input validation, reentrancy protection
+**Backend Server**: Faucet master passwords and sensitive gateway tokens stay server-side, never inlined into the JS bundle.
 
-**API Level**: Firebase security rules limit read/write access, IPFS gateway authentication
-
-**Network Level**: HTTPS for all API calls, authenticated RPC endpoints
+**Blockchain Level**: Access control modifiers (`onlyOwner`), input validation, and L2 gas optimization.
 
 ---
 

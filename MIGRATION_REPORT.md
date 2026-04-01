@@ -53,14 +53,37 @@ We implemented a **Global Gas Strategy** in `useContracts.js` and `profileServic
 
 ---
 
-## 4. Technical Summary (Amoy Production)
+## 4. Node.js Backend & Redis Caching (Infrastructure Overhaul)
+
+### 🔴 The Problem 
+1. **IPFS Latency**: Every page load required 20+ direct calls to the Pinata gateway, causing 3-8 second load times.
+2. **Security Vulnerability**: The Faucet master password was exposed in the frontend `.env`, allowing potential drainage.
+3. **Connection Overhead**: Client-side REST calls to Redis (Upstash) were inefficient for high-frequency caching.
+
+### 🟢 The Solution
+We introduced a dedicated **Node.js + Express** backend server (deployed on Railway).
+- **IPFS Cache Proxy**: `GET /api/ipfs/:hash` checks **Upstash Redis** first.
+- **Secure Faucet Proxy**: `POST /api/faucet` handles the master password server-side.
+- **Rate Limiting**: Implemented 24-hour rate limiting in Redis to prevent faucet exploitation.
+
+### 🚀 Key Improvements
+- **Repeat Loads**: Page ready in **~65ms** (vs. 3000ms+) thanks to Redis HITs.
+- **Improved Security**: Secrets removed from the client-side bundle.
+- **Custom Domains**: Backend configured to support `socio3.app` and `socio3.vercel.app` via CORS.
+
+---
+
+## 5. Technical Summary (Amoy Production)
 
 | Component | Status | Details |
 | :--- | :--- | :--- |
 | **Network** | Live | Polygon Amoy (80002) |
+| **Backend** | Live | Express.js (Railway) |
+| **Caching** | Live | Upstash Redis (7 day TTL) |
 | **Indexing** | Live | The Graph Studio |
 | **Contracts** | Validated | Post, Social, Profile Contracts |
 | **Gas Policy** | Active | 30 Gwei Floor + 1.2x Limit Buffer |
 
 ---
 *Document created by Socio3 Core Development Team.*
+
