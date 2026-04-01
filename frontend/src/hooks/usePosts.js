@@ -1,171 +1,151 @@
 import { useState, useEffect } from 'react';
-import { ethers } from 'ethers';
-import { useWeb3 } from '../context/Web3Context';
 import { getIPFSUrl, fetchPostMetadata } from '../config/pinata';
-import { CONTRACT_ADDRESSES, POST_CONTRACT_ABI, SOCIAL_CONTRACT_ABI } from '../config/contracts';
+import { getAllPostsPaginated, getPostsByAuthor } from '../services/graphService';
 import { getMultiplePostStats } from '../services/firebaseService';
 import { getMultiplePostSettings } from '../services/postSettingsService';
+
+// Helper — enrich raw Graph posts with IPFS content + Firebase social data
+const enrichPosts = async (graphPosts) => {
+  if (!graphPosts || graphPosts.length === 0) return [];
+
+  const enriched = await Promise.all(
+    graphPosts.map(async (post) => {
+      let caption = '';
+      let imageUrl = getIPFSUrl(post.ipfsHash);
+
+      try {
+        const metadata = await fetchPostMetadata(post.ipfsHash);
+        if (metadata) {
+          if (metadata.isDirectImage) {
+            imageUrl = metadata.imageUrl;
+          } else {
+            caption = metadata.caption || metadata.description || '';
+            imageUrl = metadata.imageUrl || getIPFSUrl(
+              metadata.image?.replace('ipfs://', '') || post.ipfsHash
+            );
+          }
+        }
+      } catch (err) {
+        console.warn('[usePosts] IPFS metadata fetch failed for', post.id);
+      }
+
+      return {
+        id: parseInt(post.id),
+        author: post.author.id,
+        ipfsHash: post.ipfsHash,
+        imageUrl,
+        caption,
+        timestamp: new Date(Number(post.timestamp) * 1000),
+        // Likes from The Graph are the on-chain source of truth
+        likes: Number(post.likesCount),
+        // Tips are in POL on Polygon Amoy (weiToPol conversion done in mapping.ts)
+        tips: parseFloat(post.tipsTotal || '0'),
+        commentCount: 0,
+        allowComments: true,
+        showLikeCount: true,
+        // Profile data available directly from Graph (no extra RPC call needed)
+        authorUsername: post.author.username || null,
+        authorProfileHash: post.author.profileIpfsHash || null,
+        followerCount: Number(post.author.followerCount || 0),
+      };
+    })
+  );
+
+  // Merge Firebase data: comment counts + post settings (allowComments, showLikeCount)
+  try {
+    const postIds = enriched.map(p => p.id);
+    const [socialStats, postSettings] = await Promise.all([
+      getMultiplePostStats(postIds),
+      getMultiplePostSettings(enriched)
+    ]);
+
+    enriched.forEach(post => {
+      const stats = socialStats[post.id];
+      const settings = postSettings[post.id];
+
+      if (stats) {
+        post.commentCount = stats.comments || 0;
+        // NOTE: on-chain likes from The Graph are source of truth.
+        // Firebase 'likes' field is a legacy duplicate — NOT overriding here.
+      }
+
+      if (settings) {
+        post.allowComments = settings.allowComments;
+        post.showLikeCount = settings.showLikeCount;
+      }
+    });
+  } catch (err) {
+    console.error('[usePosts] Firebase enrichment failed:', err);
+  }
+
+  return enriched;
+};
 
 export const usePosts = (authorAddress = null) => {
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const { provider, signer } = useWeb3();
+  const [page, setPage] = useState(0);
+  const [hasMore, setHasMore] = useState(true);
 
-  const fetchPosts = async () => {
-    // We need at least a provider to read from the blockchain
-    if (!provider) {
-      setLoading(false);
-      return;
-    }
+  const PAGE_SIZE = 20;
 
+  const fetchPosts = async (pageNum = 0, append = false) => {
     try {
       setLoading(true);
       setError(null);
 
-      // Create contract instances for reading (using provider for read-only operations)
-      const postContract = new ethers.Contract(
-        CONTRACT_ADDRESSES.POST_CONTRACT,
-        POST_CONTRACT_ABI,
-        provider
-      );
+      // Fetch from The Graph — no eth_getLogs, no provider needed for reads
+      const graphPosts = authorAddress
+        ? await getPostsByAuthor(authorAddress, pageNum, PAGE_SIZE)
+        : await getAllPostsPaginated(pageNum, PAGE_SIZE);
 
-      const socialContract = new ethers.Contract(
-        CONTRACT_ADDRESSES.SOCIAL_CONTRACT,
-        SOCIAL_CONTRACT_ABI,
-        provider
-      );
+      if (graphPosts.length < PAGE_SIZE) {
+        setHasMore(false);
+      }
 
-      let rawPosts;
-      if (authorAddress) {
-        console.log('Fetching posts for author:', authorAddress);
-        rawPosts = await postContract.getPostsByAuthor(authorAddress);
+      const enrichedPosts = await enrichPosts(graphPosts);
+
+      if (append) {
+        setPosts(prev => [...prev, ...enrichedPosts]);
       } else {
-        console.log('Fetching all posts');
-        rawPosts = await postContract.getAllPosts();
+        setPosts(enrichedPosts);
       }
-      console.log('Raw posts fetched:', rawPosts.length);
-
-      // Process posts and get additional data
-      const processedPosts = await Promise.all(
-        rawPosts.map(async (post, index) => {
-          try {
-            // Post structure: (address author, string ipfsHash, uint256 timestamp, uint256 id)
-            const postId = Number(post[3]);
-            const author = post[0];
-            const ipfsHash = post[1];
-            const timestamp = Number(post[2]);
-
-            // Fetch metadata from IPFS to get caption and image URL
-            let caption = '';
-            let imageUrl = getIPFSUrl(ipfsHash); // Fallback to direct hash
-            
-            try {
-              const metadata = await fetchPostMetadata(ipfsHash);
-              if (metadata) {
-                if (metadata.isDirectImage) {
-                  // Old format: direct image file
-                  caption = '';
-                  imageUrl = metadata.imageUrl;
-                } else {
-                  // New format: metadata JSON
-                  caption = metadata.caption || metadata.description || '';
-                  imageUrl = metadata.imageUrl || getIPFSUrl(metadata.image?.replace('ipfs://', '') || ipfsHash);
-                }
-              }
-            } catch (metadataError) {
-              console.warn('Could not fetch metadata for post', postId, metadataError);
-              // Use fallback values
-            }
-
-            // Get tips from blockchain (financial data stays on-chain)
-            const tipsAmount = await socialContract.getTipsAmount(postId);
-
-            return {
-              id: postId,
-              author: author,
-              ipfsHash: ipfsHash,
-              imageUrl: imageUrl,
-              timestamp: new Date(timestamp * 1000),
-              likes: 0, // Will be loaded from Firebase
-              tips: parseFloat(ethers.formatEther(tipsAmount)),
-              commentCount: 0, // Will be loaded from Firebase
-              caption: caption
-            };
-          } catch (err) {
-            console.error('Error processing post:', err);
-            // Fallback with array access
-            return {
-              id: index,
-              author: post[0] || 'Unknown',
-              ipfsHash: post[1] || '',
-              imageUrl: getIPFSUrl(post[1] || ''),
-              timestamp: new Date(),
-              likes: 0,
-              tips: 0,
-              commentCount: 0,
-              caption: ''
-            };
-          }
-        })
-      );
-
-      // Get social data and settings from Firebase for all posts
-      if (processedPosts.length > 0) {
-        try {
-          const postIds = processedPosts.map(post => post.id);
-          const socialStats = await getMultiplePostStats(postIds);
-          const postSettings = await getMultiplePostSettings(processedPosts);
-          
-          // Merge Firebase social data and settings with blockchain data
-          processedPosts.forEach(post => {
-            const stats = socialStats[post.id];
-            const settings = postSettings[post.id];
-            
-            if (stats) {
-              post.likes = stats.likes || 0;
-              post.commentCount = stats.comments || 0;
-            }
-            
-            if (settings) {
-              post.allowComments = settings.allowComments;
-              post.showLikeCount = settings.showLikeCount;
-            } else {
-              // Default settings
-              post.allowComments = true;
-              post.showLikeCount = true;
-            }
-          });
-        } catch (error) {
-          console.error('Error loading social stats and settings from Firebase:', error);
-        }
-      }
-
-      setPosts(processedPosts.reverse()); // Show newest first
     } catch (err) {
-      console.error('Error fetching posts:', err);
+      console.error('[usePosts] Error:', err.message);
       setError(err.message);
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => {
-    console.log('usePosts: authorAddress changed to:', authorAddress);
-    // Clear posts immediately when authorAddress changes to prevent showing wrong posts
-    setPosts([]);
-    setError(null);
-    fetchPosts();
-  }, [provider, authorAddress]); // This is correct - authorAddress changes when account changes
+  const loadMore = async () => {
+    if (loading || !hasMore) return;
+    const nextPage = page + 1;
+    setPage(nextPage);
+    await fetchPosts(nextPage, true);
+  };
 
   const refetch = () => {
-    fetchPosts();
+    setPage(0);
+    setHasMore(true);
+    fetchPosts(0, false);
   };
+
+  useEffect(() => {
+    setPosts([]);
+    setPage(0);
+    setHasMore(true);
+    setError(null);
+    fetchPosts(0, false);
+  }, [authorAddress]);
 
   return {
     posts,
     loading,
     error,
+    hasMore,
+    loadMore,
     refetch
   };
 };
