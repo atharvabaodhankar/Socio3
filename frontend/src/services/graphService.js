@@ -54,14 +54,18 @@ const graphQuery = async (query, variables = {}) => {
  * Get paginated posts for Explore / Home page
  * Replaces: postContract.getAllPosts() (which fetched everything with no pagination)
  */
-export const getAllPostsPaginated = async (page = 0, pageSize = 20) => {
+/**
+ * Get paginated posts for Explore / Home page
+ * Replaces: postContract.getAllPosts() (which fetched everything with no pagination)
+ */
+export const getAllPostsPaginated = async (page = 0, pageSize = 20, orderBy = 'timestamp', orderDirection = 'desc') => {
   const query = `
-    query GetAllPosts($skip: Int!, $first: Int!) {
+    query GetAllPosts($skip: Int!, $first: Int!, $orderBy: Post_orderBy!, $orderDirection: OrderDirection!) {
       posts(
         first: $first
         skip: $skip
-        orderBy: timestamp
-        orderDirection: desc
+        orderBy: $orderBy
+        orderDirection: $orderDirection
         where: { isRemoved: false }
       ) {
         id
@@ -82,7 +86,9 @@ export const getAllPostsPaginated = async (page = 0, pageSize = 20) => {
 
   const data = await graphQuery(query, {
     skip: page * pageSize,
-    first: pageSize
+    first: pageSize,
+    orderBy,
+    orderDirection
   });
 
   return data?.posts || [];

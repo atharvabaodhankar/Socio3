@@ -81,7 +81,7 @@ const enrichPosts = async (graphPosts) => {
   return enriched;
 };
 
-export const usePosts = (authorAddress = null) => {
+export const usePosts = (authorAddress = null, orderBy = 'timestamp', orderDirection = 'desc') => {
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -98,7 +98,7 @@ export const usePosts = (authorAddress = null) => {
       // Fetch from The Graph — no eth_getLogs, no provider needed for reads
       const graphPosts = authorAddress
         ? await getPostsByAuthor(authorAddress, pageNum, PAGE_SIZE)
-        : await getAllPostsPaginated(pageNum, PAGE_SIZE);
+        : await getAllPostsPaginated(pageNum, PAGE_SIZE, orderBy, orderDirection);
 
       if (graphPosts.length < PAGE_SIZE) {
         setHasMore(false);
@@ -138,7 +138,7 @@ export const usePosts = (authorAddress = null) => {
     setHasMore(true);
     setError(null);
     fetchPosts(0, false);
-  }, [authorAddress]);
+  }, [authorAddress, orderBy, orderDirection]);
 
   return {
     posts,

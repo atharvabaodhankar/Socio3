@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useWeb3 } from '../context/Web3Context';
 import { usePosts } from '../hooks/usePosts';
-import { useTrendingCreators, useTopPosts } from '../hooks/useTrending';
+import { useTrendingCreators } from '../hooks/useTrending';
 import { getDisplayName } from '../services/profileService';
 import PostCard from '../components/PostCard';
 import PostModal from '../components/PostModal';
@@ -15,13 +15,24 @@ const Explore = () => {
   const [activeTab, setActiveTab] = useState('trending');
   const [selectedPostIndex, setSelectedPostIndex] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const { posts, loading, error } = usePosts(); // Fetch all posts
-  
-  // Fetch trending data (exclude current user from trending creators)
-  const { trendingCreators, loading: creatorsLoading } = useTrendingCreators(account, 5);
-  const { topPosts, loading: topPostsLoading } = useTopPosts(9);
 
-  // Users can browse posts without connecting wallet
+  // Map tab to Graph ordering
+  const getOrderParams = () => {
+    switch (activeTab) {
+      case 'trending': return { orderBy: 'likesCount', orderDirection: 'desc' };
+      case 'tipped': return { orderBy: 'tipsTotal', orderDirection: 'desc' };
+      case 'recent': default: return { orderBy: 'timestamp', orderDirection: 'desc' };
+    }
+  };
+
+  const { orderBy, orderDirection } = getOrderParams();
+  const { posts, loading, error } = usePosts(null, orderBy, orderDirection);
+  
+  // Fetch trending creators (exclude current user)
+  const { trendingCreators, loading: creatorsLoading } = useTrendingCreators(account, 5);
+  
+  // Use posts directly since they are now sorted by the server
+  const sortedPosts = posts;
 
   const tabs = [
     { id: 'trending', label: 'Trending', icon: (
@@ -40,23 +51,6 @@ const Explore = () => {
       </svg>
     ) }
   ];
-
-  // Sort posts based on active tab
-  const getSortedPosts = () => {
-    if (!posts.length) return [];
-    
-    switch (activeTab) {
-      case 'trending':
-        return [...posts].sort((a, b) => b.likes - a.likes);
-      case 'tipped':
-        return [...posts].sort((a, b) => b.tips - a.tips);
-      case 'recent':
-      default:
-        return [...posts].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-    }
-  };
-
-  const sortedPosts = getSortedPosts();
 
   const openPostModal = (index) => {
     setSelectedPostIndex(index);
@@ -211,27 +205,20 @@ const Explore = () => {
               </div>
             </div>
 
-            {/* Top Posts Grid */}
+            {/* Top Posts Grid — reuses the top 9 from the current sorted feed */}
             <div className="bg-white/5 border border-white/10 p-6 rounded-2xl">
               <h3 className="text-lg font-semibold mb-4 text-white">Top Posts</h3>
               <div className="grid grid-cols-3 gap-2">
-                {topPostsLoading ? (
-                  // Loading skeleton
+                {loading ? (
                   Array.from({ length: 9 }).map((_, i) => (
                     <div key={i} className="aspect-square bg-white/10 rounded-lg animate-pulse"></div>
                   ))
-                ) : topPosts.length > 0 ? (
-                  topPosts.map((post, index) => (
+                ) : sortedPosts.slice(0, 9).length > 0 ? (
+                  sortedPosts.slice(0, 9).map((post, index) => (
                     <div 
                       key={post.id} 
                       className="aspect-square bg-white/10 rounded-lg cursor-pointer hover:scale-105 transition-transform relative group overflow-hidden"
-                      onClick={() => {
-                        // Find the post in the main posts array and open modal
-                        const postIndex = sortedPosts.findIndex(p => p.id === post.id);
-                        if (postIndex !== -1) {
-                          openPostModal(postIndex);
-                        }
-                      }}
+                      onClick={() => openPostModal(index)}
                     >
                       {post.imageUrl ? (
                         <img 
@@ -243,36 +230,29 @@ const Explore = () => {
                             e.target.nextSibling.style.display = 'flex';
                           }}
                         />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center">
-                          <svg className="w-8 h-8 text-white/40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                          </svg>
-                        </div>
-                      )}
-                      
-                      {/* Top post indicator */}
+                      ) : null}
+                      <div className="w-full h-full flex items-center justify-center" style={{display: post.imageUrl ? 'none' : 'flex'}}>
+                        <svg className="w-8 h-8 text-white/40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                      </div>
                       <div className="absolute top-2 left-2 bg-white text-black text-xs font-bold px-2 py-1 rounded-full">
                         #{index + 1}
                       </div>
-                      
-                      {/* Hover overlay with stats */}
                       <div className="absolute inset-0 bg-black/70 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center">
-                        <div className="text-center text-white">
-                          <div className="flex items-center justify-center space-x-2 text-xs">
-                            <div className="flex items-center space-x-1">
-                              <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
-                                <path fillRule="evenodd" d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z" clipRule="evenodd" />
-                              </svg>
-                              <span>{post.likesCount}</span>
-                            </div>
-                            {post.tips > 0 && (
-                              <div className="flex items-center space-x-1">
-                                <span>💰</span>
-                                <span>{post.tips.toFixed(3)}</span>
-                              </div>
-                            )}
+                        <div className="flex items-center space-x-2 text-xs text-white">
+                          <div className="flex items-center space-x-1">
+                            <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                              <path fillRule="evenodd" d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z" clipRule="evenodd" />
+                            </svg>
+                            <span>{post.likes}</span>
                           </div>
+                          {post.tips > 0 && (
+                            <div className="flex items-center space-x-1">
+                              <span>💰</span>
+                              <span>{post.tips.toFixed(3)}</span>
+                            </div>
+                          )}
                         </div>
                       </div>
                     </div>
