@@ -11,13 +11,16 @@ import TipNotifications from '../components/TipNotifications';
 import FollowButton from '../components/FollowButton';
 import { getUserProfile, getDisplayName } from '../services/profileService';
 import { getIPFSUrl } from '../config/pinata';
-
-import { createUserMapping, getUserByAddress } from '../services/userMappingService';
-import { getTipStats } from '../services/tipService';
+import { createUserMapping } from '../services/userMappingService';
 import { useLikedPosts } from '../hooks/useLikedPosts';
 import { useSavedPosts } from '../hooks/useSavedPosts';
 import { createOrGetChat } from '../services/firebaseService';
 import UserListModal from '../components/UserListModal';
+import { 
+  getUserStats, 
+  getFollowerAddresses, 
+  getFollowingAddresses 
+} from '../services/graphService';
 
 const Profile = () => {
   const { address } = useParams();
@@ -38,7 +41,7 @@ const Profile = () => {
   const [isFollowingModalOpen, setIsFollowingModalOpen] = useState(false);
   const [followersList, setFollowersList] = useState([]);
   const [followingList, setFollowingList] = useState([]);
-  const [followingCount, setFollowingCount] = useState(0); // Add state for following count
+  const [followingCount, setFollowingCount] = useState(0);
   const [listLoading, setListLoading] = useState(false);
 
   // Determine if this is the current user's profile
@@ -46,88 +49,61 @@ const Profile = () => {
   const profileAddress = address || account;
 
   // Hooks for liked and saved posts
-  const { likedPosts, loading: likedLoading, refreshLikedPosts } = useLikedPosts(profileAddress);
+  const { likedPosts, loading: likedLoading } = useLikedPosts(profileAddress);
   const { savedPosts, loading: savedLoading, loadSavedPosts } = useSavedPosts();
 
-  // Fetch posts for this profile - ensure it updates when account changes
-  const { posts, loading, error, refetch } = usePosts(profileAddress);
-  const { getFollowerCount, getFollowers, getFollowing, socialContract } = useContracts();
+  // Fetch posts for this profile
+  const { posts, loading, error } = usePosts(profileAddress);
   const { followerCount: liveFollowerCount } = useFollow(profileAddress);
 
   // Load user profile and tip stats
   useEffect(() => {
-    if (profileAddress && provider) {
-      // Reset profile state before loading
+    if (profileAddress) {
       setUserProfile(null);
       setProfileLoading(true);
 
       loadUserProfile();
-      loadTipStats();
+      loadGraphStats();
 
-      // Load saved posts if it's own profile
       if (isOwnProfile && account) {
         loadSavedPosts();
       }
     }
-  }, [profileAddress, provider, account, isOwnProfile]); // Add account as dependency
-
-  // Separate effect to load following count - use direct contract view function to avoid eth_getLogs RPC limits
-  useEffect(() => {
-    if (profileAddress && socialContract) {
-      const loadFollowingCount = async () => {
-        try {
-          const count = await socialContract.getFollowingCount(profileAddress);
-          setFollowingCount(Number(count));
-        } catch (error) {
-          console.error('Error loading following count:', error);
-        }
-      };
-      loadFollowingCount();
-    }
-  }, [profileAddress, socialContract]);
+  }, [profileAddress, account, isOwnProfile]);
 
   const loadUserProfile = async () => {
-    if (!profileAddress || !provider) {
-      console.log('[Profile] Cannot load profile - missing address or provider');
-      return;
-    }
-
-    console.log('[Profile] Loading profile for address:', profileAddress);
+    if (!profileAddress) return;
 
     try {
       setProfileLoading(true);
       const profile = await getUserProfile(provider, profileAddress);
-      console.log('[Profile] Profile loaded:', profile);
       setUserProfile(profile);
     } catch (error) {
       console.error('[Profile] Error loading user profile:', error);
-      // Set default profile on error (for accounts created before ProfileContract)
-      const defaultProfile = {
+      setUserProfile({
         userAddress: profileAddress.toLowerCase(),
         username: '',
-        displayName: '',
-        bio: '',
-        website: '',
-        twitter: '',
-        profileImage: '',
-        coverImage: '',
         exists: false
-      };
-      console.log('[Profile] Setting default profile:', defaultProfile);
-      setUserProfile(defaultProfile);
+      });
     } finally {
       setProfileLoading(false);
     }
   };
 
-  const loadTipStats = async () => {
+  const loadGraphStats = async () => {
     if (!profileAddress) return;
 
     try {
-      const stats = await getTipStats(profileAddress);
-      setTipStats(stats);
+      const stats = await getUserStats(profileAddress);
+      setFollowingCount(Number(stats.followingCount));
+      setTipStats({
+        totalReceived: stats.totalTipsReceived || '0',
+        totalSent: '0', // Subgraph doesn't track sent tips yet, but can be added
+        tipCount: 0,
+        sentCount: 0
+      });
     } catch (error) {
-      console.error('Error loading tip stats:', error);
+      console.error('Error loading graph stats:', error);
     }
   };
 
@@ -135,17 +111,12 @@ const Profile = () => {
     setIsFollowersModalOpen(true);
     setListLoading(true);
     try {
-      const followerAddresses = await getFollowers(profileAddress);
-      
-      // Fetch user details for each address
-      const usersWithDetails = await Promise.all(
-        followerAddresses.map(async (addr) => {
-          const user = await getUserByAddress(addr);
-          return user || { address: addr };
-        })
-      );
-      
-      setFollowersList(usersWithDetails);
+      const followers = await getFollowerAddresses(profileAddress);
+      setFollowersList(followers.map(f => ({
+        address: f.id,
+        username: f.username,
+        profileImage: f.profileIpfsHash
+      })));
     } catch (error) {
       console.error('Error fetching followers:', error);
     } finally {
@@ -157,17 +128,12 @@ const Profile = () => {
     setIsFollowingModalOpen(true);
     setListLoading(true);
     try {
-      const followingAddresses = await getFollowing(profileAddress);
-      
-      // Fetch user details for each address
-      const usersWithDetails = await Promise.all(
-        followingAddresses.map(async (addr) => {
-          const user = await getUserByAddress(addr);
-          return user || { address: addr };
-        })
-      );
-      
-      setFollowingList(usersWithDetails);
+      const following = await getFollowingAddresses(profileAddress);
+      setFollowingList(following.map(f => ({
+        address: f.id,
+        username: f.username,
+        profileImage: f.profileIpfsHash
+      })));
     } catch (error) {
       console.error('Error fetching following:', error);
     } finally {
@@ -176,17 +142,10 @@ const Profile = () => {
   };
 
   const handleProfileUpdate = async (updatedProfile) => {
-    console.log('[Profile] Profile updated, reloading from blockchain...');
-
-    // Reload profile from blockchain to get fresh data
+    // Reload local profile state
     await loadUserProfile();
-
-    // Update Firebase mapping when profile is updated
-    try {
-      await createUserMapping(profileAddress, updatedProfile);
-    } catch (error) {
-      console.error('Error updating user mapping:', error);
-    }
+    // Update Firebase mapping if needed
+    try { await createUserMapping(profileAddress, updatedProfile); } catch (e) {}
   };
 
   const openPostModal = (index) => {
