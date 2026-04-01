@@ -18,8 +18,8 @@ const Explore = () => {
   const { posts, loading, error } = usePosts(); // Fetch all posts
   
   // Fetch trending data (exclude current user from trending creators)
-  const { trendingCreators, loading: creatorsLoading } = useTrendingCreators(posts, account, 5);
-  const { topPosts, loading: topPostsLoading } = useTopPosts(posts, 9);
+  const { trendingCreators, loading: creatorsLoading } = useTrendingCreators(account, 5);
+  const { topPosts, loading: topPostsLoading } = useTopPosts(9);
 
   // Users can browse posts without connecting wallet
 
