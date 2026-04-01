@@ -49,7 +49,7 @@ const Profile = () => {
   const profileAddress = address || account;
 
   // Hooks for liked and saved posts
-  const { likedPosts, loading: likedLoading } = useLikedPosts(profileAddress);
+  const { likedPosts, loading: likedLoading, refreshLikedPosts } = useLikedPosts(profileAddress);
   const { savedPosts, loading: savedLoading, loadSavedPosts } = useSavedPosts();
 
   // Fetch posts for this profile
