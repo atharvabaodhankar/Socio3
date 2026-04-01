@@ -1,56 +1,45 @@
 import { useState, useEffect } from 'react';
 import { useWeb3 } from '../context/Web3Context';
 import { useContracts } from './useContracts';
+import { isFollowing as checkFollowInGraph, getUserStats } from '../services/graphService';
 
 export const useFollow = (userAddress) => {
   const { account, isConnected } = useWeb3();
-  const { followUser, unfollowUser, isFollowing, getFollowerCount, socialContract } = useContracts();
+  const { followUser, unfollowUser, socialContract } = useContracts();
   const [isFollowingUser, setIsFollowingUser] = useState(false);
   const [followerCount, setFollowerCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [retryCount, setRetryCount] = useState(0);
 
   // Check follow status when component mounts or dependencies change
   useEffect(() => {
-    // Add a small delay to ensure contracts are initialized
-    const timer = setTimeout(() => {
-      if (userAddress && account && isConnected && userAddress !== account && socialContract) {
-        checkFollowStatus();
-        loadFollowerCount();
-        setRetryCount(0); // Reset retry count on successful connection
+    if (userAddress) {
+      loadFollowData();
+    }
+  }, [userAddress, account, isConnected]);
+
+  const loadFollowData = async () => {
+    if (!userAddress) return;
+
+    try {
+      // 1. Check if current user follows this profile (The Graph)
+      if (account && isConnected && userAddress.toLowerCase() !== account.toLowerCase()) {
+        const following = await checkFollowInGraph(account, userAddress);
+        setIsFollowingUser(following);
       } else {
         setIsFollowingUser(false);
-        if (userAddress && socialContract) {
-          loadFollowerCount();
-        } else if (userAddress && !socialContract && retryCount < 3) {
-          // Retry after a longer delay if contracts aren't ready
-          setTimeout(() => {
-            setRetryCount(prev => prev + 1);
-          }, 2000);
-        }
       }
-    }, socialContract ? 100 : 1000); // Shorter delay if contracts are ready
 
-    return () => clearTimeout(timer);
-  }, [userAddress, account, isConnected, socialContract, retryCount]);
-
-  const checkFollowStatus = async () => {
-    if (!userAddress || !account || userAddress === account || !isFollowing) return;
-    
-    const following = await isFollowing(account, userAddress);
-    setIsFollowingUser(following);
-  };
-
-  const loadFollowerCount = async () => {
-    if (!userAddress || !getFollowerCount) return;
-    
-    const count = await getFollowerCount(userAddress);
-    setFollowerCount(count);
+      // 2. Get total follower count (The Graph)
+      const stats = await getUserStats(userAddress);
+      setFollowerCount(Number(stats.followerCount));
+    } catch (error) {
+      console.error('[useFollow] Error loading follow data from Graph:', error);
+    }
   };
 
   const toggleFollow = async () => {
-    if (!isConnected || !account || !userAddress || userAddress === account || loading || !followUser || !unfollowUser) {
+    if (!isConnected || !account || !userAddress || userAddress.toLowerCase() === account.toLowerCase() || loading) {
       return;
     }
 
@@ -71,12 +60,9 @@ export const useFollow = (userAddress) => {
       console.error('Error toggling follow:', error);
       setError(error.message);
       
-      // Revert optimistic update on error
-      if (isFollowingUser) {
-        setFollowerCount(prev => prev + 1);
-      } else {
-        setFollowerCount(prev => Math.max(0, prev - 1));
-      }
+      // Revert optimistic update
+      setIsFollowingUser(isFollowingUser);
+      loadFollowData(); // Sync back with Graph
       
       throw error;
     } finally {
@@ -84,7 +70,7 @@ export const useFollow = (userAddress) => {
     }
   };
 
-  const canFollow = isConnected && account && userAddress && userAddress !== account;
+  const canFollow = isConnected && account && userAddress && userAddress.toLowerCase() !== account.toLowerCase();
 
   return {
     isFollowingUser,
@@ -92,6 +78,7 @@ export const useFollow = (userAddress) => {
     loading,
     error,
     toggleFollow,
-    canFollow
+    canFollow,
+    refreshFollowData: loadFollowData
   };
 };
