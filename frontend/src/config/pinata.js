@@ -126,58 +126,58 @@ export const unpinFile = async (hash) => {
 
 // Function to fetch metadata from IPFS
 export const fetchPostMetadata = async (metadataHash) => {
+  if (!metadataHash) return null;
+
+  // SERVER_URL is the backend address
+  // Dev:  http://localhost:3001  (set in frontend/.env as VITE_SERVER_URL)
+  // Prod: https://your-backend.up.railway.app
+  const serverUrl = import.meta.env.VITE_SERVER_URL || 'http://localhost:3001';
+
   try {
-    const response = await fetchFromIPFS(metadataHash);
+    const response = await fetch(
+      `${serverUrl}/api/ipfs/${encodeURIComponent(metadataHash)}`,
+      { signal: AbortSignal.timeout(12000) }
+    );
+
     if (!response.ok) {
-      throw new Error(`Failed to fetch metadata: ${response.status}`);
+      throw new Error(`Backend returned ${response.status}`);
     }
-    
-    // Check content type to determine if it's metadata JSON or a direct image
-    const contentType = response.headers.get('content-type');
-    
-    if (contentType && contentType.startsWith('image/')) {
-      // This is a direct image file (old format)
-      return {
-        isDirectImage: true,
-        imageUrl: getIPFSUrl(metadataHash),
-        caption: '',
-        description: ''
-      };
+
+    const metadata = await response.json();
+
+    // Log cache status in development
+    if (import.meta.env.DEV) {
+      const status = metadata.cached ? 'HIT' : 'MISS';
+      console.debug(`[IPFS Cache] ${status} — ${metadataHash.slice(0, 12)}...`);
     }
-    
-    // Try to parse as JSON (new metadata format)
-    const text = await response.text();
-    
-    // Check if it looks like JSON
-    if (text.trim().startsWith('{')) {
-      try {
-        const metadata = JSON.parse(text);
-        return {
-          ...metadata,
-          isDirectImage: false
-        };
-      } catch (parseError) {
-        console.warn('Failed to parse as JSON, treating as direct image');
+
+    return metadata;
+
+  } catch (err) {
+    console.warn('[fetchPostMetadata] Backend unavailable, falling back to direct IPFS:', err.message);
+
+    // Graceful degradation — if backend is down, hit IPFS directly
+    // Page still works, just without the cache
+    try {
+      const directResponse = await fetchFromIPFS(metadataHash);
+      if (!directResponse.ok) throw new Error(`IPFS returned ${directResponse.status}`);
+
+      const contentType = directResponse.headers.get('content-type') || '';
+      if (contentType.startsWith('image/')) {
+        return { isDirectImage: true, imageUrl: getIPFSUrl(metadataHash), caption: '', description: '' };
       }
+
+      const text = await directResponse.text();
+      if (text.trim().startsWith('{')) {
+        return { ...JSON.parse(text), isDirectImage: false };
+      }
+
+      return { isDirectImage: true, imageUrl: getIPFSUrl(metadataHash), caption: '', description: '' };
+
+    } catch (fallbackErr) {
+      console.error('[fetchPostMetadata] Direct IPFS also failed:', fallbackErr.message);
+      return { isDirectImage: true, imageUrl: getIPFSUrl(metadataHash), caption: '', description: '' };
     }
-    
-    // Fallback: treat as direct image
-    return {
-      isDirectImage: true,
-      imageUrl: getIPFSUrl(metadataHash),
-      caption: '',
-      description: ''
-    };
-    
-  } catch (error) {
-    console.error('Error fetching post metadata:', error);
-    // Return fallback for direct image
-    return {
-      isDirectImage: true,
-      imageUrl: getIPFSUrl(metadataHash),
-      caption: '',
-      description: ''
-    };
   }
 };
 

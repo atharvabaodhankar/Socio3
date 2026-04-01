@@ -1,0 +1,91 @@
+// backend/server.js
+// Socio3 Backend Server
+//
+// Services:
+//   GET  /api/ipfs/:hash  — IPFS metadata with Redis cache
+//   POST /api/faucet      — Faucet proxy (password stays server-side)
+//   GET  /api/faucet/status
+//   GET  /health          — health check for Railway
+//
+// Deploy: Railway (free tier, always-on)
+// Local:  node server.js  (or: npm run dev for nodemon)
+
+import 'dotenv/config';
+import express from 'express';
+import cors from 'cors';
+import ipfsRouter from './routes/ipfs.js';
+import faucetRouter from './routes/faucet.js';
+import { getRedisClient } from './services/redis.js';
+
+const app  = express();
+const PORT = process.env.PORT || 3001;
+
+// ─── Middleware ───────────────────────────────────────────────────────────────
+
+// CORS — allow frontend origin only
+// In development: also allow localhost:5173 (Vite default)
+const allowedOrigins = [
+  process.env.FRONTEND_ORIGIN,           // production Vercel URL (socio3.vercel.app)
+  'https://socio3.app',                   // custom domain
+  'https://www.socio3.app',
+  'http://localhost:5173',                // Vite dev server
+  'http://localhost:3000',
+].filter(Boolean);
+
+app.use(cors({
+  origin: (origin, callback) => {
+    // Allow requests with no origin (mobile apps, curl, Postman)
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.includes(origin)) return callback(null, true);
+    callback(new Error(`CORS: origin ${origin} not allowed`));
+  },
+  methods: ['GET', 'POST', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+}));
+
+app.use(express.json());
+
+// ─── Routes ───────────────────────────────────────────────────────────────────
+
+// Health check — Railway uses this to confirm the server is running
+app.get('/health', async (req, res) => {
+  const redis = getRedisClient();
+  let redisStatus = 'disabled';
+
+  if (redis) {
+    try {
+      await redis.ping();
+      redisStatus = 'connected';
+    } catch {
+      redisStatus = 'error';
+    }
+  }
+
+  res.status(200).json({
+    status: 'ok',
+    service: 'socio3-backend',
+    redis: redisStatus,
+    timestamp: new Date().toISOString()
+  });
+});
+
+app.use('/api/ipfs',   ipfsRouter);
+app.use('/api/faucet', faucetRouter);
+
+// 404 handler
+app.use((req, res) => {
+  res.status(404).json({ error: `Route not found: ${req.method} ${req.path}` });
+});
+
+// Error handler
+app.use((err, req, res, next) => {
+  console.error('[Server] Unhandled error:', err.message);
+  res.status(500).json({ error: 'Internal server error' });
+});
+
+// ─── Start ────────────────────────────────────────────────────────────────────
+
+app.listen(PORT, () => {
+  console.log(`[Server] Socio3 backend running on port ${PORT}`);
+  console.log(`[Server] Health: http://localhost:${PORT}/health`);
+});
