@@ -2,43 +2,52 @@ import { ethers } from "ethers";
 import { uploadToPinata, getIPFSUrl, fetchFromIPFS } from "../config/pinata";
 import { CONTRACT_ADDRESSES, PROFILE_CONTRACT_ABI } from "../config/contracts";
 
+// Helper to get fee data with buffer for Polygon Amoy
+const getFeeData = async (provider) => {
+  try {
+    const feeData = await provider.getFeeData();
+    const minPriorityFee = ethers.parseUnits("30", "gwei"); // Use 30 for safety on Amoy
+    
+    const priorityFee = feeData.maxPriorityFeePerGas > minPriorityFee 
+      ? feeData.maxPriorityFeePerGas + (feeData.maxPriorityFeePerGas / 5n)
+      : minPriorityFee;
+
+    const baseFee = feeData.maxFeePerGas ? (feeData.maxFeePerGas - feeData.maxPriorityFeePerGas) : minPriorityFee;
+    const maxFee = (baseFee * 2n) + priorityFee;
+    
+    return {
+      maxPriorityFeePerGas: priorityFee,
+      maxFeePerGas: maxFee > priorityFee ? maxFee : priorityFee + minPriorityFee,
+      type: 2
+    };
+  } catch (error) {
+    console.warn("Could not fetch fee data, using defaults", error);
+    return {
+      maxPriorityFeePerGas: ethers.parseUnits("35", "gwei"),
+      maxFeePerGas: ethers.parseUnits("70", "gwei"),
+      type: 2
+    };
+  }
+};
+
 // Save user profile to blockchain + IPFS
 export const saveUserProfile = async (signer, profileData) => {
   try {
     console.log("=== SAVE USER PROFILE CALLED ===");
-    console.log("Saving profile to blockchain...", profileData);
-    console.log("Stack trace:", new Error().stack);
+    const provider = signer.provider;
+    const fees = await getFeeData(provider);
+    console.log("Using gas fees:", fees);
 
     // Upload profile data to IPFS
-    const profileBlob = new Blob([JSON.stringify(profileData)], {
-      type: "application/json",
-    });
-    const profileFile = new File([profileBlob], "profile.json", {
-      type: "application/json",
-    });
+    const profileBlob = new Blob([JSON.stringify(profileData)], { type: "application/json" });
+    const profileFile = new File([profileBlob], "profile.json", { type: "application/json" });
 
-    console.log("Uploading profile data to IPFS...");
-    
-    // Upload profile JSON directly to IPFS (NOT using the post upload function)
+    // Upload profile JSON
     const formData = new FormData();
     formData.append('file', profileFile);
-
-    const metadata = JSON.stringify({
-      name: `socio3-profile-${Date.now()}`,
-      keyvalues: {
-        app: 'socio3',
-        type: 'profile',
-        address: profileData.userAddress || '',
-        timestamp: Date.now().toString()
-      }
-    });
-    formData.append('pinataMetadata', metadata);
-
-    const options = JSON.stringify({
-      cidVersion: 0,
-    });
-    formData.append('pinataOptions', options);
-
+    formData.append('pinataMetadata', JSON.stringify({ name: `socio3-profile-${Date.now()}` }));
+    
+    // ... existing IPFS code ...
     const { PINATA_CONFIG } = await import("../config/pinata");
     const response = await fetch('https://api.pinata.cloud/pinning/pinFileToIPFS', {
       method: 'POST',
@@ -49,183 +58,101 @@ export const saveUserProfile = async (signer, profileData) => {
       body: formData
     });
 
-    if (!response.ok) {
-      throw new Error(`IPFS upload failed: ${response.status}`);
-    }
-
+    if (!response.ok) throw new Error(`IPFS upload failed: ${response.status}`);
     const uploadResult = await response.json();
-    console.log("Profile data uploaded to IPFS:", uploadResult.IpfsHash);
+    const ipfsHash = uploadResult.IpfsHash;
 
-    // Get contract instance
-    const contract = new ethers.Contract(
-      CONTRACT_ADDRESSES.PROFILE_CONTRACT,
-      PROFILE_CONTRACT_ABI,
-      signer
-    );
+    const contract = new ethers.Contract(CONTRACT_ADDRESSES.PROFILE_CONTRACT, PROFILE_CONTRACT_ABI, signer);
     const userAddress = await signer.getAddress();
-
-    // Check if profile exists
+    
     let hasProfile = false;
     try {
       hasProfile = await contract.hasProfile(userAddress);
-    } catch (error) {
-      console.log("Profile does not exist yet, will create new one");
-      hasProfile = false;
-    }
-
-    console.log("Profile exists:", hasProfile);
+    } catch (e) { hasProfile = false; }
 
     let tx;
-    let receipt;
-    const ipfsHash = uploadResult.IpfsHash;
-    
     if (hasProfile) {
-      // Update existing profile
-      console.log("Updating existing profile with IPFS hash:", ipfsHash);
-      tx = await contract.updateProfile(ipfsHash);
-      console.log("Profile update transaction sent:", tx.hash);
-      receipt = await tx.wait();
-      console.log("Profile update transaction confirmed:", receipt);
-      console.log("Transaction status:", receipt.status); // 1 = success, 0 = failed
-      
-      if (receipt.status === 0) {
-        throw new Error("Transaction failed - profile was not updated");
-      }
-      
-      // Verify the update by reading back from blockchain
-      const [newIpfsHash] = await contract.getProfile(userAddress);
-      console.log("Verified IPFS hash on blockchain:", newIpfsHash);
-      
-      if (newIpfsHash !== ipfsHash) {
-        console.error("MISMATCH! Expected:", ipfsHash, "Got:", newIpfsHash);
-        throw new Error("Profile update verification failed - IPFS hash mismatch");
-      }
-      
-      // Check if username needs to be updated
-      if (profileData.username) {
-        try {
-          const currentUsername = await contract.getUsername(userAddress);
-          console.log("Current username:", currentUsername);
-          console.log("New username:", profileData.username);
-          
-          if (currentUsername !== profileData.username) {
-            console.log("Updating username...");
-            const usernameTx = await contract.updateUsername(profileData.username);
-            console.log("Username update transaction:", usernameTx.hash);
-            const usernameReceipt = await usernameTx.wait();
-            console.log("Username updated successfully, status:", usernameReceipt.status);
-          } else {
-            console.log("Username unchanged, skipping update");
-          }
-        } catch (usernameError) {
-          console.error("Error updating username:", usernameError);
-          // Don't fail the whole operation if username update fails
-        }
-      }
+      console.log("Updating profile with fees...");
+      const estimatedGas = await contract.updateProfile.estimateGas(ipfsHash, { ...fees });
+      const gasLimit = (estimatedGas * 120n) / 100n;
+      tx = await contract.updateProfile(ipfsHash, { ...fees, gasLimit });
     } else {
-      // Create new profile
-      console.log("Creating new profile with IPFS hash:", ipfsHash);
+      console.log("Creating profile with fees...");
       const username = profileData.username || "";
-      tx = await contract.createProfile(ipfsHash, username);
-      console.log("Profile creation transaction sent:", tx.hash);
-      receipt = await tx.wait();
-      console.log("Profile creation transaction confirmed:", receipt);
-      console.log("Transaction status:", receipt.status);
-      
-      if (receipt.status === 0) {
-        throw new Error("Transaction failed - profile was not created");
-      }
+      const estimatedGas = await contract.createProfile.estimateGas(ipfsHash, username, { ...fees });
+      const gasLimit = (estimatedGas * 120n) / 100n;
+      tx = await contract.createProfile(ipfsHash, username, { ...fees, gasLimit });
     }
 
-    console.log("✅ Profile save completed successfully!");
+    const receipt = await tx.wait();
+    if (receipt.status === 0) throw new Error("Transaction failed");
 
-    return {
-      ...profileData,
-      ipfsHash: ipfsHash,
-      exists: true,
-      timestamp: Date.now(),
-    };
+    // Optional: Username update if changed
+    if (hasProfile && profileData.username) {
+       try {
+         const current = await contract.getUsername(userAddress);
+         if (current !== profileData.username) {
+            const estimatedGas = await contract.updateUsername.estimateGas(profileData.username, { ...fees });
+            const gasLimit = (estimatedGas * 120n) / 100n;
+            const utx = await contract.updateUsername(profileData.username, { ...fees, gasLimit });
+            await utx.wait();
+         }
+       } catch (e) { console.warn("Username update failed", e); }
+    }
+
+    return { ...profileData, ipfsHash, exists: true, timestamp: Date.now() };
   } catch (error) {
     console.error("Error saving profile:", error);
-
-    // Provide more specific error messages
-    if (error.message.includes("user rejected")) {
-      throw new Error("Transaction was rejected by user");
-    } else if (error.message.includes("insufficient funds")) {
-      throw new Error("Insufficient funds for transaction");
-    } else if (error.message.includes("Username already taken")) {
-      throw new Error("Username is already taken");
-    } else {
-      throw new Error(`Failed to save profile: ${error.message}`);
-    }
+    throw error;
   }
 };
 
-// Get user profile from blockchain + IPFS
+// Get user profile from blockchain (via The Graph) + IPFS
 export const getUserProfile = async (provider, userAddress) => {
   try {
     console.log('[getUserProfile] Fetching profile for:', userAddress);
     
-    // Get contract instance
-    const contract = new ethers.Contract(
-      CONTRACT_ADDRESSES.PROFILE_CONTRACT,
-      PROFILE_CONTRACT_ABI,
-      provider
-    );
+    // Import here to avoid circular dependency
+    const { getUserFromGraph } = await import("./graphService");
 
-    // Get profile from blockchain
-    const [ipfsHash, timestamp, exists] = await contract.getProfile(
-      userAddress
-    );
+    // 1. Get profile metadata from The Graph (INSTANT)
+    const graphUser = await getUserFromGraph(userAddress);
+    
+    console.log('[getUserProfile] Graph data:', graphUser);
 
-    console.log('[getUserProfile] Blockchain data:', { ipfsHash, timestamp: Number(timestamp), exists });
-
-    if (!exists || !ipfsHash) {
-      console.log('[getUserProfile] Profile does not exist, returning default');
+    if (!graphUser || !graphUser.profileIpfsHash) {
+      console.log('[getUserProfile] Profile does not exist in Graph, returning default');
       return getDefaultProfile(userAddress);
     }
 
-    // Fetch profile data from IPFS with timeout and fallback
-    const ipfsUrl = getIPFSUrl(ipfsHash);
-    const cacheBustedUrl = `${ipfsUrl}?t=${Date.now()}`;
-    console.log('[getUserProfile] Fetching from IPFS:', cacheBustedUrl);
-    
-    try {
-      // Add timeout to IPFS fetch with authentication
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
-      
-      const response = await fetchFromIPFS(ipfsHash);
-      
-      clearTimeout(timeoutId);
+    const { profileIpfsHash: ipfsHash, profileUpdatedAt: timestamp } = graphUser;
 
+    // 2. Fetch rich profile data from IPFS (bio, images, etc.)
+    try {
+      const response = await fetchFromIPFS(ipfsHash);
       if (!response.ok) {
-        console.error('[getUserProfile] IPFS fetch failed:', response.status, response.statusText);
         throw new Error(`IPFS fetch failed: ${response.status}`);
       }
 
       const profileData = await response.json();
       console.log('[getUserProfile] Profile data from IPFS:', profileData);
 
-      const finalProfile = {
+      return {
         ...profileData,
         userAddress: userAddress.toLowerCase(),
+        username: graphUser.username || profileData.username || '',
         ipfsHash,
         timestamp: Number(timestamp),
-        exists,
+        exists: true,
       };
-      
-      console.log('[getUserProfile] Final profile:', finalProfile);
-      return finalProfile;
     } catch (fetchError) {
       console.error('[getUserProfile] IPFS fetch error:', fetchError.message);
       
-      // If IPFS fails, return profile with blockchain data only
-      console.log('[getUserProfile] Falling back to blockchain data only');
+      // Fallback: Return what we have from The Graph
       return {
         userAddress: userAddress.toLowerCase(),
-        username: '', // Will be fetched separately
-        displayName: '',
+        username: graphUser.username || '',
+        displayName: graphUser.username || '',
         bio: '',
         website: '',
         twitter: '',
@@ -234,7 +161,7 @@ export const getUserProfile = async (provider, userAddress) => {
         coverImage: '',
         ipfsHash,
         timestamp: Number(timestamp),
-        exists,
+        exists: true,
       };
     }
   } catch (error) {
