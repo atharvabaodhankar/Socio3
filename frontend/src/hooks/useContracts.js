@@ -36,17 +36,54 @@ export const useContracts = () => {
     }
   }, [signer, provider]);
 
+  // Helper to get fee data with buffer for Polygon Amoy
+  const getFeeData = useCallback(async () => {
+    if (!provider) return {};
+    try {
+      const feeData = await provider.getFeeData();
+      // Amoy minimum is 25 Gwei
+      const minPriorityFee = ethers.parseUnits("30", "gwei"); // 30 for extra safety
+      
+      const priorityFee = feeData.maxPriorityFeePerGas > minPriorityFee 
+        ? feeData.maxPriorityFeePerGas + (feeData.maxPriorityFeePerGas / 5n)
+        : minPriorityFee;
+
+      // maxFeePerGas must be >= baseFee + priorityFee
+      // We'll use 2x baseFee + priorityFee for a safe head margin
+      const baseFee = feeData.maxFeePerGas ? (feeData.maxFeePerGas - feeData.maxPriorityFeePerGas) : minPriorityFee;
+      const maxFee = (baseFee * 2n) + priorityFee;
+      
+      return {
+        maxPriorityFeePerGas: priorityFee,
+        maxFeePerGas: maxFee > priorityFee ? maxFee : priorityFee + minPriorityFee,
+        type: 2 // EIP-1559
+      };
+    } catch (e) {
+      console.warn("Gas estimation failed, using fallback fees");
+      return {
+        maxPriorityFeePerGas: ethers.parseUnits("35", "gwei"),
+        maxFeePerGas: ethers.parseUnits("70", "gwei"),
+        type: 2
+      };
+    }
+  }, [provider]);
+
   // Post contract functions
   const createPost = async (ipfsHash) => {
     if (!postContract) throw new Error('Post contract not initialized');
+    const fees = await getFeeData();
     
     try {
-      const tx = await postContract.createPost(ipfsHash);
+      // Estimate gas separately to apply a buffer
+      const estimatedGas = await postContract.createPost.estimateGas(ipfsHash, { ...fees });
+      // Add 20% buffer to gas limit
+      const gasLimit = (estimatedGas * 120n) / 100n;
+
+      const tx = await postContract.createPost(ipfsHash, { ...fees, gasLimit });
       const receipt = await tx.wait();
       
       // Extract post ID from the PostCreated event
       let postId = null;
-      
       for (const log of receipt.logs) {
         try {
           const parsed = postContract.interface.parseLog(log);
@@ -54,20 +91,12 @@ export const useContracts = () => {
             postId = Number(parsed.args.postId);
             break;
           }
-        } catch (error) {
-          // Skip logs that can't be parsed
-          continue;
-        }
+        } catch (e) { continue; }
       }
       
-      // Fallback: get current post count from contract
       if (!postId) {
-        try {
-          const postCount = await postContract.postCount();
-          postId = Number(postCount);
-        } catch (error) {
-          console.error('Failed to get post count:', error);
-        }
+        const postCount = await postContract.postCount();
+        postId = Number(postCount);
       }
       
       return { tx, receipt, postId };
@@ -79,7 +108,6 @@ export const useContracts = () => {
 
   const getAllPosts = async () => {
     if (!postContract) throw new Error('Post contract not initialized');
-    
     try {
       const posts = await postContract.getAllPosts();
       return posts;
@@ -91,7 +119,6 @@ export const useContracts = () => {
 
   const getPostsByAuthor = async (authorAddress) => {
     if (!postContract) throw new Error('Post contract not initialized');
-    
     try {
       const posts = await postContract.getPostsByAuthor(authorAddress);
       return posts;
@@ -104,9 +131,11 @@ export const useContracts = () => {
   // Social contract functions
   const followUser = async (userAddress) => {
     if (!socialContract) throw new Error('Social contract not initialized');
-    
+    const fees = await getFeeData();
     try {
-      const tx = await socialContract.followUser(userAddress);
+      const estimatedGas = await socialContract.followUser.estimateGas(userAddress, { ...fees });
+      const gasLimit = (estimatedGas * 120n) / 100n;
+      const tx = await socialContract.followUser(userAddress, { ...fees, gasLimit });
       await tx.wait();
       return tx;
     } catch (error) {
@@ -117,9 +146,11 @@ export const useContracts = () => {
 
   const unfollowUser = async (userAddress) => {
     if (!socialContract) throw new Error('Social contract not initialized');
-    
+    const fees = await getFeeData();
     try {
-      const tx = await socialContract.unfollowUser(userAddress);
+      const estimatedGas = await socialContract.unfollowUser.estimateGas(userAddress, { ...fees });
+      const gasLimit = (estimatedGas * 120n) / 100n;
+      const tx = await socialContract.unfollowUser(userAddress, { ...fees, gasLimit });
       await tx.wait();
       return tx;
     } catch (error) {
@@ -130,9 +161,11 @@ export const useContracts = () => {
 
   const likePost = async (postId) => {
     if (!socialContract) throw new Error('Social contract not initialized');
-    
+    const fees = await getFeeData();
     try {
-      const tx = await socialContract.likePost(postId);
+      const estimatedGas = await socialContract.likePost.estimateGas(postId, { ...fees });
+      const gasLimit = (estimatedGas * 120n) / 100n;
+      const tx = await socialContract.likePost(postId, { ...fees, gasLimit });
       await tx.wait();
       return tx;
     } catch (error) {
@@ -143,9 +176,11 @@ export const useContracts = () => {
 
   const unlikePost = async (postId) => {
     if (!socialContract) throw new Error('Social contract not initialized');
-    
+    const fees = await getFeeData();
     try {
-      const tx = await socialContract.unlikePost(postId);
+      const estimatedGas = await socialContract.unlikePost.estimateGas(postId, { ...fees });
+      const gasLimit = (estimatedGas * 120n) / 100n;
+      const tx = await socialContract.unlikePost(postId, { ...fees, gasLimit });
       await tx.wait();
       return tx;
     } catch (error) {
@@ -156,10 +191,16 @@ export const useContracts = () => {
 
   const tipPost = async (postId, recipientAddress, amount) => {
     if (!socialContract) throw new Error('Social contract not initialized');
-    
+    const fees = await getFeeData();
     try {
+      const value = ethers.parseEther(amount.toString());
+      const estimatedGas = await socialContract.tipPost.estimateGas(postId, recipientAddress, { ...fees, value });
+      const gasLimit = (estimatedGas * 120n) / 100n;
+      
       const tx = await socialContract.tipPost(postId, recipientAddress, {
-        value: ethers.parseEther(amount.toString())
+        value,
+        ...fees,
+        gasLimit
       });
       await tx.wait();
       return tx;
@@ -170,10 +211,13 @@ export const useContracts = () => {
   };
 
   const reportPost = async (postId, reportType, reason) => {
-    if (!postContract || !signer) throw new Error('Post contract not initialized');
-    
+    if (!postContract) throw new Error('Post contract not initialized');
+    const fees = await getFeeData();
     try {
-      const tx = await postContract.reportPost(postId, reportType, reason);
+      const estimatedGas = await postContract.reportPost.estimateGas(postId, reportType, reason, { ...fees });
+      const gasLimit = (estimatedGas * 120n) / 100n;
+      
+      const tx = await postContract.reportPost(postId, reportType, reason, { ...fees, gasLimit });
       await tx.wait();
       return tx;
     } catch (error) {
