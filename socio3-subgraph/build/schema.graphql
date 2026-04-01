@@ -1,0 +1,45 @@
+type Post @entity(immutable: false) {
+  id: ID!                        # postId as string ("1", "2", ...)
+  author: User!                  # relation to User entity
+  ipfsHash: String!              # IPFS hash — frontend fetches actual content from this
+  timestamp: BigInt!             # unix timestamp from contract
+  likesCount: BigInt!            # incremented on PostLiked, decremented on PostUnliked
+  tipsTotal: BigDecimal!         # sum of all tips in POL (wei converted)
+  reportCount: BigInt!           # number of reports
+  isRemoved: Boolean!            # true after PostRemoved event
+  removalReason: String          # null until removed
+}
+
+type User @entity(immutable: false) {
+  id: ID!                        # wallet address (lowercase)
+  posts: [Post!]! @derivedFrom(field: "author")
+  followerCount: BigInt!
+  followingCount: BigInt!
+  totalTipsReceived: BigDecimal!  # in POL
+  profileIpfsHash: String         # latest IPFS hash from ProfileContract
+  username: String                # from ProfileContract
+  profileUpdatedAt: BigInt
+}
+
+type Follow @entity(immutable: true) {
+  id: ID!                        # follower-followed concatenated
+  follower: User!
+  followed: User!
+  timestamp: BigInt!
+}
+
+type Like @entity(immutable: true) {
+  id: ID!                        # postId-likerAddress concatenated
+  post: Post!
+  liker: Bytes!                  # wallet address
+  timestamp: BigInt!
+}
+
+type Tip @entity(immutable: true) {
+  id: ID!                        # txHash-postId concatenated
+  post: Post!
+  tipper: Bytes!
+  recipient: Bytes!
+  amount: BigDecimal!            # in POL
+  timestamp: BigInt!
+}
