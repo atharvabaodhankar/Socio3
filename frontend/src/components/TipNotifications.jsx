@@ -194,7 +194,7 @@ const TipNotifications = ({ isOpen, onClose }) => {
                           >
                             {senderProfile?.profileImage ? (
                               <img
-                                src={getIPFSUrl(senderProfile.profileImage)}
+                                src={getIPFSUrl(senderProfile.profileImage, 80)}
                                 alt="Profile"
                                 className="w-full h-full object-cover"
                               />

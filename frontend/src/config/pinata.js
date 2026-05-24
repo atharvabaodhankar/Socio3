@@ -181,7 +181,7 @@ export const fetchPostMetadata = async (metadataHash) => {
   }
 };
 
-export const getIPFSUrl = (hash) => {
+export const getIPFSUrl = (hash, width = null) => {
   // Use Pinata gateway for better reliability
   const gatewayUrl = import.meta.env.VITE_PINATA_GATEWAY_URL;
   const gatewayToken = import.meta.env.VITE_PINATA_GATEWAY_TOKEN;
@@ -189,7 +189,11 @@ export const getIPFSUrl = (hash) => {
   if (gatewayUrl && gatewayToken) {
     // Ensure the gateway URL has the protocol and add gateway token
     const fullGatewayUrl = gatewayUrl.startsWith('http') ? gatewayUrl : `https://${gatewayUrl}`;
-    return `${fullGatewayUrl}/ipfs/${hash}?pinataGatewayToken=${gatewayToken}`;
+    let url = `${fullGatewayUrl}/ipfs/${hash}?pinataGatewayToken=${gatewayToken}`;
+    if (width) {
+      url += `&img-width=${width}&img-height=${width}&img-fit=crop&img-quality=80`;
+    }
+    return url;
   }
   // Fallback to public gateway
   return `https://ipfs.io/ipfs/${hash}`;

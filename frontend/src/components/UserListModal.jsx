@@ -19,7 +19,7 @@ const UserListItem = ({ user, onClose }) => {
         <div className="w-10 h-10 rounded-full bg-white/10 overflow-hidden flex-shrink-0">
           {user.profileImage ? (
             <img 
-              src={getIPFSUrl(user.profileImage)} 
+              src={getIPFSUrl(user.profileImage, 80)} 
               alt={user.username}
               className="w-full h-full object-cover"
             />

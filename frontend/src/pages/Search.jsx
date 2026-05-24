@@ -281,7 +281,7 @@ const SearchResultCard = ({ result, onClick, formatAddress }) => {
           <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center overflow-hidden">
             {result.profile?.profileImage ? (
               <img
-                src={getIPFSUrl(result.profile.profileImage)}
+                src={getIPFSUrl(result.profile.profileImage, 128)}
                 alt="Profile"
                 className="w-full h-full object-cover"
               />

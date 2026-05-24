@@ -404,7 +404,7 @@ const Messages = () => {
                                                 <div className="w-14 h-14 bg-white rounded-full flex items-center justify-center overflow-hidden flex-shrink-0">
                                                     {profile?.profileImage ? (
                                                         <img
-                                                            src={getIPFSUrl(profile.profileImage)}
+                                                            src={getIPFSUrl(profile.profileImage, 128)}
                                                             alt="Profile"
                                                             className="w-full h-full object-cover"
                                                         />
@@ -458,7 +458,7 @@ const Messages = () => {
                                             >
                                                 {getOtherUserProfile(selectedChat)?.profileImage ? (
                                                     <img
-                                                        src={getIPFSUrl(getOtherUserProfile(selectedChat).profileImage)}
+                                                        src={getIPFSUrl(getOtherUserProfile(selectedChat).profileImage, 128)}
                                                         alt="Profile"
                                                         className="w-full h-full object-cover"
                                                     />

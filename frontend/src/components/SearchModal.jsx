@@ -222,7 +222,7 @@ const SearchResultItem = ({ result, isSelected, onClick, formatAddress }) => {
         <div className="w-14 h-14 bg-white rounded-full flex items-center justify-center overflow-hidden flex-shrink-0">
           {result.profile?.profileImage ? (
             <img
-              src={getIPFSUrl(result.profile.profileImage)}
+              src={getIPFSUrl(result.profile.profileImage, 128)}
               alt="Profile"
               className="w-full h-full object-cover"
             />

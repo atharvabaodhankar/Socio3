@@ -263,7 +263,7 @@ const Profile = () => {
             <div className="w-32 h-32 bg-white rounded-full flex items-center justify-center text-4xl shadow-2xl overflow-hidden">
               {userProfile?.profileImage ? (
                 <img
-                  src={getIPFSUrl(userProfile.profileImage)}
+                  src={getIPFSUrl(userProfile.profileImage, 300)}
                   alt="Profile"
                   className="w-full h-full object-cover"
                 />

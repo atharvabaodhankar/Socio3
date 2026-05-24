@@ -485,7 +485,7 @@ const Home = () => {
                         <div className="w-10 h-10 bg-white rounded-full flex items-center justify-center overflow-hidden">
                           {creator.profile?.profileImage ? (
                             <img
-                              src={getIPFSUrl(creator.profile.profileImage)}
+                              src={getIPFSUrl(creator.profile.profileImage, 80)}
                               alt="Profile"
                               className="w-full h-full object-cover"
                             />
