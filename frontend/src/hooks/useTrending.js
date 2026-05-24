@@ -23,15 +23,35 @@ export const useTrendingCreators = (currentUserAddress = null, limit = 5) => {
       const creators = await getTrendingCreatorsFromGraph(limit, currentUserAddress);
 
       // Normalize to the shape that Home.jsx and Explore.jsx expect:
-      // { address, followerCount, profile: { exists, username, profileIpfsHash } }
-      const normalised = creators.map(u => ({
-        address: u.id,
-        followerCount: Number(u.followerCount || 0),
-        profile: {
-          exists: !!(u.username || u.profileIpfsHash),
-          username: u.username || null,
-          profileImage: u.profileIpfsHash || null,
+      // { address, followerCount, profile: { exists, username, displayName, profileImage } }
+      const normalised = await Promise.all(creators.map(async u => {
+        let profileImage = null;
+        let displayName = u.username || null;
+
+        if (u.profileIpfsHash) {
+          try {
+            const metadata = await fetchPostMetadata(u.profileIpfsHash);
+            if (metadata) {
+              profileImage = metadata.profileImage || null;
+              if (metadata.displayName) {
+                displayName = metadata.displayName;
+              }
+            }
+          } catch (e) {
+            console.warn('[useTrendingCreators] Error fetching metadata:', e);
+          }
         }
+
+        return {
+          address: u.id,
+          followerCount: Number(u.followerCount || 0),
+          profile: {
+            exists: !!(u.username || u.profileIpfsHash),
+            username: u.username || null,
+            displayName: displayName,
+            profileImage: profileImage,
+          }
+        };
       }));
 
       setTrendingCreators(normalised);

@@ -10,7 +10,7 @@ import TipModal from '../components/TipModal';
 import TipNotifications from '../components/TipNotifications';
 import FollowButton from '../components/FollowButton';
 import { getUserProfile, getDisplayName } from '../services/profileService';
-import { getIPFSUrl } from '../config/pinata';
+import { getIPFSUrl, fetchPostMetadata } from '../config/pinata';
 import { createUserMapping } from '../services/userMappingService';
 import { useLikedPosts } from '../hooks/useLikedPosts';
 import { useSavedPosts } from '../hooks/useSavedPosts';
@@ -115,11 +115,32 @@ const Profile = () => {
     setListLoading(true);
     try {
       const followers = await getFollowerAddresses(profileAddress);
-      setFollowersList(followers.map(f => ({
-        address: f.id,
-        username: f.username,
-        profileImage: f.profileIpfsHash
-      })));
+      const resolved = await Promise.all(followers.map(async f => {
+        let profileImage = null;
+        let displayName = f.username || null;
+        
+        if (f.profileIpfsHash) {
+          try {
+            const metadata = await fetchPostMetadata(f.profileIpfsHash);
+            if (metadata) {
+              profileImage = metadata.profileImage || null;
+              if (metadata.displayName) {
+                displayName = metadata.displayName;
+              }
+            }
+          } catch (e) {
+            console.warn('[handleOpenFollowers] Error fetching metadata:', e);
+          }
+        }
+        
+        return {
+          address: f.id,
+          username: f.username,
+          displayName: displayName,
+          profileImage: profileImage
+        };
+      }));
+      setFollowersList(resolved);
     } catch (error) {
       console.error('Error fetching followers:', error);
     } finally {
@@ -132,11 +153,32 @@ const Profile = () => {
     setListLoading(true);
     try {
       const following = await getFollowingAddresses(profileAddress);
-      setFollowingList(following.map(f => ({
-        address: f.id,
-        username: f.username,
-        profileImage: f.profileIpfsHash
-      })));
+      const resolved = await Promise.all(following.map(async f => {
+        let profileImage = null;
+        let displayName = f.username || null;
+        
+        if (f.profileIpfsHash) {
+          try {
+            const metadata = await fetchPostMetadata(f.profileIpfsHash);
+            if (metadata) {
+              profileImage = metadata.profileImage || null;
+              if (metadata.displayName) {
+                displayName = metadata.displayName;
+              }
+            }
+          } catch (e) {
+            console.warn('[handleOpenFollowing] Error fetching metadata:', e);
+          }
+        }
+        
+        return {
+          address: f.id,
+          username: f.username,
+          displayName: displayName,
+          profileImage: profileImage
+        };
+      }));
+      setFollowingList(resolved);
     } catch (error) {
       console.error('Error fetching following:', error);
     } finally {
