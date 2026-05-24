@@ -82,3 +82,46 @@ body {
   transform: translateY(-2px);
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
 }
+
+/* ─── Skeleton / Shimmer Loader System ──────────────────────────────────────── */
+/* Based on Boneyard skeleton loader pattern — azukiazusa.dev (Apr 2026)        */
+
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position:  200% 0; }
+}
+
+/* Base shimmer tile — apply to any placeholder block */
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.04) 25%,
+    rgba(255, 255, 255, 0.10) 50%,
+    rgba(255, 255, 255, 0.04) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s ease-in-out infinite;
+  border-radius: 8px;
+}
+
+/* Pill variant — for avatars / circles */
+.skeleton-pill {
+  border-radius: 9999px;
+}
+
+/* No-transition override for skeleton elements (avoids CSS transition interfering with shimmer) */
+.skeleton-shimmer,
+.skeleton-shimmer * {
+  transition: none !important;
+}
+
+/* No-scrollbar utility */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* Float animation for logo */
+@keyframes float {
+  0%, 100% { transform: translateY(0px); }
+  50%       { transform: translateY(-10px); }
+}
+.animate-float { animation: float 3s ease-in-out infinite; }

@@ -9,6 +9,8 @@ import PostCard from '../components/PostCard';
 import PostModal from '../components/PostModal';
 import FollowButton from '../components/FollowButton';
 import AutoScrollButton from '../components/AutoScrollButton';
+import PostCardSkeleton from '../components/skeletons/PostCardSkeleton';
+import StorySkeleton from '../components/skeletons/StorySkeleton';
 
 const Home = () => {
   const navigate = useNavigate();
@@ -301,7 +303,8 @@ const Home = () => {
         <div className="w-full max-w-[470px] lg:max-w-[614px]">
           {/* Stories Section */}
           <div className="mb-8">
-            <div className="flex space-x-4 overflow-x-auto pb-4">
+            <div className="flex space-x-4 overflow-x-auto pb-4 no-scrollbar">
+              {/* Your Story button — always visible */}
               <Link to="/upload" className="flex-shrink-0 text-center">
                 <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center mb-2 cursor-pointer hover:scale-105 transition-transform">
                   <svg className="w-8 h-8 text-black" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -310,23 +313,29 @@ const Home = () => {
                 </div>
                 <span className="text-xs text-white/60">Your story</span>
               </Link>
-              {trendingCreators.slice(0, 5).map((creator, i) => (
-                <div 
-                  key={creator.address} 
-                  className="flex-shrink-0 text-center cursor-pointer"
-                  onClick={() => navigate(`/profile/${creator.address}`)}
-                >
-                  <div className="w-16 h-16 bg-white/10 border border-white/20 rounded-full flex items-center justify-center mb-2 hover:scale-105 transition-transform">
-                    <span className="text-white font-semibold text-sm">{i + 1}</span>
+
+              {/* Skeleton while creators load, real content when ready */}
+              {feedLoading && trendingCreators.length === 0 ? (
+                <StorySkeleton count={5} />
+              ) : (
+                trendingCreators.slice(0, 5).map((creator, i) => (
+                  <div 
+                    key={creator.address} 
+                    className="flex-shrink-0 text-center cursor-pointer"
+                    onClick={() => navigate(`/profile/${creator.address}`)}
+                  >
+                    <div className="w-16 h-16 bg-white/10 border border-white/20 rounded-full flex items-center justify-center mb-2 hover:scale-105 transition-transform">
+                      <span className="text-white font-semibold text-sm">{i + 1}</span>
+                    </div>
+                    <span className="text-xs text-white/60 hover:text-white transition-colors">
+                      {creator.profile?.exists 
+                        ? getDisplayName(creator.profile, creator.address).slice(0, 8)
+                        : formatAddress(creator.address).slice(0, 8)
+                      }
+                    </span>
                   </div>
-                  <span className="text-xs text-white/60 hover:text-white transition-colors">
-                    {creator.profile?.exists 
-                      ? getDisplayName(creator.profile, creator.address).slice(0, 8)
-                      : formatAddress(creator.address).slice(0, 8)
-                    }
-                  </span>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
 
@@ -343,9 +352,12 @@ const Home = () => {
           {/* Feed Content */}
           <div className="space-y-6">
             {feedLoading ? (
-              <div className="flex justify-center items-center py-16">
-                <div className="w-8 h-8 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-              </div>
+              /* Skeleton: 3 PostCard placeholders while blockchain data loads */
+              <>
+                <PostCardSkeleton />
+                <PostCardSkeleton />
+                <PostCardSkeleton />
+              </>
             ) : feedError ? (
               <div className="text-center py-16">
                 <p className="text-white/60 mb-4">Error loading posts: {feedError}</p>

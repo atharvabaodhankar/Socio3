@@ -8,6 +8,9 @@ import PostCard from '../components/PostCard';
 import PostModal from '../components/PostModal';
 import FollowButton from '../components/FollowButton';
 import AutoScrollButton from '../components/AutoScrollButton';
+import PostCardSkeleton from '../components/skeletons/PostCardSkeleton';
+import PostGridSkeleton from '../components/skeletons/PostGridSkeleton';
+import CreatorRowSkeleton from '../components/skeletons/CreatorRowSkeleton';
 
 const Explore = () => {
   const navigate = useNavigate();
@@ -106,9 +109,12 @@ const Explore = () => {
           {/* Main Feed - Instagram style centered */}
           <div className="w-full max-w-[470px] lg:max-w-[614px] space-y-6">
             {loading ? (
-              <div className="flex justify-center items-center py-16">
-                <div className="w-8 h-8 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-              </div>
+              /* Skeleton: 3 PostCard placeholders while Graph data loads */
+              <>
+                <PostCardSkeleton />
+                <PostCardSkeleton />
+                <PostCardSkeleton />
+              </>
             ) : error ? (
               <div className="text-center py-16">
                 <p className="text-white/60 mb-4">Error loading posts: {error}</p>
@@ -147,19 +153,7 @@ const Explore = () => {
               <h3 className="text-lg font-semibold mb-4 text-white">Trending Creators</h3>
               <div className="space-y-4">
                 {creatorsLoading ? (
-                  // Loading skeleton
-                  Array.from({ length: 5 }).map((_, i) => (
-                    <div key={i} className="flex items-center justify-between">
-                      <div className="flex items-center space-x-3">
-                        <div className="w-10 h-10 bg-white/10 rounded-full animate-pulse"></div>
-                        <div>
-                          <div className="w-20 h-4 bg-white/10 rounded animate-pulse mb-1"></div>
-                          <div className="w-16 h-3 bg-white/10 rounded animate-pulse"></div>
-                        </div>
-                      </div>
-                      <div className="w-16 h-8 bg-white/10 rounded animate-pulse"></div>
-                    </div>
-                  ))
+                  <CreatorRowSkeleton count={5} />
                 ) : trendingCreators.length > 0 ? (
                   trendingCreators.map((creator, index) => (
                     <div key={creator.address} className="flex items-center justify-between">
@@ -208,12 +202,9 @@ const Explore = () => {
             {/* Top Posts Grid — reuses the top 9 from the current sorted feed */}
             <div className="bg-white/5 border border-white/10 p-6 rounded-2xl">
               <h3 className="text-lg font-semibold mb-4 text-white">Top Posts</h3>
-              <div className="grid grid-cols-3 gap-2">
-                {loading ? (
-                  Array.from({ length: 9 }).map((_, i) => (
-                    <div key={i} className="aspect-square bg-white/10 rounded-lg animate-pulse"></div>
-                  ))
-                ) : sortedPosts.slice(0, 9).length > 0 ? (
+              {loading ? (
+                <PostGridSkeleton count={9} gap="gap-2" />
+              ) : sortedPosts.slice(0, 9).length > 0 ? (
                   sortedPosts.slice(0, 9).map((post, index) => (
                     <div 
                       key={post.id} 
@@ -257,14 +248,15 @@ const Explore = () => {
                       </div>
                     </div>
                   ))
-                ) : (
-                  Array.from({ length: 9 }).map((_, i) => (
-                    <div key={i} className="aspect-square bg-white/10 rounded-lg flex items-center justify-center">
-                      <span className="text-white/40 text-xs">No posts</span>
-                    </div>
-                  ))
-                )}
-              </div>
+              ) : (
+                  <div className="grid grid-cols-3 gap-2">
+                    {Array.from({ length: 9 }).map((_, i) => (
+                      <div key={i} className="aspect-square bg-white/10 rounded-lg flex items-center justify-center">
+                        <span className="text-white/40 text-xs">No posts</span>
+                      </div>
+                    ))}
+                  </div>
+              )}
             </div>
           </div>
         </div>
@@ -273,9 +265,8 @@ const Explore = () => {
       {/* Mobile Layout */}
       <div className="lg:hidden">
         {loading ? (
-          <div className="flex justify-center items-center py-16">
-            <div className="w-8 h-8 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-          </div>
+          /* Skeleton: 3x4 grid for mobile while data loads */
+          <PostGridSkeleton count={12} gap="gap-1" />
         ) : sortedPosts.length > 0 ? (
           <>
             {/* Posts Grid for Mobile */}

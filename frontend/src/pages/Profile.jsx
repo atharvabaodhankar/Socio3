@@ -22,6 +22,8 @@ import {
   getFollowerAddresses, 
   getFollowingAddresses 
 } from '../services/graphService';
+import ProfileHeaderSkeleton from '../components/skeletons/ProfileHeaderSkeleton';
+import PostGridSkeleton from '../components/skeletons/PostGridSkeleton';
 
 const Profile = () => {
   const { address } = useParams();
@@ -208,9 +210,12 @@ const Profile = () => {
         </div>
       )}
 
-      {/* Profile Header */}
-      <div className="bg-white/5 border border-white/10 rounded-2xl p-8 mb-8">
-        <div className="flex flex-col md:flex-row items-center md:items-start space-y-6 md:space-y-0 md:space-x-8">
+      {/* Profile Header — show full skeleton while loading */}
+      {profileLoading ? (
+        <ProfileHeaderSkeleton />
+      ) : (
+        <div className="bg-white/5 border border-white/10 rounded-2xl p-8 mb-8">
+          <div className="flex flex-col md:flex-row items-center md:items-start space-y-6 md:space-y-0 md:space-x-8">
           {/* Avatar */}
           <div className="relative">
             <div className="w-32 h-32 bg-white rounded-full flex items-center justify-center text-4xl shadow-2xl overflow-hidden">
@@ -420,7 +425,8 @@ const Profile = () => {
             </div>
           </div>
         </div>
-      </div>
+        </div>
+      )}
 
       {/* Content Tabs */}
       <div className="flex justify-center mb-8">
@@ -460,9 +466,8 @@ const Profile = () => {
 
       {/* Posts Content */}
       {loading ? (
-        <div className="flex justify-center items-center py-16">
-          <div className="w-8 h-8 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-        </div>
+        /* Skeleton grid while blockchain posts load */
+        <PostGridSkeleton count={9} />
       ) : error ? (
         <div className="text-center py-16">
           <p className="text-white/60 mb-4">Error loading posts: {error}</p>
@@ -517,9 +522,8 @@ const Profile = () => {
         </div>
       ) : activeTab === 'liked' ? (
         likedLoading ? (
-          <div className="flex justify-center items-center py-16">
-            <div className="w-8 h-8 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-          </div>
+          /* Skeleton grid while liked posts load from Firestore */
+          <PostGridSkeleton count={9} />
         ) : likedPosts.length > 0 ? (
           <div className="grid grid-cols-3 gap-1 md:gap-4">
             {likedPosts.map((post, index) => (
@@ -570,9 +574,8 @@ const Profile = () => {
         )
       ) : activeTab === 'saved' ? (
         savedLoading ? (
-          <div className="flex justify-center items-center py-16">
-            <div className="w-8 h-8 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-          </div>
+          /* Skeleton grid while saved posts load from Firestore */
+          <PostGridSkeleton count={9} />
         ) : savedPosts.length > 0 ? (
           <div className="grid grid-cols-3 gap-1 md:gap-4">
             {savedPosts.map((savedPost, index) => (
