@@ -16,7 +16,7 @@ import SuccessModal from './SuccessModal';
 import ErrorModal from './ErrorModal';
 
 const EditProfileModal = ({ isOpen, onClose, onProfileUpdate }) => {
-  const { account, formatAddress, provider, signer, smartAccountClient } = useWeb3();
+  const { account, formatAddress, provider, signer, smartAccountClient, isSmartAccountUser, isSmartAccountReady, privyUserAddress } = useWeb3();
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [checkingUsername, setCheckingUsername] = useState(false);
@@ -51,11 +51,12 @@ const EditProfileModal = ({ isOpen, onClose, onProfileUpdate }) => {
       loadProfile();
       checkPOLBalance();
     }
-  }, [isOpen, account]);
+  }, [isOpen, account, smartAccountClient, isSmartAccountUser, isSmartAccountReady]);
 
   const checkPOLBalance = async () => {
-    if (smartAccountClient) {
-      // With gasless Smart Accounts, the user NEVER needs POL for profile setup/edits
+    // If the user is a Smart Account user, they NEVER need POL for profile setup/edits
+    // because all transactions are fully gasless and sponsored by our paymaster!
+    if (isSmartAccountUser || smartAccountClient) {
       setNeedsPOL(false);
       return;
     }
@@ -296,11 +297,19 @@ const EditProfileModal = ({ isOpen, onClose, onProfileUpdate }) => {
 
       // If this is a new profile creation, automatically trigger a background welcome POL faucet gift!
       if (isNewProfile) {
-        requestTestPOLAdmin(account)
+        // CRITICAL V2 ARCHITECTURE RESILIENCY:
+        // Request the welcome gift to the Privy EOA address instead of the Smart Account address.
+        // This is because the external faucet sends transfers with a strict gas limit (25,000 gas),
+        // which reverts on-chain when sent to a deployed Smart Account contract, but succeeds 100% of the time on EOA.
+        // Once received on EOA, the user can easily bridge it to their Smart Account via the Wallet page in one click!
+        const faucetRecipient = privyUserAddress || account;
+        console.log(`[Onboarding] Welcome POL gift requested for EOA: ${faucetRecipient} to be bridged to Smart Account: ${account}`);
+        
+        requestTestPOLAdmin(faucetRecipient)
           .then(res => {
             if (res.success) {
-              console.log('[Onboarding] Welcome POL gift deposited to smart account:', res.amount);
-              // Mark user as welcomed in Firebase with gift result
+              console.log('[Onboarding] Welcome POL gift deposited successfully:', res.amount);
+              // Mark user as welcomed in Firebase with gift result (still track on active account for consistency)
               markUserAsWelcomed(account, res).catch(() => {});
             }
           })
