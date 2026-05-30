@@ -15,7 +15,7 @@ import ConnectWalletButton from "../components/ConnectWalletButton";
 
 const Wallet = () => {
   const navigate = useNavigate();
-  const { account, provider, isConnected, formatAddress } = useWeb3();
+  const { account, provider, isConnected, formatAddress, disconnectWallet } = useWeb3();
   const [balance, setBalance] = useState("0");
   const [loading, setLoading] = useState(true);
   const [tipStats, setTipStats] = useState({
@@ -143,6 +143,52 @@ const Wallet = () => {
         </p>
         <div className="w-full max-w-xs">
           <ConnectWalletButton />
+        </div>
+      </div>
+    );
+  }
+
+  // If user is connected/authenticated but has no active wallet address (due to empty wallets array / disabled embedded wallets)
+  if (isConnected && !account) {
+    return (
+      <div className="max-w-md mx-auto px-4 py-16 text-center">
+        <div className="bg-white/5 border border-white/10 rounded-3xl p-8 shadow-2xl relative overflow-hidden backdrop-blur-xl">
+          {/* Decorative background glow */}
+          <div className="absolute -top-24 -left-24 w-48 h-48 bg-orange-500/10 rounded-full blur-3xl pointer-events-none"></div>
+          <div className="absolute -bottom-24 -right-24 w-48 h-48 bg-blue-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+          <div className="w-16 h-16 bg-orange-500/20 border border-orange-500/30 rounded-full flex items-center justify-center mx-auto mb-6 animate-pulse">
+            <svg className="w-8 h-8 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+          </div>
+
+          <h2 className="text-2xl font-bold mb-3 text-white">Wallet Syncing...</h2>
+          <p className="text-white/70 mb-6 text-sm leading-relaxed">
+            You authenticated successfully! However, your Web3 wallet address is not ready yet.
+          </p>
+
+          <div className="bg-black/40 border border-white/5 rounded-xl p-4 mb-8 text-left text-xs text-white/60 space-y-2">
+            <p className="font-semibold text-white/80">⚠️ Administrator Action Required:</p>
+            <p>
+              Privy Embedded Wallets must be enabled in the Privy Dashboard:
+            </p>
+            <ol className="list-decimal pl-4 space-y-1">
+              <li>Go to <strong className="text-white/80">Configuration &gt; App Settings</strong></li>
+              <li>Enable <strong className="text-white/80">Embedded Wallets</strong></li>
+              <li>Set auto-creation to <strong className="text-white/80">Automatic</strong></li>
+            </ol>
+          </div>
+
+          <button
+            onClick={disconnectWallet}
+            className="w-full py-3.5 bg-red-500 hover:bg-red-600 text-white rounded-xl font-semibold transition-all duration-200 shadow-lg shadow-red-500/20 hover:shadow-red-500/30 flex items-center justify-center gap-2"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+            </svg>
+            Logout / Disconnect Session
+          </button>
         </div>
       </div>
     );
