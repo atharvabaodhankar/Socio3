@@ -1,6 +1,14 @@
 import { ethers } from "ethers";
 import { uploadToPinata, getIPFSUrl, fetchFromIPFS } from "../config/pinata";
 import { CONTRACT_ADDRESSES, PROFILE_CONTRACT_ABI } from "../config/contracts";
+import { createPublicClient, http } from "viem";
+import { polygonAmoy } from "viem/chains";
+
+const RPC_URL = import.meta.env.VITE_RPC_URL || 'https://rpc-amoy.polygon.technology';
+const globalPublicClient = createPublicClient({
+  chain: polygonAmoy,
+  transport: http(RPC_URL),
+});
 
 // Helper to get fee data with buffer for Polygon Amoy
 const getFeeData = async (provider) => {
@@ -31,12 +39,18 @@ const getFeeData = async (provider) => {
 };
 
 // Save user profile to blockchain + IPFS
-export const saveUserProfile = async (signer, profileData) => {
+export const saveUserProfile = async (signerOrSmartClient, profileData) => {
   try {
     console.log("=== SAVE USER PROFILE CALLED ===");
-    const provider = signer.provider;
-    const fees = await getFeeData(provider);
-    console.log("Using gas fees:", fees);
+    
+    const isSmartClient = signerOrSmartClient && typeof signerOrSmartClient.writeContract === 'function';
+    let userAddress;
+    
+    if (isSmartClient) {
+      userAddress = signerOrSmartClient.account.address;
+    } else {
+      userAddress = await signerOrSmartClient.getAddress();
+    }
 
     // Upload profile data to IPFS
     const profileBlob = new Blob([JSON.stringify(profileData)], { type: "application/json" });
@@ -47,7 +61,6 @@ export const saveUserProfile = async (signer, profileData) => {
     formData.append('file', profileFile);
     formData.append('pinataMetadata', JSON.stringify({ name: `socio3-profile-${Date.now()}` }));
     
-    // ... existing IPFS code ...
     const { PINATA_CONFIG } = await import("../config/pinata");
     const response = await fetch('https://api.pinata.cloud/pinning/pinFileToIPFS', {
       method: 'POST',
@@ -62,45 +75,116 @@ export const saveUserProfile = async (signer, profileData) => {
     const uploadResult = await response.json();
     const ipfsHash = uploadResult.IpfsHash;
 
-    const contract = new ethers.Contract(CONTRACT_ADDRESSES.PROFILE_CONTRACT, PROFILE_CONTRACT_ABI, signer);
-    const userAddress = await signer.getAddress();
+    let txHash = '';
     
-    let hasProfile = false;
-    try {
-      hasProfile = await contract.hasProfile(userAddress);
-    } catch (e) { hasProfile = false; }
+    if (isSmartClient) {
+      console.log("Saving profile gaslessly via Smart Account Client...");
+      
+      let hasProfile = false;
+      try {
+        hasProfile = await globalPublicClient.readContract({
+          address: CONTRACT_ADDRESSES.PROFILE_CONTRACT,
+          abi: PROFILE_CONTRACT_ABI,
+          functionName: 'hasProfile',
+          args: [userAddress]
+        });
+      } catch (e) {
+        console.warn("hasProfile read failed, defaulting to false", e);
+        hasProfile = false;
+      }
 
-    let tx;
-    if (hasProfile) {
-      console.log("Updating profile with fees...");
-      const estimatedGas = await contract.updateProfile.estimateGas(ipfsHash, { ...fees });
-      const gasLimit = (estimatedGas * 120n) / 100n;
-      tx = await contract.updateProfile(ipfsHash, { ...fees, gasLimit });
+      let hash;
+      if (hasProfile) {
+        console.log("Updating profile gaslessly...");
+        hash = await signerOrSmartClient.writeContract({
+          address: CONTRACT_ADDRESSES.PROFILE_CONTRACT,
+          abi: PROFILE_CONTRACT_ABI,
+          functionName: 'updateProfile',
+          args: [ipfsHash]
+        });
+      } else {
+        console.log("Creating profile gaslessly...");
+        const username = profileData.username || "";
+        hash = await signerOrSmartClient.writeContract({
+          address: CONTRACT_ADDRESSES.PROFILE_CONTRACT,
+          abi: PROFILE_CONTRACT_ABI,
+          functionName: 'createProfile',
+          args: [ipfsHash, username]
+        });
+      }
+
+      const { waitForTransactionReceipt } = await import('viem/actions');
+      const receipt = await waitForTransactionReceipt(globalPublicClient, { hash, timeout: 120_000 });
+      if (receipt.status !== 'success') throw new Error("Transaction reverted on-chain");
+      txHash = hash;
+
+      // Optional: Username update if changed
+      if (hasProfile && profileData.username) {
+        try {
+          const current = await globalPublicClient.readContract({
+            address: CONTRACT_ADDRESSES.PROFILE_CONTRACT,
+            abi: PROFILE_CONTRACT_ABI,
+            functionName: 'getUsername',
+            args: [userAddress]
+          });
+          if (current !== profileData.username) {
+             const utxHash = await signerOrSmartClient.writeContract({
+               address: CONTRACT_ADDRESSES.PROFILE_CONTRACT,
+               abi: PROFILE_CONTRACT_ABI,
+               functionName: 'updateUsername',
+               args: [profileData.username]
+             });
+             await waitForTransactionReceipt(globalPublicClient, { hash: utxHash, timeout: 120_000 });
+          }
+        } catch (e) { console.warn("Username update failed", e); }
+      }
+
     } else {
-      console.log("Creating profile with fees...");
-      const username = profileData.username || "";
-      const estimatedGas = await contract.createProfile.estimateGas(ipfsHash, username, { ...fees });
-      const gasLimit = (estimatedGas * 120n) / 100n;
-      tx = await contract.createProfile(ipfsHash, username, { ...fees, gasLimit });
+      // Fallback MetaMask Ethers write flow
+      const provider = signerOrSmartClient.provider;
+      const fees = await getFeeData(provider);
+      console.log("Using gas fees:", fees);
+
+      const contract = new ethers.Contract(CONTRACT_ADDRESSES.PROFILE_CONTRACT, PROFILE_CONTRACT_ABI, signerOrSmartClient);
+      
+      let hasProfile = false;
+      try {
+        hasProfile = await contract.hasProfile(userAddress);
+      } catch (e) { hasProfile = false; }
+
+      let tx;
+      if (hasProfile) {
+        console.log("Updating profile with fees...");
+        const estimatedGas = await contract.updateProfile.estimateGas(ipfsHash, { ...fees });
+        const gasLimit = (estimatedGas * 120n) / 100n;
+        tx = await contract.updateProfile(ipfsHash, { ...fees, gasLimit });
+      } else {
+        console.log("Creating profile with fees...");
+        const username = profileData.username || "";
+        const estimatedGas = await contract.createProfile.estimateGas(ipfsHash, username, { ...fees });
+        const gasLimit = (estimatedGas * 120n) / 100n;
+        tx = await contract.createProfile(ipfsHash, username, { ...fees, gasLimit });
+      }
+
+      const receipt = await tx.wait();
+      if (receipt.status === 0) throw new Error("Transaction failed");
+      txHash = tx.hash;
+
+      // Optional: Username update if changed
+      if (hasProfile && profileData.username) {
+         try {
+           const current = await contract.getUsername(userAddress);
+           if (current !== profileData.username) {
+              const estimatedGas = await contract.updateUsername.estimateGas(profileData.username, { ...fees });
+              const gasLimit = (estimatedGas * 120n) / 100n;
+              const utx = await contract.updateUsername(profileData.username, { ...fees, gasLimit });
+              await utx.wait();
+           }
+         } catch (e) { console.warn("Username update failed", e); }
+      }
     }
 
-    const receipt = await tx.wait();
-    if (receipt.status === 0) throw new Error("Transaction failed");
-
-    // Optional: Username update if changed
-    if (hasProfile && profileData.username) {
-       try {
-         const current = await contract.getUsername(userAddress);
-         if (current !== profileData.username) {
-            const estimatedGas = await contract.updateUsername.estimateGas(profileData.username, { ...fees });
-            const gasLimit = (estimatedGas * 120n) / 100n;
-            const utx = await contract.updateUsername(profileData.username, { ...fees, gasLimit });
-            await utx.wait();
-         }
-       } catch (e) { console.warn("Username update failed", e); }
-    }
-
-    return { ...profileData, ipfsHash, exists: true, timestamp: Date.now() };
+    return { ...profileData, ipfsHash, exists: true, timestamp: Date.now(), transactionHash: txHash };
   } catch (error) {
     console.error("Error saving profile:", error);
     throw error;
