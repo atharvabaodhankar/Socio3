@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useWeb3 } from '../context/Web3Context';
+import { useContracts } from './useContracts';
 import {
   addComment,
   subscribeToComments,
@@ -14,6 +15,7 @@ import {
 
 export const useSocialInteractions = (postId) => {
   const { account, isConnected } = useWeb3();
+  const { likePost: likePostOnChain, unlikePost: unlikePostOnChain } = useContracts();
   const [isLiked, setIsLiked] = useState(false);
   const [likes, setLikes] = useState(0);
   const [comments, setComments] = useState([]);
@@ -69,14 +71,20 @@ export const useSocialInteractions = (postId) => {
     setLoading(true);
     try {
       if (isLiked) {
-        await unlikePost(account, postId);
+        await Promise.all([
+          unlikePost(account, postId),
+          unlikePostOnChain(postId).catch(err => console.warn('[useSocialInteractions] On-chain unlike failed:', err))
+        ]);
         setIsLiked(false);
         setLikes(prev => Math.max(0, prev - 1));
       } else {
-        await likePost(account, postId, post?.author || 'unknown', {
-          caption: post?.caption || '',
-          imageUrl: post?.imageUrl || ''
-        });
+        await Promise.all([
+          likePost(account, postId, post?.author || 'unknown', {
+            caption: post?.caption || '',
+            imageUrl: post?.imageUrl || ''
+          }),
+          likePostOnChain(postId).catch(err => console.warn('[useSocialInteractions] On-chain like failed:', err))
+        ]);
         setIsLiked(true);
         setLikes(prev => prev + 1);
       }
