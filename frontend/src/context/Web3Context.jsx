@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { ethers } from 'ethers';
 import { NETWORK_CONFIG } from '../config/contracts';
+import { usePrivyAuth } from '../hooks/usePrivyAuth';
+import { useSmartAccount } from '../hooks/useSmartAccount';
 
 const Web3Context = createContext();
 
@@ -13,184 +15,56 @@ export const useWeb3 = () => {
 };
 
 export const Web3Provider = ({ children }) => {
-  const [account, setAccount] = useState(null);
+  const { ready, authenticated, userAddress, login, logout, wallets } = usePrivyAuth();
+  const { smartAccountClient, smartAccountAddress, isReady: aaReady } = useSmartAccount();
+
   const [provider, setProvider] = useState(null);
   const [signer, setSigner] = useState(null);
   const [isConnecting, setIsConnecting] = useState(false);
-  const [chainId, setChainId] = useState(null);
 
-  // Initialize provider and check if wallet is already connected
+  // Diagnostics
   useEffect(() => {
-    initializeProvider();
-    checkConnection();
-    
-    if (window.ethereum) {
-      window.ethereum.on('accountsChanged', handleAccountsChanged);
-      window.ethereum.on('chainChanged', handleChainChanged);
+    if (ready) {
+      console.log('=== Socio3 V2 Auth Diagnostics ===');
+      console.log('Privy Ready:', ready);
+      console.log('Authenticated:', authenticated);
+      console.log('User Address (EOA):', userAddress);
+      console.log('Wallets count:', wallets?.length);
+      console.log('Wallets array:', wallets);
+      console.log('Smart Account Address (AA):', smartAccountAddress);
+      console.log('Smart Account Ready:', aaReady);
+      console.log('==================================');
     }
+  }, [ready, authenticated, userAddress, wallets, smartAccountAddress, aaReady]);
 
-    // Listen for retry wallet connection events
-    const handleRetryConnection = () => {
-      connectWallet();
-    };
-    
-    window.addEventListener('retryWalletConnection', handleRetryConnection);
+  // Synchronize Ethers provider/signer with Privy active wallet for V1 compat (reads & tips)
+  useEffect(() => {
+    const syncEthers = async () => {
+      // Find embedded wallet first, fallback to first external wallet
+      const embeddedWallet = wallets.find(w => w.walletClientType === 'privy');
+      const activeWallet = embeddedWallet || wallets[0];
 
-    return () => {
-      if (window.ethereum) {
-        window.ethereum.removeListener('accountsChanged', handleAccountsChanged);
-        window.ethereum.removeListener('chainChanged', handleChainChanged);
-      }
-      window.removeEventListener('retryWalletConnection', handleRetryConnection);
-    };
-  }, []);
-
-  const initializeProvider = async () => {
-    try {
-      if (window.ethereum) {
-        // Create provider for reading blockchain data even without wallet connection
-        const provider = new ethers.BrowserProvider(window.ethereum);
-        setProvider(provider);
-      } else {
-        // Fallback to a public RPC provider for reading data
-        const provider = new ethers.JsonRpcProvider(NETWORK_CONFIG.rpcUrl);
-        setProvider(provider);
-      }
-    } catch (error) {
-      console.error('Error initializing provider:', error);
-    }
-  };
-
-  const checkConnection = async () => {
-    if (window.ethereum) {
-      try {
-        const browserProvider = new ethers.BrowserProvider(window.ethereum);
-        const accounts = await browserProvider.listAccounts();
-        
-        if (accounts.length > 0) {
-          const signer = await browserProvider.getSigner();
-          const network = await browserProvider.getNetwork();
-          
-          setProvider(browserProvider);
-          setSigner(signer);
-          setAccount(accounts[0].address);
-          setChainId(Number(network.chainId));
-        }
-      } catch (error) {
-        console.error('Error checking connection:', error);
-      }
-    }
-  };
-
-  const connectWallet = async () => {
-    if (!window.ethereum) {
-      window.dispatchEvent(new CustomEvent('walletError', {
-        detail: { message: 'Please install MetaMask to use this application. Visit metamask.io to download.' }
-      }));
-      return;
-    }
-
-    setIsConnecting(true);
-    
-    try {
-      // Request account access
-      await window.ethereum.request({ method: 'eth_requestAccounts' });
-      
-      const provider = new ethers.BrowserProvider(window.ethereum);
-      const signer = await provider.getSigner();
-      const address = await signer.getAddress();
-      const network = await provider.getNetwork();
-
-      setProvider(provider);
-      setSigner(signer);
-      setAccount(address);
-      setChainId(Number(network.chainId));
-
-      // Check if we're on the correct network
-      if (Number(network.chainId) !== NETWORK_CONFIG.chainId) {
-        await switchToCorrectNetwork();
-      }
-
-    } catch (error) {
-      console.error('Error connecting wallet:', error);
-      window.dispatchEvent(new CustomEvent('walletError', {
-        detail: { message: 'Failed to connect wallet. Please make sure MetaMask is unlocked and try again.' }
-      }));
-    } finally {
-      setIsConnecting(false);
-    }
-  };
-
-  const switchToCorrectNetwork = async () => {
-    if (!window.ethereum) return;
-    
-    try {
-      await window.ethereum.request({
-        method: 'wallet_switchEthereumChain',
-        params: [{ chainId: `0x${NETWORK_CONFIG.chainId.toString(16)}` }],
-      });
-    } catch (switchError) {
-      // This error code indicates that the chain has not been added to MetaMask
-      if (switchError.code === 4902) {
+      if (authenticated && activeWallet) {
         try {
-          await window.ethereum.request({
-            method: 'wallet_addEthereumChain',
-            params: [
-              {
-                chainId: `0x${NETWORK_CONFIG.chainId.toString(16)}`,
-                chainName: NETWORK_CONFIG.chainName,
-                rpcUrls: [NETWORK_CONFIG.rpcUrl],
-                blockExplorerUrls: [NETWORK_CONFIG.blockExplorer],
-                nativeCurrency: NETWORK_CONFIG.nativeCurrency
-              },
-            ],
-          });
-        } catch (addError) {
-          console.error('Error adding network:', addError);
+          const customProvider = await activeWallet.getEthereumProvider();
+          const browserProvider = new ethers.BrowserProvider(customProvider);
+          const ethersSigner = await browserProvider.getSigner();
+
+          setProvider(browserProvider);
+          setSigner(ethersSigner);
+        } catch (error) {
+          console.error('[Web3Context] Failed to sync ethers provider:', error);
         }
+      } else {
+        // Fallback public RPC for unauthenticated reads
+        const publicProvider = new ethers.JsonRpcProvider(NETWORK_CONFIG.rpcUrl);
+        setProvider(publicProvider);
+        setSigner(null);
       }
-    }
-  };
+    };
 
-  const disconnectWallet = () => {
-    setAccount(null);
-    setProvider(null);
-    setSigner(null);
-    setChainId(null);
-  };
-
-  const handleAccountsChanged = async (accounts) => {
-    console.log('Account changed detected:', accounts);
-    
-    if (accounts.length === 0) {
-      disconnectWallet();
-    } else {
-      // Update the account state properly instead of reloading
-      try {
-        const browserProvider = new ethers.BrowserProvider(window.ethereum);
-        const signer = await browserProvider.getSigner();
-        const address = await signer.getAddress();
-        const network = await browserProvider.getNetwork();
-        
-        setProvider(browserProvider);
-        setSigner(signer);
-        setAccount(address);
-        setChainId(Number(network.chainId));
-        
-        console.log('Account updated to:', address);
-      } catch (error) {
-        console.error('Error updating account:', error);
-        // Fallback to reload if there's an error
-        window.location.reload();
-      }
-    }
-  };
-
-  const handleChainChanged = (chainId) => {
-    setChainId(parseInt(chainId, 16));
-    // Reload the page to reset the dapp state
-    window.location.reload();
-  };
+    syncEthers();
+  }, [authenticated, wallets]);
 
   const formatAddress = (address) => {
     if (!address) return '';
@@ -198,17 +72,24 @@ export const Web3Provider = ({ children }) => {
   };
 
   const value = {
-    account,
+    // Override account to return the smart account address when ready, fallback to EOA userAddress
+    account: smartAccountAddress || userAddress || null,
     provider,
     signer,
-    chainId,
-    isConnecting,
-    connectWallet,
-    disconnectWallet,
-    switchToCorrectNetwork,
+    chainId: NETWORK_CONFIG.chainId,
+    isConnecting: !ready || isConnecting,
+    connectWallet: login,
+    disconnectWallet: logout,
+    switchToCorrectNetwork: async () => {}, // Privy handles chain switches automatically
     formatAddress,
-    isConnected: !!account,
-    isCorrectNetwork: chainId === NETWORK_CONFIG.chainId
+    isConnected: authenticated,
+    isCorrectNetwork: true, // Privy automatically forces correct chain configuration
+    
+    // V2 specific values
+    smartAccountClient,
+    smartAccountAddress,
+    isSmartAccountReady: aaReady,
+    privyUserAddress: userAddress,
   };
 
   return (
@@ -216,4 +97,4 @@ export const Web3Provider = ({ children }) => {
       {children}
     </Web3Context.Provider>
   );
-};
+};
