@@ -88,6 +88,13 @@ const Profile = () => {
       setProfileLoading(true);
       const profile = await getUserProfile(provider, profileAddress);
       setUserProfile(profile);
+
+      // Self-healing: Proactively verify and sync to Firestore in background
+      if (profile && profile.exists) {
+        createUserMapping(profileAddress, profile).catch(e => 
+          console.warn('[Self-Healing] Background Firestore sync failed:', e)
+        );
+      }
     } catch (error) {
       console.error('[Profile] Error loading user profile:', error);
       setUserProfile({

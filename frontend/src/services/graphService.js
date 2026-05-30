@@ -502,3 +502,33 @@ export const getUserTotalTips = async (address) => {
   const data = await graphQuery(query, { id: address.toLowerCase() });
   return data?.user?.totalTipsReceived || '0';
 };
+
+/**
+ * Search users on-chain using case-insensitive contains match via The Graph.
+ */
+export const searchUsersInGraph = async (searchTerm, limit = 10) => {
+  const query = `
+    query SearchUsers($searchTerm: String!, $first: Int!) {
+      users(
+        where: { username_contains_nocase: $searchTerm }
+        first: $first
+      ) {
+        id
+        username
+        profileIpfsHash
+        profileUpdatedAt
+        followerCount
+        followingCount
+        totalTipsReceived
+      }
+    }
+  `;
+
+  try {
+    const data = await graphQuery(query, { searchTerm: searchTerm.toLowerCase().trim(), first: limit });
+    return data?.users || [];
+  } catch (error) {
+    console.error('[Graph] searchUsersInGraph failed:', error);
+    return [];
+  }
+};

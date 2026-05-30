@@ -17,6 +17,49 @@ import {
 
 const USERS_COLLECTION = 'users';
 
+// Helper to pre-generate all case-insensitive prefix search terms
+const generateSearchTerms = (profile, address) => {
+  const terms = new Set();
+  
+  if (address) {
+    terms.add(address.toLowerCase());
+  }
+  
+  const addPrefixes = (str) => {
+    if (!str) return;
+    const cleanStr = str.toLowerCase().trim();
+    if (!cleanStr) return;
+    
+    // Prefix for the entire string (e.g. "suraj nohara" -> "s", "su", "sur"...)
+    for (let i = 1; i <= cleanStr.length; i++) {
+      terms.add(cleanStr.substring(0, i));
+    }
+    
+    // Prefixes for each word individually (so search by last name works)
+    const words = cleanStr.split(/\s+/);
+    if (words.length > 1) {
+      words.forEach(word => {
+        for (let i = 1; i <= word.length; i++) {
+          terms.add(word.substring(0, i));
+        }
+      });
+    }
+  };
+  
+  addPrefixes(profile.username);
+  addPrefixes(profile.displayName);
+  
+  // Extract words from bio (greater than 2 letters) and add them as terms
+  if (profile.bio) {
+    const bioWords = profile.bio.toLowerCase().split(/\s+/).filter(w => w.length > 2);
+    bioWords.forEach(word => {
+      terms.add(word);
+    });
+  }
+  
+  return Array.from(terms);
+};
+
 // Create or update user mapping
 export const createUserMapping = async (address, profile) => {
   try {
@@ -33,12 +76,7 @@ export const createUserMapping = async (address, profile) => {
       coverImage: profile.coverImage || '',
       updatedAt: serverTimestamp(),
       // Create searchable fields for better querying
-      searchTerms: [
-        profile.username?.toLowerCase(),
-        profile.displayName?.toLowerCase(),
-        address.toLowerCase(),
-        ...profile.bio?.toLowerCase().split(' ').filter(word => word.length > 2) || []
-      ].filter(Boolean)
+      searchTerms: generateSearchTerms(profile, address)
     };
 
     await setDoc(userRef, userData, { merge: true });
@@ -80,62 +118,25 @@ export const searchUsers = async (searchQuery, maxResults = 10) => {
     }
 
     const usersRef = collection(db, USERS_COLLECTION);
-    const results = [];
-
-    // Search by username (exact match first)
-    const usernameQuery = query(
+    
+    // Single, case-insensitive prefix & partial match query using pre-computed searchTerms!
+    const q = query(
       usersRef,
-      where('username', '>=', searchTerm),
-      where('username', '<=', searchTerm + '\uf8ff'),
-      orderBy('username'),
+      where('searchTerms', 'array-contains', searchTerm),
       limit(maxResults)
     );
 
-    const usernameSnap = await getDocs(usernameQuery);
-    usernameSnap.forEach(doc => {
+    const snap = await getDocs(q);
+    const results = [];
+    snap.forEach(doc => {
       const data = doc.data();
-      results.push({ ...data, matchType: 'username' });
+      results.push({
+        ...data,
+        matchType: data.username?.toLowerCase() === searchTerm ? 'username' : 'displayName'
+      });
     });
 
-    // Search by display name if we need more results
-    if (results.length < maxResults) {
-      const displayNameQuery = query(
-        usersRef,
-        where('displayName', '>=', searchTerm),
-        where('displayName', '<=', searchTerm + '\uf8ff'),
-        orderBy('displayName'),
-        limit(maxResults - results.length)
-      );
-
-      const displayNameSnap = await getDocs(displayNameQuery);
-      displayNameSnap.forEach(doc => {
-        const data = doc.data();
-        // Avoid duplicates
-        if (!results.find(r => r.address === data.address)) {
-          results.push({ ...data, matchType: 'displayName' });
-        }
-      });
-    }
-
-    // Search in search terms array for partial matches
-    if (results.length < maxResults) {
-      const searchTermsQuery = query(
-        usersRef,
-        where('searchTerms', 'array-contains', searchTerm),
-        limit(maxResults - results.length)
-      );
-
-      const searchTermsSnap = await getDocs(searchTermsQuery);
-      searchTermsSnap.forEach(doc => {
-        const data = doc.data();
-        // Avoid duplicates
-        if (!results.find(r => r.address === data.address)) {
-          results.push({ ...data, matchType: 'bio' });
-        }
-      });
-    }
-
-    return results.slice(0, maxResults);
+    return results;
   } catch (error) {
     console.error('Error searching users:', error);
     throw error;
