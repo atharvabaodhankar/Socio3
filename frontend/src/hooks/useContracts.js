@@ -6,9 +6,17 @@ import {
   POST_CONTRACT_ABI, 
   SOCIAL_CONTRACT_ABI
 } from '../config/contracts';
+import { createPublicClient, http } from 'viem';
+import { polygonAmoy } from 'viem/chains';
+
+const RPC_URL = import.meta.env.VITE_RPC_URL || 'https://rpc-amoy.polygon.technology';
+const globalPublicClient = createPublicClient({
+  chain: polygonAmoy,
+  transport: http(RPC_URL),
+});
 
 export const useContracts = () => {
-  const { signer, provider } = useWeb3();
+  const { signer, provider, smartAccountClient, smartAccountAddress } = useWeb3();
   const [postContract, setPostContract] = useState(null);
   const [socialContract, setSocialContract] = useState(null);
 
@@ -69,19 +77,54 @@ export const useContracts = () => {
 
   // Post contract functions
   const createPost = async (ipfsHash) => {
+    // Phase 4: Use smart account if available (sponsored, gasless)
+    if (smartAccountClient) {
+      try {
+        console.log('[useContracts] Creating post gaslessly via smart account:', ipfsHash);
+        
+        const hash = await smartAccountClient.writeContract({
+          address: CONTRACT_ADDRESSES.POST_CONTRACT,
+          abi: POST_CONTRACT_ABI,
+          functionName: 'createPost',
+          args: [ipfsHash]
+        });
+
+        const { waitForTransactionReceipt } = await import('viem/actions');
+        const receipt = await waitForTransactionReceipt(globalPublicClient, { hash, timeout: 120_000 });
+        
+        if (receipt.status !== 'success') {
+          throw new Error('Transaction reverted on-chain');
+        }
+
+        // Get new post ID from count
+        let postId = null;
+        if (postContract) {
+          try {
+            const postCount = await postContract.postCount();
+            postId = Number(postCount);
+          } catch (e) {
+            console.warn('[useContracts] Failed to fetch post count:', e);
+          }
+        }
+
+        return { tx: { hash }, receipt, postId };
+      } catch (error) {
+        console.error('Error creating post gaslessly:', error);
+        throw error;
+      }
+    }
+
+    // Fallback: standard MetaMask Ethers write flow
     if (!postContract) throw new Error('Post contract not initialized');
     const fees = await getFeeData();
     
     try {
-      // Estimate gas separately to apply a buffer
       const estimatedGas = await postContract.createPost.estimateGas(ipfsHash, { ...fees });
-      // Add 20% buffer to gas limit
       const gasLimit = (estimatedGas * 120n) / 100n;
 
       const tx = await postContract.createPost(ipfsHash, { ...fees, gasLimit });
       const receipt = await tx.wait();
       
-      // Extract post ID from the PostCreated event
       let postId = null;
       for (const log of receipt.logs) {
         try {
@@ -100,13 +143,34 @@ export const useContracts = () => {
       
       return { tx, receipt, postId };
     } catch (error) {
-      console.error('Error creating post:', error);
+      console.error('Error creating post via MetaMask:', error);
       throw error;
     }
   };
 
   // Social contract functions
   const followUser = async (userAddress) => {
+    // Phase 4: Use smart account if available
+    if (smartAccountClient) {
+      try {
+        console.log('[useContracts] Following user gaslessly:', userAddress);
+        const hash = await smartAccountClient.writeContract({
+          address: CONTRACT_ADDRESSES.SOCIAL_CONTRACT,
+          abi: SOCIAL_CONTRACT_ABI,
+          functionName: 'followUser',
+          args: [userAddress]
+        });
+
+        const { waitForTransactionReceipt } = await import('viem/actions');
+        await waitForTransactionReceipt(globalPublicClient, { hash, timeout: 120_000 });
+        return { hash };
+      } catch (error) {
+        console.error('Error following user gaslessly:', error);
+        throw error;
+      }
+    }
+
+    // Fallback: standard MetaMask Ethers write flow
     if (!socialContract) throw new Error('Social contract not initialized');
     const fees = await getFeeData();
     try {
@@ -122,6 +186,27 @@ export const useContracts = () => {
   };
 
   const unfollowUser = async (userAddress) => {
+    // Phase 4: Use smart account if available
+    if (smartAccountClient) {
+      try {
+        console.log('[useContracts] Unfollowing user gaslessly:', userAddress);
+        const hash = await smartAccountClient.writeContract({
+          address: CONTRACT_ADDRESSES.SOCIAL_CONTRACT,
+          abi: SOCIAL_CONTRACT_ABI,
+          functionName: 'unfollowUser',
+          args: [userAddress]
+        });
+
+        const { waitForTransactionReceipt } = await import('viem/actions');
+        await waitForTransactionReceipt(globalPublicClient, { hash, timeout: 120_000 });
+        return { hash };
+      } catch (error) {
+        console.error('Error unfollowing user gaslessly:', error);
+        throw error;
+      }
+    }
+
+    // Fallback: standard MetaMask Ethers write flow
     if (!socialContract) throw new Error('Social contract not initialized');
     const fees = await getFeeData();
     try {
@@ -137,6 +222,27 @@ export const useContracts = () => {
   };
 
   const likePost = async (postId) => {
+    // Phase 4: Use smart account if available
+    if (smartAccountClient) {
+      try {
+        console.log('[useContracts] Liking post gaslessly:', postId);
+        const hash = await smartAccountClient.writeContract({
+          address: CONTRACT_ADDRESSES.SOCIAL_CONTRACT,
+          abi: SOCIAL_CONTRACT_ABI,
+          functionName: 'likePost',
+          args: [BigInt(postId)]
+        });
+
+        const { waitForTransactionReceipt } = await import('viem/actions');
+        await waitForTransactionReceipt(globalPublicClient, { hash, timeout: 120_000 });
+        return { hash };
+      } catch (error) {
+        console.error('Error liking post gaslessly:', error);
+        throw error;
+      }
+    }
+
+    // Fallback: standard MetaMask Ethers write flow
     if (!socialContract) throw new Error('Social contract not initialized');
     const fees = await getFeeData();
     try {
@@ -152,6 +258,27 @@ export const useContracts = () => {
   };
 
   const unlikePost = async (postId) => {
+    // Phase 4: Use smart account if available
+    if (smartAccountClient) {
+      try {
+        console.log('[useContracts] Unliking post gaslessly:', postId);
+        const hash = await smartAccountClient.writeContract({
+          address: CONTRACT_ADDRESSES.SOCIAL_CONTRACT,
+          abi: SOCIAL_CONTRACT_ABI,
+          functionName: 'unlikePost',
+          args: [BigInt(postId)]
+        });
+
+        const { waitForTransactionReceipt } = await import('viem/actions');
+        await waitForTransactionReceipt(globalPublicClient, { hash, timeout: 120_000 });
+        return { hash };
+      } catch (error) {
+        console.error('Error unliking post gaslessly:', error);
+        throw error;
+      }
+    }
+
+    // Fallback: standard MetaMask Ethers write flow
     if (!socialContract) throw new Error('Social contract not initialized');
     const fees = await getFeeData();
     try {
@@ -167,6 +294,30 @@ export const useContracts = () => {
   };
 
   const tipPost = async (postId, recipientAddress, amount) => {
+    // Phase 4: Use smart account if available (covers gas, user pays tip)
+    if (smartAccountClient) {
+      try {
+        console.log('[useContracts] Tipping post via smart account:', postId, recipientAddress, amount);
+        const { parseEther } = await import('viem');
+        
+        const hash = await smartAccountClient.writeContract({
+          address: CONTRACT_ADDRESSES.SOCIAL_CONTRACT,
+          abi: SOCIAL_CONTRACT_ABI,
+          functionName: 'tipPost',
+          args: [BigInt(postId), recipientAddress],
+          value: parseEther(amount.toString())
+        });
+
+        const { waitForTransactionReceipt } = await import('viem/actions');
+        const receipt = await waitForTransactionReceipt(globalPublicClient, { hash, timeout: 120_000 });
+        return { hash, receipt };
+      } catch (error) {
+        console.error('Error tipping post gaslessly:', error);
+        throw error;
+      }
+    }
+
+    // Fallback: standard MetaMask Ethers write flow
     if (!socialContract) throw new Error('Social contract not initialized');
     const fees = await getFeeData();
     try {
@@ -188,6 +339,27 @@ export const useContracts = () => {
   };
 
   const reportPost = async (postId, reportType, reason) => {
+    // Phase 4: Use smart account if available
+    if (smartAccountClient) {
+      try {
+        console.log('[useContracts] Reporting post gaslessly:', postId, reportType, reason);
+        const hash = await smartAccountClient.writeContract({
+          address: CONTRACT_ADDRESSES.POST_CONTRACT,
+          abi: POST_CONTRACT_ABI,
+          functionName: 'reportPost',
+          args: [BigInt(postId), Number(reportType), reason]
+        });
+
+        const { waitForTransactionReceipt } = await import('viem/actions');
+        await waitForTransactionReceipt(globalPublicClient, { hash, timeout: 120_000 });
+        return { hash };
+      } catch (error) {
+        console.error('Error reporting post gaslessly:', error);
+        throw error;
+      }
+    }
+
+    // Fallback: standard MetaMask Ethers write flow
     if (!postContract) throw new Error('Post contract not initialized');
     const fees = await getFeeData();
     try {
@@ -206,8 +378,8 @@ export const useContracts = () => {
   return {
     postContract,
     socialContract,
-    // Contract readiness
-    contractsReady: !!(postContract && socialContract),
+    // Contract readiness shimed for both structures
+    contractsReady: !!(smartAccountClient || (postContract && socialContract)),
     // Post write functions
     createPost,
     reportPost,
