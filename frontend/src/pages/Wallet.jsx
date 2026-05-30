@@ -158,14 +158,21 @@ const Wallet = () => {
     setFaucetMessage('');
     
     try {
-      const result = await requestTestPOLAdmin(account);
+      // CRITICAL V2 ARCHITECTURE RESILIENCY:
+      // Send faucet request to the EOA address to bypass deployed smart-account transfer reverts (caused by standard faucet gas limits).
+      const faucetRecipient = privyUserAddress || account;
+      const result = await requestTestPOLAdmin(faucetRecipient);
       
       if (result.success) {
-        setFaucetMessage('✅ Successfully received 0.005 POL! Refreshing balance...');
+        if (privyUserAddress && privyUserAddress !== account) {
+          setFaucetMessage('✅ Successfully received 0.5 POL in your Privy EOA! Transfer it below to tipping.');
+        } else {
+          setFaucetMessage('✅ Successfully received 0.5 POL! Refreshing balance...');
+        }
         setTimeout(() => {
           fetchBalance();
           setFaucetMessage('');
-        }, 3000);
+        }, 5000);
       } else {
         setFaucetMessage(`❌ ${result.error || 'Failed to request POL. Please try again later.'}`);
       }
