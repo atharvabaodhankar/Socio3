@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useWeb3 } from '../context/Web3Context';
+import { useContracts } from './useContracts';
 import { 
   getLikedPosts, 
   isPostLiked, 
@@ -68,6 +69,7 @@ export const useLikedPosts = (userAddress) => {
 // Hook for individual post like status and toggle
 export const usePostLike = (postId, post) => {
   const { account, isConnected } = useWeb3();
+  const { likePost: likePostOnChain, unlikePost: unlikePostOnChain } = useContracts();
   const [isLiked, setIsLiked] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -95,13 +97,19 @@ export const usePostLike = (postId, post) => {
     
     try {
       if (isLiked) {
-        await unlikePost(account, postId);
+        await Promise.all([
+          unlikePost(account, postId),
+          unlikePostOnChain(postId).catch(err => console.warn('[usePostLike] On-chain unlike failed:', err))
+        ]);
         setIsLiked(false);
       } else {
-        await likePost(account, postId, post.author, {
-          caption: post.caption,
-          imageUrl: post.imageUrl
-        });
+        await Promise.all([
+          likePost(account, postId, post.author, {
+            caption: post.caption,
+            imageUrl: post.imageUrl
+          }),
+          likePostOnChain(postId).catch(err => console.warn('[usePostLike] On-chain like failed:', err))
+        ]);
         setIsLiked(true);
       }
     } catch (error) {
