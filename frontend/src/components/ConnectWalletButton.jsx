@@ -9,12 +9,15 @@ const ConnectWalletButton = ({ showText = true, forceShowTextOnHover = false }) 
     disconnectWallet, 
     switchToCorrectNetwork,
     formatAddress,
-    isCorrectNetwork 
+    isCorrectNetwork,
+    isConnected
   } = useWeb3();
 
-  if (account) {
+  console.log('[ConnectWalletButton] Render:', { isConnected, account, isConnecting });
+
+  if (isConnected) {
     return (
-      <div className={`flex items-center ${showText ? 'space-x-3' : 'flex-col space-y-4 group-hover:flex-row group-hover:space-y-0 group-hover:space-x-3'}`}>
+      <div className={`flex items-center ${showText ? 'space-x-3 w-full' : 'flex-col space-y-3 group-hover:flex-row group-hover:space-y-0 group-hover:space-x-3 w-full'}`}>
         {!isCorrectNetwork && (showText || forceShowTextOnHover) && (
           <button
             onClick={switchToCorrectNetwork}
@@ -26,22 +29,35 @@ const ConnectWalletButton = ({ showText = true, forceShowTextOnHover = false }) 
             Switch to Amoy
           </button>
         )}
-        <div className={`bg-white/5 border border-white/10 rounded-xl flex items-center transition-all ${showText ? 'px-4 py-2 space-x-3' : 'p-3 group-hover:px-4 group-hover:py-2 group-hover:space-x-3'}`}>
-          <div className="w-2 h-2 bg-white rounded-full animate-pulse flex-shrink-0"></div>
+        
+        {/* Wallet Status / Address Indicator */}
+        <div className={`bg-white/5 border border-white/10 rounded-xl flex items-center transition-all ${showText ? 'px-4 py-2 space-x-3 flex-1 justify-center' : 'p-3 group-hover:px-4 group-hover:py-2 group-hover:space-x-3 group-hover:flex-1 group-hover:justify-start'}`}>
+          <div className={`w-2.5 h-2.5 rounded-full animate-pulse flex-shrink-0 ${account ? 'bg-green-500 shadow-[0_0_10px_rgba(34,197,94,0.5)]' : 'bg-orange-500 shadow-[0_0_10px_rgba(249,115,22,0.5)]'}`}></div>
           {(showText || forceShowTextOnHover) && (
-            <span className={`text-sm font-mono text-white/80 ${!showText && forceShowTextOnHover ? 'hidden group-hover:block' : ''}`}>
-              {formatAddress(account)}
+            <span className={`text-sm font-mono text-white/80 font-medium ${!showText && forceShowTextOnHover ? 'hidden group-hover:block' : ''}`}>
+              {account ? formatAddress(account) : 'Creating Wallet...'}
             </span>
           )}
         </div>
+
+        {/* Clear Logout Button */}
         <button
           onClick={disconnectWallet}
-          className="p-3 rounded-xl text-white/60 hover:text-white hover:bg-white/10 transition-all duration-200"
-          title="Disconnect Wallet"
+          className={`rounded-xl text-white/60 hover:text-white hover:bg-red-500/20 hover:border-red-500/30 border border-transparent transition-all duration-200 flex items-center justify-center gap-2 ${
+            showText 
+              ? 'px-4 py-2 bg-white/5 border-white/10 font-semibold text-sm' 
+              : 'p-3 group-hover:px-3 group-hover:py-2 group-hover:bg-white/5 group-hover:border-white/10'
+          }`}
+          title="Logout / Disconnect"
         >
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
           </svg>
+          {(showText || forceShowTextOnHover) && (
+            <span className={`text-sm font-medium ${!showText && forceShowTextOnHover ? 'hidden group-hover:block' : ''}`}>
+              Logout
+            </span>
+          )}
         </button>
       </div>
     );
