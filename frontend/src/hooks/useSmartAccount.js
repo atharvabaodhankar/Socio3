@@ -17,21 +17,21 @@ export const useSmartAccount = () => {
   useEffect(() => {
     let active = true;
 
-    // Prefer embedded wallet, fallback to first external wallet
+    // ONLY initialize smart account for Privy Embedded Wallets!
     const embeddedWallet = wallets.find(w => w.walletClientType === 'privy');
-    const activeWallet = embeddedWallet || wallets[0];
 
-    if (!activeWallet) {
+    if (!embeddedWallet) {
       setSmartAccountClient(null);
       setSmartAccountAddress(null);
       setIsReady(false);
+      setIsLoading(false);
       return;
     }
 
     setIsLoading(true);
     setError(null);
 
-    activeWallet.getEthereumProvider()
+    embeddedWallet.getEthereumProvider()
       .then(async (provider) => {
         if (!active) return;
 
