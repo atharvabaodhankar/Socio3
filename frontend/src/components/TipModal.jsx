@@ -246,6 +246,11 @@ const TipModal = ({ isOpen, onClose, recipientAddress, recipientName }) => {
                 {error && (
                   <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-xl">
                     <p className="text-red-400 text-sm">{error}</p>
+                    {error === 'Insufficient balance' && (
+                      <p className="text-xs text-gray-400 mt-2">
+                        💡 Have test POL in your Privy owner wallet? Go to the <a href="/wallet" className="text-purple-400 hover:underline">Wallet page</a> to easily transfer it to your Smart Account address!
+                      </p>
+                    )}
                   </div>
                 )}
 
