@@ -15,8 +15,21 @@ import ConnectWalletButton from "../components/ConnectWalletButton";
 
 const Wallet = () => {
   const navigate = useNavigate();
-  const { account, provider, isConnected, formatAddress, disconnectWallet } = useWeb3();
+  const { 
+    account, 
+    provider, 
+    signer,
+    isConnected, 
+    formatAddress, 
+    disconnectWallet,
+    privyUserAddress,
+    smartAccountAddress
+  } = useWeb3();
   const [balance, setBalance] = useState("0");
+  const [eoaBalance, setEoaBalance] = useState("0");
+  const [transferringEoa, setTransferringEoa] = useState(false);
+  const [transferSuccess, setTransferSuccess] = useState("");
+  const [transferError, setTransferError] = useState("");
   const [loading, setLoading] = useState(true);
   const [tipStats, setTipStats] = useState({
     totalReceived: '0',
@@ -53,6 +66,14 @@ const Wallet = () => {
     try {
       const balance = await provider.getBalance(account);
       setBalance(ethers.formatEther(balance));
+
+      // Fetch EOA balance if Smart Account is active
+      if (smartAccountAddress && privyUserAddress) {
+        const eoaBal = await provider.getBalance(privyUserAddress);
+        setEoaBalance(ethers.formatEther(eoaBal));
+      } else {
+        setEoaBalance("0");
+      }
     } catch (error) {
       console.error("Error fetching balance:", error);
     }
@@ -82,6 +103,45 @@ const Wallet = () => {
       setWelcomeGift(gift);
     } catch (error) {
       console.error("Error fetching welcome gift:", error);
+    }
+  };
+
+  const handleTransferEoa = async () => {
+    if (!signer || !privyUserAddress || !smartAccountAddress) return;
+
+    setTransferringEoa(true);
+    setTransferSuccess("");
+    setTransferError("");
+
+    try {
+      const eoaBalFloat = parseFloat(eoaBalance);
+      // Retain 0.005 POL in EOA as a gas buffer for future EOA operations
+      const amountToTransfer = eoaBalFloat - 0.005;
+
+      if (amountToTransfer <= 0) {
+        setTransferError("EOA balance is too low to transfer (must be > 0.005 POL).");
+        return;
+      }
+
+      console.log(`[EOATransfer] Sending ${amountToTransfer} POL from EOA ${privyUserAddress} to Smart Account ${smartAccountAddress}`);
+
+      const tx = await signer.sendTransaction({
+        to: smartAccountAddress,
+        value: ethers.parseEther(amountToTransfer.toFixed(6))
+      });
+
+      setTransferSuccess("Transfer transaction submitted! Waiting for confirmation...");
+      await tx.wait();
+
+      setTransferSuccess("🎉 Successfully transferred POL from EOA to Smart Account!");
+      await fetchBalance();
+
+      setTimeout(() => setTransferSuccess(""), 5000);
+    } catch (error) {
+      console.error("[EOATransfer] Failed:", error);
+      setTransferError(error.message || "Failed to transfer POL from EOA");
+    } finally {
+      setTransferringEoa(false);
     }
   };
 
@@ -279,6 +339,59 @@ const Wallet = () => {
           </div>
         )}
       </div>
+
+      {/* EOA Balance Transfer Banner (V2 Privy Smart Account users only) */}
+      {smartAccountAddress && privyUserAddress && parseFloat(eoaBalance) > 0.005 && (
+        <div className="bg-gradient-to-br from-purple-500/20 to-pink-500/20 border border-purple-500/30 rounded-2xl p-6 mb-8">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between">
+            <div className="mb-4 md:mb-0">
+              <h3 className="text-lg font-semibold text-white mb-1 flex items-center space-x-2">
+                <span>💡 Privy EOA Balance Detected</span>
+                <span className="text-xs bg-purple-500/30 text-purple-200 px-2 py-0.5 rounded-full font-mono font-normal">
+                  Owner Wallet
+                </span>
+              </h3>
+              <p className="text-white/60 text-sm max-w-xl">
+                Your Privy account has <span className="text-white font-semibold">{parseFloat(eoaBalance).toFixed(4)} POL</span> deposited in its raw owner wallet (EOA). To use this POL for tipping on Socio3, transfer it to your sponsored Smart Account.
+              </p>
+              <p className="text-white/40 text-xs mt-1">
+                Owner Address: {privyUserAddress}
+              </p>
+            </div>
+            <button
+              onClick={handleTransferEoa}
+              disabled={transferringEoa}
+              className="bg-white hover:bg-white/90 text-black px-6 py-3 rounded-xl font-medium transition-colors flex items-center justify-center space-x-2 disabled:opacity-50 flex-shrink-0"
+            >
+              {transferringEoa ? (
+                <>
+                  <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin"></div>
+                  <span>Transferring...</span>
+                </>
+              ) : (
+                <>
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                  </svg>
+                  <span>Transfer to Smart Account</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          {transferSuccess && (
+            <div className="mt-4 p-3 bg-green-500/20 text-green-400 text-sm rounded-xl">
+              {transferSuccess}
+            </div>
+          )}
+
+          {transferError && (
+            <div className="mt-4 p-3 bg-red-500/20 text-red-400 text-sm rounded-xl">
+              {transferError}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Wallet Info Card */}
       <div className="bg-white/5 border border-white/10 rounded-2xl p-6 mb-8">
