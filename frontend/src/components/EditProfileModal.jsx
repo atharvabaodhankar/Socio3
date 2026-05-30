@@ -294,6 +294,19 @@ const EditProfileModal = ({ isOpen, onClose, onProfileUpdate }) => {
         // Don't fail the whole operation if Firebase fails
       }
 
+      // If this is a new profile creation, automatically trigger a background welcome POL faucet gift!
+      if (isNewProfile) {
+        requestTestPOLAdmin(account)
+          .then(res => {
+            if (res.success) {
+              console.log('[Onboarding] Welcome POL gift deposited to smart account:', res.amount);
+              // Mark user as welcomed in Firebase with gift result
+              markUserAsWelcomed(account, res).catch(() => {});
+            }
+          })
+          .catch(e => console.warn('[Onboarding] Failed to send welcome gift:', e));
+      }
+
       // Notify parent component
       onProfileUpdate && onProfileUpdate(result.profile || result);
       
