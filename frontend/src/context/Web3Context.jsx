@@ -90,6 +90,7 @@ export const Web3Provider = ({ children }) => {
     smartAccountAddress,
     isSmartAccountReady: aaReady,
     privyUserAddress: userAddress,
+    isSmartAccountUser: authenticated && wallets.some(w => w.walletClientType === 'privy'),
   };
 
   return (
