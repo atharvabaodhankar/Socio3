@@ -158,7 +158,7 @@ const SearchModal = ({ isOpen, onClose }) => {
               </div>
             )}
 
-            {!loading && searchResults.length > 0 && (
+            {!loading && !error && searchResults.length > 0 && (
               <div className="p-2">
                 <div className="text-sm text-white/60 px-3 py-2">
                   {searchResults.length} result{searchResults.length !== 1 ? 's' : ''} found

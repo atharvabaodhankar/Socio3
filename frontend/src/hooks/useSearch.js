@@ -1,7 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useWeb3 } from '../context/Web3Context';
 import { getUserProfile } from '../services/profileService';
-import { searchUsers as searchUsersFirebase } from '../services/userMappingService';
+import { 
+  searchUsers as searchUsersFirebase,
+  createUserMapping 
+} from '../services/userMappingService';
+import { searchUsersInGraph } from '../services/graphService';
 
 export const useSearch = () => {
   const { provider } = useWeb3();
@@ -9,8 +13,8 @@ export const useSearch = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  const searchUsers = async (query) => {
-    if (!query.trim()) {
+  const searchUsers = async (queryText) => {
+    if (!queryText.trim()) {
       setSearchResults([]);
       return;
     }
@@ -20,13 +24,15 @@ export const useSearch = () => {
 
     try {
       const results = [];
+      const seenAddresses = new Set();
 
-      // First try Firebase search for username/display name
+      // 1. Search in Firestore (instant, matches presence, bio, names)
       try {
-        const firebaseResults = await searchUsersFirebase(query, 10);
-        
+        const firebaseResults = await searchUsersFirebase(queryText, 10);
         for (const user of firebaseResults) {
-          // Get the full profile from blockchain for each Firebase result
+          const addr = user.address.toLowerCase();
+          seenAddresses.add(addr);
+
           try {
             const profile = await getUserProfile(provider, user.address);
             results.push({
@@ -43,8 +49,7 @@ export const useSearch = () => {
               },
               matchType: user.matchType
             });
-          } catch (error) {
-            // If blockchain profile fails, use Firebase data
+          } catch (err) {
             results.push({
               address: user.address,
               profile: {
@@ -62,36 +67,67 @@ export const useSearch = () => {
           }
         }
       } catch (firebaseError) {
-        console.log('Firebase search failed:', firebaseError);
+        console.warn('Firebase search failed:', firebaseError);
       }
 
-      // If it's a valid Ethereum address, also try direct blockchain search
-      if (query.match(/^0x[a-fA-F0-9]{40}$/)) {
-        try {
-          const profile = await getUserProfile(provider, query);
-          if (profile && profile.exists) {
-            // Check if we already have this address from Firebase
-            const existingResult = results.find(r => r.address.toLowerCase() === query.toLowerCase());
-            if (!existingResult) {
+      // 2. Search in The Graph (ultimate on-chain source of truth fallback)
+      try {
+        const graphResults = await searchUsersInGraph(queryText, 10);
+        for (const graphUser of graphResults) {
+          const addr = graphUser.id.toLowerCase();
+          
+          if (!seenAddresses.has(addr)) {
+            seenAddresses.add(addr);
+            
+            // Fetch profile using graph data (Graph indexes on-chain IPFS hash)
+            try {
+              const profile = await getUserProfile(provider, graphUser.id);
               results.push({
-                address: query.toLowerCase(),
+                address: graphUser.id,
+                profile,
+                matchType: 'username'
+              });
+
+              // Self-healing: Proactively register/heal in Firestore in background
+              if (profile && profile.exists) {
+                createUserMapping(graphUser.id, profile).catch(e => 
+                  console.warn('[Self-Healing] Background Firestore sync failed for:', graphUser.id, e)
+                );
+              }
+            } catch (err) {
+              console.warn('[Self-Healing] Failed to resolve IPFS metadata for on-chain user:', graphUser.id, err);
+            }
+          }
+        }
+      } catch (graphError) {
+        console.warn('Graph search fallback failed:', graphError);
+      }
+
+      // 3. Direct Address Search (if valid Ethereum address format)
+      if (queryText.match(/^0x[a-fA-F0-9]{40}$/)) {
+        const addr = queryText.toLowerCase();
+        if (!seenAddresses.has(addr)) {
+          try {
+            const profile = await getUserProfile(provider, queryText);
+            if (profile && profile.exists) {
+              results.push({
+                address: addr,
                 profile,
                 matchType: 'address'
               });
+
+              // Self-healing: register address mapping in background
+              createUserMapping(addr, profile).catch(e => {});
             }
+          } catch (error) {
+            console.log('Profile not found for address:', queryText);
           }
-        } catch (error) {
-          console.log('Profile not found for address:', query);
         }
       }
 
-      if (results.length === 0) {
-        setError('No users found. Try searching by username, display name, or wallet address.');
-      }
-
       setSearchResults(results);
-    } catch (error) {
-      console.error('Search error:', error);
+    } catch (err) {
+      console.error('Search error:', err);
       setError('Failed to search users. Please try again.');
     } finally {
       setLoading(false);
