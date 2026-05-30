@@ -1,1079 +1,455 @@
-# Socio3 - Decentralized Social Media Platform
+# Socio3 — Decentralized Social Media Platform
 
 > [!IMPORTANT]
-> **🚀 2026 PERFORMANCE UPDATE**: Socio3 has transitioned to a high-performance **GraphQL** architecture powered by **The Graph Protocol** on **Polygon Amoy**. This migration eliminated RPC rate-limiting and introduced robust gas-handling for seamless L2 social interactions. See [MIGRATION_REPORT.md](./MIGRATION_REPORT.md) for details.
+> **🚀 V2 ARCHITECTURE UPDATE**: Socio3 has fully migrated to a **Privy + ERC-4337 Account Abstraction** architecture on **Polygon Amoy**. Social interactions (posts, likes, follows) are now **100% gasless** for all users via the Pimlico paymaster. MetaMask wallets are still supported alongside Google/email login. See [Socio3V2.md](./Socio3V2.md) and [SOCIO3_PRIVY_AA_TIPPING_GUIDE.md](./SOCIO3_PRIVY_AA_TIPPING_GUIDE.md) for deep technical details.
 
-A production-grade Web3 social media platform that merges traditional social networking features with blockchain technology. Built as a fully decentralized application (dApp), Socio3 provides users with true content ownership, transparent moderation, and direct creator monetization through Ethereum smart contracts.
+A production-grade Web3 social media platform that merges traditional social networking with blockchain technology. Built as a fully decentralized application (dApp), Socio3 provides users with true content ownership, transparent moderation, and direct creator monetization through Ethereum-compatible smart contracts — all with an Instagram-like user experience.
+
+---
 
 ## 📌 Project Overview
 
 ### Problem Statement
 
 Traditional social media platforms suffer from:
-- **Centralized Control**: Platforms own user-generated content and can arbitrarily remove or censor it
-- **Opaque Moderation**: Content removal decisions lack transparency and user accountability
-- **Platform Lock-in**: Users cannot migrate their content and social graphs
+- **Centralized Control**: Platforms own user-generated content and can arbitrarily censor it
+- **Opaque Moderation**: Content removal decisions lack transparency and accountability
+- **Platform Lock-in**: Users cannot migrate their content or social graphs
 - **Indirect Creator Revenue**: Creators rely on platform-controlled monetization with high fees
-- **Data Privacy**: User data is controlled and monetized by corporations
+- **High Crypto Barrier**: Existing Web3 socials require gas fees for every action
 
 ### Solution
 
-Socio3 addresses these issues through:
+Socio3 V2 addresses these issues through:
 
-**Decentralized Content Storage**: Posts are stored on IPFS with metadata secured on Ethereum, ensuring permanent ownership and censorship resistance.
+**Gasless Social Interactions**: All posts, likes, follows, and comments are gas-sponsored via the Pimlico ERC-4337 paymaster — users never pay gas for social actions.
 
-**Transparent Blockchain Moderation**: Community-driven reporting with on-chain moderation logic. All moderation actions are publicly auditable via smart contract events.
+**Universal Login**: Users connect via Google, email, or any MetaMask/external wallet. Privy handles all auth complexity transparently.
 
-**Direct Creator Monetization**: ETH-based tipping system where 100% of tips go directly to creators with zero platform fees.
+**Decentralized Content Storage**: Posts stored on IPFS with metadata secured on Polygon Amoy smart contracts.
 
-**Wallet-Based Identity**: No passwords, emails, or KYC - users control their identity through their Ethereum wallet.
+**Direct Creator Monetization**: POL-based tipping where 100% goes directly to creators with zero platform fees.
 
-**Frictionless Onboarding**: Automated ETH gifting system eliminates gas fee barriers for new users on Sepolia testnet.
+**Transparent Blockchain Moderation**: Community-driven, on-chain moderation with publicly auditable actions.
 
 ### What Makes This Project Unique
 
-- **Hybrid Architecture**: Combines blockchain immutability for critical data (posts, follows, likes) with Firebase for real-time features (comments, notifications, online status)
-- **Smart Contract Moderation**: Algorithmic content moderation executed on-chain with configurable thresholds and report-to-like ratios
-- **Seamless UX**: Despite being fully decentralized, provides Instagram-like user experience with instant feedback
-- **Cross-Device Anti-Fraud**: Firebase-based tracking prevents ETH gift exploitation across browsers and devices
-- **Gas-Optimized Contracts**: Efficient data structures and minimal on-chain storage reduce transaction costs
+- **ERC-4337 Account Abstraction**: Every social login user gets a Smart Account — gasless UX without compromising decentralization
+- **Dual Identity System**: Privy EOA (signer/key) + Smart Account (on-chain identity) — all abstracted cleanly for developers
+- **Hybrid Architecture**: Blockchain immutability for posts/follows/tips + Firebase for real-time comments/notifications
+- **The Graph Protocol**: GraphQL indexing replaces slow on-chain RPC calls for instant feed loading
+- **Self-Healing Search**: Firebase user mappings are proactively synced on every profile visit
 
 ---
 
-## 🏗️ System Architecture
+## 🏗️ System Architecture (V2)
 
 ### Architecture Overview
 
-Socio3 implements a hybrid architecture that strategically distributes functionality across four distinct layers:
-
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                        CLIENT LAYER                              │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐          │
-│  │  React SPA   │  │  MetaMask    │  │  Ethers.js   │          │
-│  │  (Vite +     │─▶│  Wallet      │◀─│  Web3 Client │          │
-│  │   React 19)  │  │  Integration │  │              │          │
-│  └──────────────┘  └──────────────┘  └──────────────┘          │
-└───────────────────────┬───────────────────┬─────────────────────┘
-                        │                   │
-                        ▼                   ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                        SERVICE LAYER                             │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐          │
-│  │  Node.js     │  │  The Graph   │  │  Firebase    │          │
-│  │  Backend     │  │  (GraphQL)   │  │  Firestore   │          │
-│  │ (Express.js) │  │  Search/Feed │  │  Real-time   │          │
-│  └──────────────┘  └──────────────┘  └──────────────┘          │
-└──────────┬──────────────────────────────────────────────────────┘
-           │
-           ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                        DATA & STATE LAYER                        │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐          │
-│  │  Upstash     │  │  Polygon     │  │  IPFS        │          │
-│  │    Redis     │  │    Amoy      │  │  (Pinata)    │          │
-│  │ (Metadata)   │  │ (Contracts)  │  │  (Storage)   │          │
-│  └──────────────┘  └──────────────┘  └──────────────┘          │
-└─────────────────────────────────────────────────────────────────┘
-
+┌──────────────────────────────────────────────────────────────────────┐
+│                          CLIENT LAYER                                 │
+│  ┌────────────────┐  ┌─────────────────┐  ┌──────────────────┐      │
+│  │  React SPA     │  │  Privy SDK      │  │  Viem / Ethers   │      │
+│  │  (Vite +       │─▶│  (Google/Email/ │◀─│  Web3 Clients    │      │
+│  │   React 19)    │  │   MetaMask)     │  │                  │      │
+│  └────────────────┘  └─────────────────┘  └──────────────────┘      │
+└──────────────────────────────────┬───────────────────────────────────┘
+                                   │
+                    ┌──────────────┴──────────────┐
+                    ▼                             ▼
+┌───────────────────────────┐   ┌─────────────────────────────────────┐
+│   ERC-4337 SMART ACCOUNT  │   │          SERVICE LAYER               │
+│   (Permissionless + Pimlico│   │  ┌──────────┐ ┌──────────┐         │
+│   Bundler + Paymaster)    │   │  │ Node.js  │ │The Graph │         │
+│                           │   │  │ Backend  │ │(GraphQL) │         │
+│  EOA (Privy) ──signs──▶   │   │  │(Express) │ │          │         │
+│  Smart Account ──executes▶│   │  └──────────┘ └──────────┘         │
+│  Paymaster ──sponsors gas▶│   │  ┌──────────┐                       │
+└──────────────┬────────────┘   │  │Firebase  │                       │
+               │                │  │Firestore │                       │
+               ▼                │  └──────────┘                       │
+┌──────────────────────────────┐└─────────────────────────────────────┘
+│  DATA & STATE LAYER          │
+│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐            │
+│  │ Polygon  │  │  IPFS    │  │ Upstash  │  │Firebase  │            │
+│  │  Amoy    │  │ (Pinata) │  │  Redis   │  │Firestore │            │
+│  │(Contracts│  │(Storage) │  │ (Cache)  │  │(Realtime)│            │
+│  └──────────┘  └──────────┘  └──────────┘  └──────────┘            │
+└──────────────────────────────────────────────────────────────────────┘
 ```
+
+### V2 Identity Model
+
+Every user in Socio3 V2 has **two addresses**:
+
+| Layer | Name | Used For |
+|-------|------|---------|
+| **EOA** | Privy Owner Wallet | Cryptographic signer — never needs gas; signs UserOperations |
+| **Smart Account** | ERC-4337 Contract Wallet | On-chain identity — all posts, follows, tips are under this address |
+
+For **MetaMask users**: The EOA IS the Smart Account (no AA layer). `account` from `useWeb3()` returns their MetaMask address directly.
 
 ### Layer Descriptions
 
 #### 1. Client Layer
 
-**Components**:
-- React 19 Single Page Application
-- MetaMask wallet integration via browser extension
-- Ethers.js v6 for smart contract interaction
-- Tailwind CSS for responsive styling
+- **React 19** Single Page Application (Vite build)
+- **Privy SDK** for universal auth (Google, Email, MetaMask, WalletConnect)
+- **Ethers.js v6** for read operations and MetaMask signing
+- **Viem** for ERC-4337 UserOperation building and smart account interactions
+- **Vanilla CSS** with custom design system
 
-**Responsibilities**:
-- User interface rendering and interaction
-- Wallet connection management
-- Transaction signing and submission
-- Local state management
-- Client-side validation
+#### 2. Account Abstraction Layer (ERC-4337)
 
-**Security Boundaries**:
-- All blockchain transactions require explicit user approval via MetaMask
-- Private keys never leave the browser extension
-- Frontend validates inputs before sending transactions
-- IPFS gateway uses authenticated tokens
+- **Permissionless.js** — creates `SimpleSmartAccount` from Privy EOA
+- **Pimlico Bundler** — batches UserOperations and submits to mempool
+- **Pimlico Paymaster** — sponsors gas for all social interactions (posts, likes, follows, profile updates)
+- **EntryPoint**: `0x5FF137D4b0FDCD49DcA30c7CF57E578a026d2789` (ERC-4337 v0.6)
 
-#### 2. Service Layer (High Performance)
+#### 3. Service Layer
 
 **Node.js Backend (Express)**:
-- **Purpose**: Performance optimization and security proxy.
-- **Roles**: IPFS metadata caching (Redis) and Faucet proxying.
-- **Security**: Holds the Faucet master password server-side, preventing exposure in the browser bundle.
-- **Caching**: Implements a 7-day TTL cache for IPFS metadata using Upstash Redis.
+- IPFS metadata caching via Upstash Redis (7-day TTL)
+- Faucet API proxy — holds master password server-side, not in JS bundle
+- Rate limiting and anti-abuse for faucet requests
 
 **The Graph (GraphQL)**:
-- **Purpose**: Efficient blockchain data indexing.
-- **Data Indexed**: Posts, follows, likes, profile updates.
-- **Performance**: Replaces slow RPC calls with high-speed GraphQL queries.
+- Indexes all on-chain events: PostCreated, UserFollowed, PostLiked, PostTipped, ProfileUpdated
+- Replaces all direct RPC calls for feed/profile/explore data
+- Near-instant queries vs. slow blockchain reads
 
 **Firebase Firestore**:
-- **Purpose**: Real-time social engagement.
-- **Data Stored**: Comments, notifications, user online status.
-- **Access Pattern**: Direct client SDK connections with security rules.
+- Real-time comments (on-snapshot listeners)
+- Push notifications (tips, follows, likes, mentions)
+- User online/offline presence
+- User search index (`searchTerms` array for prefix search)
+- Welcome gift / faucet tracking (anti-fraud per wallet address)
 
-**Polygon Amoy RPC**:
-- **Purpose**: L2 Blockchain connectivity.
-- **Access Pattern**: Read operations via RPC fallback, write operations via MetaMask.
+#### 4. Business Logic Layer (Smart Contracts — Polygon Amoy)
 
-#### 3. Business Logic Layer (Smart Contracts)
+| Contract | Address | Purpose |
+|----------|---------|---------|
+| **PostContract** | `0x5d5C1d313f580027204e04E8D4E3162f37A661CF` | Post creation, reporting, auto-moderation |
+| **SocialContract** | `0xedb788eb4c9D5B0919C9e9c81947B8417FF57788` | Follow/unfollow, likes, POL tips |
+| **ProfileContract** | `0x314FBc86715eD6a8f07C775e775CD4E61CF903Df` | Profile creation, username registry |
 
-**PostContract** (`0x5d5C1d313f580027204e04E8D4E3162f37A661CF`):
-- Post creation and storage
-- Report submission and tracking
-- Automatic moderation logic
-- Manual admin removal
-
-**SocialContract** (`0xedb788eb4c9D5B0919C9e9c81947B8417FF57788`):
-- Follow/unfollow operations
-- Like/unlike posts
-- ETH tip transfers
-- Social graph queries
-
-**ProfileContract** (`0x314FBc86715eD6a8f07C775e775CD4E61CF903Df`):
-- Profile creation and updates
-- Username registration and mapping
-- Username availability checks
-
-**Why Three Separate Contracts?**
-- **Modularity**: Independent upgrades and testing
-- **Gas Optimization**: Users only interact with needed contracts
-- **Security**: Limits attack surface per contract
-- **Clear Separation of Concerns**: Easier auditing and maintenance
-
-#### 4. Data Storage Layer
-
-**Ethereum State** (On-Chain):
-- Post IDs and author addresses
-- Social graph (follows, likes)
-- Report counts and types
-- Tips received
-- Profile IPFS hash references
-
-**IPFS** (Off-Chain, Content-Addressed):
-- Media files (images)
-- Metadata JSON (captions, profile data)
-- Permanent content storage via content hashing
-
-**Firebase Firestore** (Off-Chain, Traditional DB):
-- Comments (real-time updates)
-- Notifications (ephemeral data)
-- User online/offline status
-- ETH gift tracking (anti-fraud)
-
-### Component Communication
-
-#### Frontend ↔ Smart Contracts
-```
-User Action → Frontend Validation → MetaMask Popup → Transaction Signing 
-→ Ethers.js Send → Infura RPC → Sepolia Network → Smart Contract Execution 
-→ Event Emission → Frontend Listener → UI Update
-```
-
-#### Frontend ↔ Backend ↔ Redis/IPFS
-```
-Client Request → Express Backend → Redis Cache Check 
-  HIT  → Return JSON (5ms)
-  MISS → Fetch IPFS → Store in Redis (7 day TTL) → Return JSON
-```
-
-#### Frontend ↔ Backend ↔ Faucet
-```
-User (Low Funds) → POST /api/faucet → Backend (Auth Check & Rate Limit)
-→ Proxies with MASTER_PASSWORD (hidden) → External Faucet API
-→ User receives native tokens
-```
-
-### Security Boundaries
-
-**Wallet Level**: Private keys isolated in MetaMask, never exposed to application.
-
-**Backend Server**: Faucet master passwords and sensitive gateway tokens stay server-side, never inlined into the JS bundle.
-
-**Blockchain Level**: Access control modifiers (`onlyOwner`), input validation, and L2 gas optimization.
+**Why three contracts?**: Separation of concerns for independent upgrades, clearer audits, and lower per-interaction gas.
 
 ---
 
-## 🔁 Application Flow
+## 🔁 Application Flows (V2)
 
-### 1. User Authentication Flow
+### 1. Authentication Flow
 
-**New User (No Wallet)**:
+**New User (Google / Email — Social Login)**:
 ```
-1. User visits socio3.vercel.app
-2. Frontend detects no Web3 provider
-3. Display "Install MetaMask" prompt
-4. User installs MetaMask extension
-5. User creates wallet and secret recovery phrase
-6. User clicks "Connect Wallet" button
-7. MetaMask popup requests permission
-8. User approves connection
-9. Frontend receives wallet address via window.ethereum.request()
-10. Check ProfileContract.hasProfile(address) → false
-11. Redirect to profile creation page
-```
-
-**Existing User**:
-```
-1. User clicks "Connect Wallet"
-2. MetaMask shows list of accounts
-3. User selects account and approves
-4. Frontend receives address
-5. Check ProfileContract.hasProfile(address) → true
-6. Fetch profile IPFS hash from ProfileContract
-7. Retrieve profile JSON from IPFS gateway
-8. Load posts from PostContract.getPostsByAuthor()
-9. Display user's home feed
+1. User clicks "Connect" → Privy modal opens
+2. User selects Google / Email
+3. Privy creates an Embedded Wallet (EOA) server-side in HSM
+4. useSmartAccount.js initializes ERC-4337 Smart Account from EOA
+5. account = smartAccountAddress (the on-chain identity)
+6. Check ProfileContract.hasProfile(smartAccountAddress) → false
+7. EditProfileModal opens for profile creation
+8. Profile saved gaslessly via Pimlico paymaster
+9. Welcome POL gift sent to EOA (not Smart Account — avoids faucet revert on deployed contracts)
+10. User directed to bridge gift from Wallet page
 ```
 
-**Technical Details**:
-- Connection uses EIP-1193 provider API (`window.ethereum`)
-- Account changes detected via `accountsChanged` event
-- Network changes handled via `chainChanged` event
-- Connection persisted in React Context (`Web3Context`)
+**Existing User (MetaMask)**:
+```
+1. User clicks "Connect" → Privy modal → "Connect Wallet"
+2. MetaMask popup requests connection
+3. account = MetaMask EOA address (no Smart Account layer)
+4. signer = MetaMask ethers.js signer
+5. Profile loaded from The Graph by EOA address
+6. Home feed displayed
+```
+
+**Key Context Values** (`useWeb3()`):
+
+```javascript
+{
+  account,              // Smart Account address (Privy) OR MetaMask EOA
+  privyUserAddress,     // Privy EOA / raw wallet address
+  signer,               // EOA signer (MetaMask or Privy embedded wallet)
+  smartAccountClient,   // Permissionless smart account client (null for MetaMask)
+  smartAccountAddress,  // Smart Account address (null for MetaMask)
+  isSmartAccountUser,   // true = Privy social login; false = MetaMask
+  isSmartAccountReady,  // true when smart account is fully initialized
+  isConnected,          // boolean — any wallet connected
+}
+```
 
 ### 2. Profile Creation Flow
 
 ```
-1. User fills profile form:
-   - Username (3-20 chars)
-   - Display name
-   - Bio
-   - Profile picture (file upload)
-   - Cover image (file upload)
-
-2. Frontend validates inputs:
-   - Check username regex: ^[a-zA-Z0-9_]+$
-   - Check ProfileContract.isUsernameAvailable(username)
-   - Validate image types (JPEG, PNG, WebP)
-
-3. Check user balance:
-   - Query: await provider.getBalance(address)
-   - If balance < 0.001 ETH → Trigger ETH gift
-
-4. ETH Gift Flow (if needed):
-   - Query Firebase: users/{address}/ethGiftReceived
-   - If false → Call faucet API with master password
-   - Transaction: Faucet sends 0.005 ETH to user
-   - Wait for transaction confirmation (3 blocks)
-   - Update Firebase: ethGiftReceived = true
-   - Show success notification
-
-5. Upload images to IPFS:
-   a. Profile picture:
-      - Resize to 400x400px (client-side)
-      - POST to Pinata API /pinning/pinFileToIPFS
-      - Receive IPFS hash (e.g., QmXxxx...)
-   
-   b. Cover image:
-      - Resize to 1200x400px
-      - POST to Pinata API
-      - Receive IPFS hash
-
-6. Create metadata JSON:
-   {
-     "username": "johndoe",
-     "displayName": "John Doe",
-     "bio": "Web3 enthusiast",
-     "profilePicture": "ipfs://QmProfile...",
-     "coverImage": "ipfs://QmCover...",
-     "createdAt": 1737715200000
-   }
-
-7. Upload metadata to IPFS:
-   - POST JSON to Pinata
-   - Receive metadata hash (QmMeta...)
-
-8. Create profile on blockchain:
-   - Call: ProfileContract.createProfile(metadataHash, username)
-   - Gas estimation: ~150,000 - 200,000 gas
-   - User signs transaction in MetaMask
-   - Wait for confirmation (1 block on Sepolia ≈ 12s)
-   - Event: ProfileCreated(address, ipfsHash, username, timestamp)
-
-9. Store in Firebase:
-   - Document: users/{address}
-   - Data: {username, displayName, profileCreatedAt, ethGiftReceived}
-
-10. Redirect to profile page
+1. User fills profile form (username, display name, bio, images)
+2. Frontend validates username uniqueness on ProfileContract
+3. Images uploaded to IPFS via Pinata
+4. Metadata JSON uploaded to IPFS
+5. ProfileContract.createProfile(ipfsHash, username) called:
+   - Privy users: via smartAccountClient.writeContract() — GASLESS
+   - MetaMask users: via ethers.js signer — user pays gas
+6. The Graph indexes ProfileUpdated event
+7. createUserMapping() called → Firebase 'users' doc created with searchTerms
+8. Welcome POL gift triggered to EOA (faucet → EOA, not Smart Account)
 ```
 
-**Error Handling**:
-- Insufficient Gas: Show balance and link to faucet
-- Username Taken: Real-time validation during typing
-- IPFS Upload Failure: Retry with exponential backoff
-- Transaction Revert: Parse error message and show user-friendly explanation
+> [!IMPORTANT]
+> **Critical**: The faucet must always send to the **EOA** (`privyUserAddress`), never the Smart Account. Deployed Smart Account contracts require more gas than the standard faucet's fixed 25k gas limit — transfers to the Smart Account will REVERT silently. Users bridge their EOA funds to the Smart Account via the Wallet page.
 
 ### 3. Post Creation Flow
 
 ```
-1. User navigates to /upload page
-
-2. Select image:
-   - <input type="file" accept="image/*">
-   - Display image preview
-   - Validate file size < 10MB
-   - Validate dimensions (min 320x320, max 4096x4096)
-
-3. Write caption:
-   - Max 2000 characters
-   - Client-side character counter
-   - Support line breaks and emojis
-
-4. Click "Post" button
-
-5. Image upload to IPFS:
-   - Compress image to target size (~1MB) using browser canvas API
-   - Create FormData with image file
-   - POST to Pinata API with authorization header
-   - Receive image hash: QmImageHash...
-   - Show upload progress (0-50%)
-
-6. Create post metadata JSON:
-   {
-     "caption": "Amazing sunset! 🌅",
-     "imageUrl": "ipfs://QmImageHash...",
-     "timestamp": 1737715200000,
-     "version": "1.0"
-   }
-
-7. Upload metadata to IPFS:
-   - POST metadata JSON to Pinata
-   - Receive metadata hash: QmMetaHash...
-   - Show upload progress (50-70%)
-
-8. Blockchain transaction:
-   - Call: PostContract.createPost(QmMetaHash...)
-   - Gas estimation: ~80,000 - 120,000 gas
-   - User approves in MetaMask
-   - Transaction submitted to mempool
-   - Show pending status (70-90%)
-
-9. Wait for confirmation:
-   - Listen for transaction receipt
-   - On success: Event PostCreated(postId, author, ipfsHash, timestamp)
-   - Extract postId from event logs
-   - Show upload progress (90-100%)
-
-10. Create Firebase document:
-    - Collection: posts/{postId}
-    - Data: {
-        authorAddress,
-        caption,
-        createdAt,
-        commentsCount: 0
-      }
-
-11. Redirect to home feed:
-    - Show success notification
-    - New post appears at top of feed
+1. User navigates to /upload
+2. Selects image (validated: < 10MB, compressed client-side)
+3. Writes caption (max 2000 chars)
+4. Image uploaded to IPFS (Pinata)
+5. Metadata JSON uploaded to IPFS
+6. PostContract.createPost(metadataHash) called:
+   - Privy: gasless via Pimlico paymaster
+   - MetaMask: user signs and pays gas
+7. PostCreated event emitted, indexed by The Graph
+8. Home feed updates on next poll
 ```
 
-**Technical Implementation**:
-- Image compression: Uses HTML5 Canvas API to resize and compress
-- IPFS pinning: Content permanently stored via Pinata pinning service
-- Transaction monitoring: Ethers.js `.wait()` method until 1 confirmation
-- Optimistic UI: Show post immediately with "pending" indicator
-
-### 4. Social Interaction Flow
-
-#### Like Flow
-```
-1. User views post in feed
-
-2. Click heart icon
-
-3. Frontend checks:
-   - Current like status: SocialContract.hasUserLiked(postId, address)
-   - If already liked → Unlike flow
-   - If not liked → Proceed
-
-4. Optimistic UI update:
-   - Immediately toggle heart to filled/red
-   - Increment like counter
-   - Disable button during transaction
-
-5. Blockchain transaction:
-   - Call: SocialContract.likePost(postId)
-   - Gas: ~45,000 - 65,000
-   - User approves in MetaMask
-   - Transaction confirmed
-
-6. Event handling:
-   - Listen for: PostLiked(postId, liker)
-   - On success: Keep optimistic UI
-   - On failure: Revert UI changes
-
-7. Create notification:
-   - Firebase: notifications/{postAuthorAddress}
-   - Data: {
-       type: "like",
-       fromUser: likerAddress,
-       postId: postId,
-       timestamp: now(),
-       read: false
-     }
-
-8. Real-time update:
-   - Post author receives instant notification
-   - Notification badge increments
-```
-
-#### Follow Flow
-```
-1. User clicks "Follow" on profile
-
-2. Frontend validation:
-   - Cannot follow yourself
-   - Check current status: SocialContract.isFollowing(currentUser, targetUser)
-
-3. Optimistic UI:
-   - Change button to "Following"
-   - Increment follower count
-   - Disable button temporarily
-
-4. Blockchain transaction:
-   - Call: SocialContract.followUser(targetAddress)
-   - Gas: ~60,000 - 80,000
-   - User approves
-
-5. Smart contract execution:
-   - Update: following[follower][followed] = true
-   - Increment: followerCount[followed]++
-   - Increment: followingCount[follower]++
-   - Emit: UserFollowed(follower, followed)
-
-6. Firebase notification:
-   - Create notification for followed user
-   - Type: "follow"
-   - Include follower's username and profile picture
-
-7. Update home feed:
-   - Followed user's posts now appear in feed
-   - Sorted by timestamp descending
-```
-
-#### Tip Flow
-```
-1. User clicks tip icon on post
-
-2. Modal opens with ETH amount input:
-   - Suggested amounts: 0.001, 0.005, 0.01 ETH
-   - Custom amount option
-   - Display current balance
-
-3. User enters amount and confirms
-
-4. Validate:
-   - Amount > 0
-   - Balance >= amount + gas estimate
-   - Post author ≠ current user
-
-5. Blockchain transaction:
-   - Call: SocialContract.tipPost(postId, authorAddress)
-   - Send ETH: {value: ethers.parseEther(amount)}
-   - Gas: ~50,000 - 70,000
-   - User approves transaction including ETH transfer
-
-6. Smart contract execution:
-   - Receive ETH: msg.value
-   - Update: tips[postId] += msg.value
-   - Update: totalTipsReceived[author] += msg.value
-   - Transfer: payable(author).transfer(msg.value)
-   - Emit: PostTipped(postId, tipper, author, amount)
-
-7. Transaction confirmation:
-   - Wait for block inclusion
-   - On success: Show success toast
-   - On failure: Funds automatically refunded
-
-8. Firebase notification:
-   - Type: "tip"
-   - Include: tipper address, amount in ETH, post preview
-   - Author receives real-time notification
-
-9. UI updates:
-   - Update post tip count
-   - Update author's total tips received
-   - Show tip animation (coin dropping)
-```
-
-### 5. Content Discovery Flow
-
-#### Search Flow
-```
-1. User types in search bar on /search page
-
-2. Real-time search (debounced 300ms):
-   - Frontend maintains local cache of all users
-   - Filter operation on:
-     a. Username (exact and partial match)
-     b. Display name (case-insensitive)
-     c. Bio text
-     d. Wallet address (exact match)
-
-3. Fetch user data:
-   - Get all profiles from Firebase: users collection
-   - For each profile, retrieve IPFS metadata
-   - Cache results for 5 minutes
-
-4. Display results:
-   - Show profile picture, username, display name
-   - Highlight matching text
-   - Show follower count from SocialContract
-   - Show follow button with current status
-
-5. Click user → Navigate to /profile/{address}
-```
-
-#### Explore Flow
-```
-1. User navigates to /explore
-
-2. Backend query (Firebase + Blockchain):
-   - Get trending creators:
-     a. Query Firebase: Order by followerCount DESC
-     b. Get top 20 users
-     c. For each, fetch IPFS profile data
-   
-   - Get top posts:
-     a. Get all posts from PostContract.getAllPosts()
-     b. For each post, get likes: SocialContract.getLikesCount(postId)
-     c. Sort by likes DESC
-     d. Take top 20
-     e. Fetch IPFS metadata for each
-
-3. Infinite scroll:
-   - Load 10 posts initially
-   - On scroll near bottom:
-     - Fetch next 10 posts
-     - Append to feed
-   - Continue until all posts loaded
-
-4. Click post → Navigate to /post/{postId}/{authorAddress}
-```
-
-### 6. Content Moderation Flow
-
-#### User Report Flow
-```
-1. User clicks "Report" menu on post
-
-2. Modal displays 5 report categories:
-   1. Spam
-   2. Inappropriate Content
-   3. Harassment
-   4. Copyright Violation
-   5. Other
-
-3. User selects category and optionally adds reason text
-
-4. Frontend validation:
-   - Check: PostContract.hasReported[postId][userAddress]
-   - If true: Show "Already reported" error
-   - If false: Proceed
-
-5. Blockchain transaction:
-   - Call: PostContract.reportPost(postId, categoryType, reason)
-   - Gas: ~85,000 - 110,000
-   - User approves
-
-6. Smart contract execution:
-   - Add to: postReports[postId][] array
-   - Mark: hasReported[postId][reporter] = true
-   - Increment: reportCounts[postId]++
-   - Emit: PostReported(postId, reporter, type, reason)
-
-7. Automatic moderation check:
-   - Internal call to _checkAutoRemoval(postId)
-   - Get likes: SocialContract.getLikesCount(postId)
-   - Get reports: reportCounts[postId]
-   
-   - Scenario 1: reports >= 5
-     → Remove immediately
-   
-   - Scenario 2: likes == 0 && reports >= 3
-     → Remove due to low engagement
-   
-   - Scenario 3: reports >= (likes * 2)
-     → Remove due to report-to-like ratio
-     → Example: 10 likes, 20 reports → REMOVED
-
-8. If auto-removed:
-   - Update: posts[postId].isRemoved = true
-   - Set: posts[postId].removalReason = "Auto-removed: [reason]"
-   - Emit: PostRemoved(postId, author, reason)
-   - Frontend filters out removed posts
-
-9. Firebase tracking:
-   - Log report in: moderation/reports/{reportId}
-   - Update post status in: posts/{postId}/isRemoved
-```
-
-#### Admin Manual Removal Flow
-```
-1. Admin navigates to /admin dashboard
-
-2. Dashboard displays:
-   - Total posts count
-   - Total reports count
-   - Recent reports (last 50)
-   - Report breakdown by category (pie chart)
-   - Posts pending review (high report count)
-
-3. Admin reviews flagged post:
-   - View post image from IPFS
-   - Read caption
-   - See report count and reasons
-   - Check reporter addresses
-   - View like/comment activity
-
-4. Admin decides to remove:
-   - Clicks "Remove Post" button
-   - Enters custom removal reason
-   - Confirms action
-
-5. Blockchain transaction:
-   - Call: PostContract.manuallyRemovePost(postId, customReason)
-   - Modifier: onlyOwner (checks msg.sender == owner)
-   - Gas: ~50,000 - 70,000
-   - Admin approves
-
-6. Smart contract execution:
-   - Update: posts[postId].isRemoved = true
-   - Set: posts[postId].removalReason = customReason
-   - Emit: PostRemoved(postId, author, customReason)
-
-7. Frontend updates:
-   - Post disappears from all feeds
-   - Shows "Content Removed" placeholder on direct link
-   - Admin dashboard updates statistics
-```
-
-### 7. Real-Time Comments Flow
+### 4. Tip Flow (V2 — POL)
 
 ```
-1. User clicks comment icon on post
-
-2. Comment modal opens:
-   - Load existing comments from Firebase
-   - Query: posts/{postId}/comments ORDER BY timestamp DESC
-   - Display in chronological order
-
-3. User types comment:
-   - Max 500 characters
-   - Character counter updates
-   - Enter key submits (Shift+Enter for new line)
-
-4. Submit comment:
-   - No blockchain transaction (Firebase only)
-   - Create document: posts/{postId}/comments/{commentId}
-   - Data: {
-       userId: currentUserAddress,
-       username: currentUsername,
-       text: commentText,
-       timestamp: serverTimestamp(),
-       likes: 0
-     }
-
-5. Real-time update:
-   - Firebase onSnapshot listener active
-   - New comment appears instantly for all viewers
-   - No page refresh needed
-
-6. Notification:
-   - Create: notifications/{postAuthorAddress}/{notifId}
-   - Type: "comment"
-   - Include: commenter username, comment preview, post ID
-   - Real-time delivery via Firebase
-
-7. Comment persistence:
-   - Stored in Firebase (not blockchain)
-   - Pros: Instant updates, no gas costs, deletable
-   - Cons: Centralized, not immutable
-   - Design decision: Comments are ephemeral social interaction, not core content
+                 ┌─────────────────────────────────────┐
+                 │        TIP SENDER                   │
+                 │                                     │
+  Privy User ───▶│ Smart Account Balance?              │
+                 │  YES ──▶ smartAccountClient.         │
+                 │          sendTransaction({to, value})│──▶ Recipient Address
+                 │  NO  ──▶ Show Bridge Banner          │
+                 │          (Wallet page CTA)           │
+                 │                                     │
+  MetaMask  ───▶│ signer.sendTransaction({to, value}) │──▶ Recipient Address
+                 └─────────────────────────────────────┘
 ```
 
-### 8. Error Handling Flow
+**Two tip entry points**:
+1. **Post tip** (PostCard.jsx): Uses `tipPost()` on SocialContract via `useContracts.tipPost()` — gas sponsored
+2. **Profile tip** (TipModal.jsx): Direct ETH transfer via `smartAccountClient.sendTransaction()` or EOA signer
 
-#### Network Error
+**Balance shown in TipModal** = Smart Account balance (the actual spendable tipping wallet).
+
+If Smart Account is empty but EOA has funds → amber bridge banner shown → user goes to Wallet page → one-click bridge.
+
+### 5. Search Flow
+
 ```
-1. User submits transaction while offline
-
-2. Frontend detects:
-   - navigator.onLine = false
-   - OR fetch() request fails
-
-3. UI response:
-   - Show offline banner at top of page
-   - Disable all blockchain interaction buttons
-   - Show cached content from local storage
-   - Display retry button
-
-4. When back online:
-   - Auto-retry pending transactions
-   - Refresh blockchain data
-   - Hide offline banner
-```
-
-#### Transaction Failure
-```
-1. User submits transaction
-
-2. MetaMask rejects OR gas estimation fails
-
-3. Frontend catches error:
-   - Ethers.js throws error with reason
-   - Parse error message:
-     - "user rejected transaction"
-     - "insufficient funds"
-     - "execution reverted: [reason]"
-
-4. UI response:
-   - Revert optimistic UI updates
-   - Show error toast with specific message
-   - For "insufficient funds": Link to faucet
-   - For contract revert: Show contract error reason
-   - Log error to console for debugging
-
-5. User options:
-   - Retry transaction
-   - Cancel action
-   - Adjust gas price (if network congested)
+1. User types in search bar (300ms debounce)
+2. Query 1: Firestore searchUsers(query) — searches pre-computed searchTerms arrays
+3. Query 2: The Graph searchUsersInGraph(query) — on-chain fallback
+4. Query 3: Direct address match (if 0x... format)
+5. Results merged (deduped by address)
+6. Self-healing: Any user found in Graph but missing from Firestore
+   gets createUserMapping() called in background
+7. Results displayed with profile pictures, follow button
 ```
 
-#### IPFS Upload Failure
-```
-1. Image upload to Pinata fails
+### 6. Social Interactions (Gasless for Privy Users)
 
-2. Frontend handles:
-   - Retry with exponential backoff (3 attempts)
-   - Attempt 1: Immediate retry
-   - Attempt 2: Wait 2 seconds
-   - Attempt 3: Wait 4 seconds
+All of the following are **100% gasless** for Privy social login users:
 
-3. If all retries fail:
-   - Show error: "Upload failed. Please try again."
-   - Provide "Retry Upload" button
-   - Optionally: Save form data to localStorage
-   - Allow user to resume later
-
-4. Fallback:
-   - If Pinata down, use alternative IPFS gateway
-   - Environment variable: VITE_IPFS_FALLBACK_GATEWAY
-```
+| Action | Contract Call | Paymaster? |
+|--------|--------------|-----------|
+| Like post | `SocialContract.likePost(postId)` | ✅ Sponsored |
+| Unlike post | `SocialContract.unlikePost(postId)` | ✅ Sponsored |
+| Follow user | `SocialContract.followUser(address)` | ✅ Sponsored |
+| Unfollow user | `SocialContract.unfollowUser(address)` | ✅ Sponsored |
+| Create post | `PostContract.createPost(hash)` | ✅ Sponsored |
+| Update profile | `ProfileContract.updateProfile(hash)` | ✅ Sponsored |
+| Report post | `PostContract.reportPost(id, type)` | ✅ Sponsored |
+| Send tip | — | ❌ User pays tip value (but gas is sponsored) |
 
 ---
 
-## 🧠 Design Decisions
+## 🧱 V2 Developer Guide
 
-### Why Sepolia Testnet?
+### Key Files
 
-**Chosen**: Sepolia  
-**Alternatives Considered**: Goerli, Mumbai, Mainnet
+| File | Purpose |
+|------|---------|
+| `frontend/src/context/Web3Context.jsx` | Global auth state — single source of truth for `account`, `signer`, `smartAccountClient` |
+| `frontend/src/hooks/usePrivyAuth.js` | Wraps Privy SDK — only place Privy is imported |
+| `frontend/src/hooks/useSmartAccount.js` | Initializes ERC-4337 smart account from Privy embedded wallet |
+| `frontend/src/utils/smartAccount.js` | Pure setup: Permissionless + Pimlico client initialization |
+| `frontend/src/hooks/useContracts.js` | Contract interaction hooks — automatically uses smart account when available |
+| `frontend/src/services/profileService.js` | Profile CRUD — reads from The Graph, writes to blockchain |
+| `frontend/src/services/userMappingService.js` | Firebase user search index — `createUserMapping()`, `searchUsers()` |
+| `frontend/src/services/faucetService.js` | POL faucet — always sends to EOA, never Smart Account |
+| `frontend/src/components/TipModal.jsx` | Profile-level tip UI — handles both Privy and MetaMask paths |
 
-**Reasoning**:
-- **Active Support**: Sepolia is Ethereum Foundation's long-term testnet
-- **Stability**: More stable than deprecated Goerli
-- **Faucet Availability**: Multiple public faucets available
-- **Mainnet-like**: Closest to Ethereum mainnet configuration
-- **Cost**: Testnet allows free experimentation
+### Developer Rules (MUST READ)
 
-**Trade-offs**:
-- ❌ Not production-ready (test ETH has no value)
-- ❌ Potential for testnet resets (though unlikely for Sepolia)
-- ✅ Zero financial risk for users
-- ✅ Faster iteration during development
+#### Rule 1: Always use `account` from `useWeb3()`
 
-### Why Three Separate Smart Contracts?
-
-**Chosen**: PostContract, SocialContract, ProfileContract  
-**Alternative**: Single monolithic contract
-
-**Reasoning**:
-- **Separation of Concerns**: Each contract has a single responsibility
-- **Gas Optimization**: Users only interact with needed functionality
-- **Independent Upgradability**: Can redeploy one without affecting others
-- **Security**: Smaller contracts are easier to audit
-- **Testing**: Isolated unit tests for each domain
-
-**Trade-offs**:
-- ❌ More deployment complexity (3 transactions)
-- ❌ Higher initial gas cost for deployment
-- ✅ Lower gas per user interaction
-- ✅ Clearer code organization
-- ✅ Easier to maintain and extend
-
-### Why IPFS Instead of On-Chain Storage?
-
-**Chosen**: IPFS (via Pinata)  
-**Alternative**: Store images on-chain as base64
-
-**Reasoning**:
-- **Cost**: Storing 1MB image on-chain costs ~$200,000 in gas (at 50 gwei)
-- **Scalability**: Blockchain state bloat is unsustainable
-- **Decentralization**: IPFS provides content addressing without central servers
-- **Permanence**: Content-addressed hashes ensure immutability
-- **Performance**: Much faster to load images from IPFS gateway than on-chain
-
-**Trade-offs**:
-- ❌ Depends on IPFS pinning service (Pinata)
-- ❌ Potential for unpinned content to be garbage collected
-- ✅ 99.99% cost reduction vs on-chain storage
-- ✅ Better user experience (fast image loading)
-
-**Mitigation**:
-- Use Pinata's dedicated infrastructure for high availability
-- Paid Pinata plan ensures content remains pinned
-- Multiple gateway fallbacks for redundancy
-
-### Why Hybrid Firebase + Blockchain Architecture?
-
-**Chosen**: Critical data on blockchain, ephemeral data on Firebase  
-**Alternative**: 100% on-chain OR 100% centralized
-
-**Reasoning**:
-
-**Blockchain for**:
-- Posts (ownership critical)
-- Follows/Likes (social graph)
-- Tips (financial transactions)
-- Reports (moderation transparency)
-
-**Firebase for**:
-- Comments (high-frequency, deletable)
-- Notifications (temporary, real-time)
-- Online status (real-time presence)
-- ETH gift tracking (anti-fraud)
-
-**Why This Split?**:
-- **UX**: Real-time features (comments, notifications) need instant updates. Waiting 12s for a comment confirmation is terrible UX.
-- **Cost**: Storing every comment on-chain would cost users $0.50-$1 per comment.
-- **Scalability**: Blockchain doesn't scale to Twitter-level comment volumes.
-- **Practicality**: Not all data needs decentralization. Comments don't need immutability.
-
-**Trade-offs**:
-- ❌ Introduces centralization for some features
-- ❌ Dependency on Firebase service availability
-- ✅ Enables real-time user experience
-- ✅ Dramatically reduces gas costs
-- ✅ Best of both worlds: decentralized core, fast periphery
-
-### Why Ethers.js v6 Instead of v5 or Web3.js?
-
-**Chosen**: Ethers.js v6  
-**Alternatives**: Ethers.js v5, Web3.js
-
-**Reasoning**:
-- **Modern**: Latest version with TypeScript support
-- **Bundle Size**: 116kb (vs Web3.js 500kb+)
-- **Developer Experience**: Better error messages, cleaner API
-- **Documentation**: Comprehensive and well-maintained
-- **Community**: Large ecosystem and active development
-
-**Trade-offs**:
-- ❌ Breaking changes from v5 (migration effort)
-- ✅ Future-proof with latest features
-- ✅ Better performance than alternatives
-
-### Why Client-Side Image Compression?
-
-**Chosen**: Browser Canvas API for compression  
-**Alternative**: Server-side compression or no compression
-
-**Reasoning**:
-- **Bandwidth**: Reduces upload time from 30s to 5s for large images
-- **Cost**: IPFS pinning costs scale with data size
-- **User Experience**: Faster uploads, less waiting
-- **Privacy**: No server sees original uncompressed image
-
-**Implementation**:
 ```javascript
-// Target: ~1MB final size
-const canvas = document.createElement('canvas');
-const ctx = canvas.getContext('2d');
-canvas.width = targetWidth;
-canvas.height = targetHeight;
-ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
-const compressedBlob = await canvas.toBlob(blob => blob, 'image/jpeg', 0.85);
+const { account } = useWeb3();
+// account = Smart Account for Privy users
+// account = MetaMask EOA for external wallets
+// NEVER read window.ethereum.selectedAddress or user.wallet.address directly
 ```
 
-**Trade-offs**:
-- ❌ Quality loss from compression (controlled at 0.85 quality)
-- ✅ 80% reduction in upload time
-- ✅ Works offline without server dependency
+#### Rule 2: Faucet goes to EOA, not Smart Account
 
-### Scalability Considerations
+```javascript
+// ✅ Correct
+const faucetRecipient = privyUserAddress || account;
+await requestTestPOLAdmin(faucetRecipient);
 
-#### Current Limitations
+// ❌ Wrong — will REVERT on deployed Smart Account contract
+await requestTestPOLAdmin(account); // account = Smart Account = contract address
+```
 
-**Smart Contract**:
-- `getAllPosts()` iterates entire posts array → O(n) complexity
-- Becomes expensive when post count > 10,000
-- Maximum gas limit could be hit
+**Why?** Standard faucets send native transfers with ~25,000 gas. Deployed `SimpleSmartAccount` contracts delegate their `receive()` call to an implementation contract, consuming >25k gas → transaction reverts silently.
 
-**IPFS**:
-- Gateway rate limits (Pinata: 5000 req/min on free tier)
-- Single point of failure if Pinata goes down
+#### Rule 3: Contract writes use smartAccountClient
 
-**Firebase**:
-- Firestore has 50,000 read/day limit on free tier
-- Real-time listeners limited to 100 concurrent connections (free tier)
+```javascript
+const { smartAccountClient, signer } = useWeb3();
 
-#### Proposed Scaling Solutions
+if (smartAccountClient) {
+  // Privy path — gasless via Pimlico
+  await smartAccountClient.writeContract({ address, abi, functionName, args });
+} else {
+  // MetaMask path — user pays gas
+  await contract.someFunction(args);
+}
+```
 
-**For Smart Contracts**:
-1. **Pagination**: Modify `getAllPosts()` to accept `offset` and `limit` parameters
-2. **Indexing Service**: Use The Graph protocol to index events off-chain
-3. **L2 Migration**: Deploy to Polygon or Optimism for 100x cheaper gas
-4. **Event-Based Loading**: Fetch posts from `PostCreated` events instead of contract calls
+#### Rule 4: NEVER use sendTransaction() for contract calls with calldata
 
-**For IPFS**:
-1. **Multiple Gateways**: Configure fallback gateways (Cloudflare, Infura)
-2. **Local IPFS Node**: Run dedicated node for faster retrieval
-3. **CDN Layer**: Cloudflare workers cache frequent content
+```javascript
+// ✅ Correct for contract calls
+await smartAccountClient.writeContract({ ... });
 
-**For Firebase**:
-1. **Upgrade Tier**: Move to Blaze plan (pay-as-you-go)
-2. **Pagination**: Implement cursor-based pagination for comments
-3. **Caching**: Use React Query to cache Firebase data client-side
-4. **Batch Operations**: Batch write notification creation
+// ❌ Wrong — Permissionless erases calldata in sendTransaction()
+await smartAccountClient.sendTransaction({ to: contractAddress, data: calldata });
 
-**Production-Ready Checklist**:
-- [ ] Deploy contracts to mainnet
-- [ ] Implement contract upgradeability (proxy pattern)
-- [ ] Add comprehensive error logging (Sentry)
-- [ ] Set up monitoring (Grafana + alerts)
-- [ ] Implement rate limiting on faucet API
-- [ ] Add IPFS pinning redundancy
-- [ ] Optimize smart contract gas usage (storage packing)
-- [ ] Security audit by third-party firm
-- [ ] Load testing (100k+ users)
-- [ ] Implement progressive web app (PWA) features
+// ✅ OK for plain ETH transfers (no calldata)
+await smartAccountClient.sendTransaction({ to: recipientEOA, value: parseEther('0.01') });
+```
+
+#### Rule 5: Check isSmartAccountReady before enabling actions
+
+```javascript
+const { isSmartAccountReady } = useWeb3();
+<button disabled={!isSmartAccountReady}>Post</button>
+```
+
+#### Rule 6: Balance checks use the active account
+
+```javascript
+// ✅ Correct — checks Smart Account balance (the tipping wallet)
+const balance = await provider.getBalance(account);
+
+// For Privy users who also want to show EOA balance:
+if (isSmartAccountUser && privyUserAddress) {
+  const eoaBalance = await provider.getBalance(privyUserAddress);
+}
+```
 
 ---
 
-## 📂 Folder Structure
+## 📂 Folder Structure (V2)
 
 ```
 socio3/
 │
-├── contracts/                          # Solidity smart contracts
-│   ├── PostContract.sol               # Post creation, reports, moderation logic
-│   ├── SocialContract.sol             # Follows, likes, tips
-│   ├── ProfileContract.sol            # User profiles and usernames
-│   └── Lock.sol                       # Example contract (unused)
+├── contracts/                          # Solidity smart contracts (Polygon Amoy)
+│   ├── PostContract.sol               # Post creation, reports, auto-moderation
+│   ├── SocialContract.sol             # Follows, likes, POL tips
+│   └── ProfileContract.sol            # User profiles and username registry
 │
-├── frontend/                           # React application
+├── frontend/                           # React application (Vite)
 │   ├── src/
 │   │   ├── pages/                     # Route-level components
-│   │   │   ├── Home.jsx              # Main feed showing followed users' posts
-│   │   │   ├── Explore.jsx           # Discover trending creators and top posts
-│   │   │   ├── Search.jsx            # User search functionality
-│   │   │   ├── Profile.jsx           # User profile view with posts/stats
-│   │   │   ├── Upload.jsx            # Create new post interface
-│   │   │   ├── Post.jsx              # Individual post detail view
-│   │   │   ├── Wallet.jsx            # Wallet balance and transactions
-│   │   │   ├── Admin.jsx             # Moderation dashboard (owner only)
-│   │   │   └── Messages.jsx          # Real-time chat interface
+│   │   │   ├── Home.jsx              # Feed from followed users (The Graph)
+│   │   │   ├── Explore.jsx           # Trending creators and top posts
+│   │   │   ├── Search.jsx            # Multi-source user search
+│   │   │   ├── Profile.jsx           # User profile with posts/stats/tips
+│   │   │   ├── Upload.jsx            # Create new post (gasless for Privy)
+│   │   │   ├── Post.jsx              # Individual post detail
+│   │   │   ├── Wallet.jsx            # Balance, faucet, EOA→AA bridge card
+│   │   │   ├── Admin.jsx             # Moderation dashboard (contract owner)
+│   │   │   └── Messages.jsx          # Firebase real-time chat
 │   │   │
 │   │   ├── components/                # Reusable UI components
-│   │   │   ├── Navbar.jsx            # Top navigation bar
-│   │   │   ├── PostCard.jsx          # Post display component
-│   │   │   ├── ProfileCard.jsx       # User profile card
-│   │   │   ├── CommentModal.jsx      # Comment interface
-│   │   │   ├── WalletConnectionHandler.jsx  # MetaMask integration
-│   │   │   └── ...                   # Other UI components
-│   │   │
-│   │   ├── services/                  # Business logic layer
-│   │   │   ├── firebaseService.js    # Firebase CRUD operations
-│   │   │   ├── profileService.js     # Profile-related blockchain calls
-│   │   │   ├── feedService.js        # Feed aggregation logic
-│   │   │   ├── notificationService.js # Notification creation/retrieval
-│   │   │   ├── tipService.js         # Tip transaction handling
-│   │   │   ├── reportService.js      # Report submission
-│   │   │   ├── faucetService.js      # ETH gift API integration
-│   │   │   ├── trendingService.js    # Trending content algorithms
-│   │   │   └── ...                   # Other service modules
+│   │   │   ├── Navbar.jsx            # Navigation + wallet status
+│   │   │   ├── PostCard.jsx          # Post with like/tip/report (gasless)
+│   │   │   ├── TipModal.jsx          # Tip UI — Privy AA + MetaMask paths
+│   │   │   ├── EditProfileModal.jsx  # Profile creation/edit (gasless)
+│   │   │   ├── ConnectWalletButton.jsx # Privy login button
+│   │   │   ├── FollowButton.jsx      # Follow/unfollow (gasless)
+│   │   │   ├── SearchModal.jsx       # Global search overlay
+│   │   │   └── skeletons/            # Loading skeleton components
 │   │   │
 │   │   ├── hooks/                     # Custom React hooks
-│   │   │   ├── usePresence.js        # Online/offline status tracking
-│   │   │   ├── useProfile.js         # Profile data fetching
-│   │   │   ├── usePosts.js           # Posts fetching and caching
-│   │   │   ├── useNotifications.js   # Real-time notifications
-│   │   │   └── ...                   # Other custom hooks
+│   │   │   ├── usePrivyAuth.js       # Privy wrapper (ONLY Privy import)
+│   │   │   ├── useSmartAccount.js    # ERC-4337 smart account init
+│   │   │   ├── useContracts.js       # Contract interaction (AA-aware)
+│   │   │   ├── useSearch.js          # Multi-source user search
+│   │   │   ├── useFollow.js          # Follow state management
+│   │   │   ├── usePosts.js           # Posts fetching from The Graph
+│   │   │   ├── useSocialInteractions.js # Like/comment state
+│   │   │   ├── usePresence.js        # Online/offline Firebase status
+│   │   │   └── useNotifications.js   # Real-time push notifications
 │   │   │
-│   │   ├── context/                   # React Context providers
-│   │   │   └── Web3Context.jsx       # Global wallet/contract state
+│   │   ├── context/
+│   │   │   └── Web3Context.jsx       # Global auth/wallet state (V2 schema)
 │   │   │
-│   │   ├── config/                    # Configuration files
-│   │   │   ├── firebase.js           # Firebase initialization
-│   │   │   ├── contracts.js          # Contract addresses and ABIs
-│   │   │   └── pinata.js             # IPFS configuration
+│   │   ├── services/
+│   │   │   ├── profileService.js     # Profile reads (Graph+IPFS) and writes
+│   │   │   ├── userMappingService.js # Firebase search index management
+│   │   │   ├── faucetService.js      # POL faucet (EOA routing!)
+│   │   │   ├── firebaseService.js    # Firebase CRUD + welcome tracking
+│   │   │   ├── graphService.js       # The Graph GraphQL queries
+│   │   │   ├── feedService.js        # Feed aggregation (Graph-based)
+│   │   │   ├── tipService.js         # Tip record saving to Firebase
+│   │   │   ├── trendingService.js    # Trending algorithm
+│   │   │   └── walletService.js      # Wallet stats (tip totals, history)
 │   │   │
-│   │   ├── utils/                     # Utility functions
-│   │   │   ├── formatAddress.js      # Address shortening (0x1234...5678)
-│   │   │   ├── formatTimestamp.js    # Relative time formatting
-│   │   │   ├── ipfsGateway.js        # IPFS URL construction
-│   │   │   └── ...                   # Other helpers
+│   │   ├── utils/
+│   │   │   ├── smartAccount.js       # Permissionless + Pimlico init (pure)
+│   │   │   └── migrateUsers.js       # One-time Firebase migration utility
 │   │   │
-│   │   ├── App.jsx                    # Root component with routing
-│   │   ├── main.jsx                   # React render entry point
-│   │   └── index.css                  # Global Tailwind styles
+│   │   └── config/
+│   │       ├── firebase.js           # Firebase app initialization
+│   │       ├── contracts.js          # Contract addresses (Amoy) and ABIs
+│   │       └── pinata.js             # IPFS gateway configuration
 │   │
-│   ├── public/                        # Static assets
-│   │   ├── logo.svg                   # Application logo
-│   │   └── favicon.ico                # Browser icon
-│   │
-│   ├── package.json                   # Frontend dependencies
-│   ├── vite.config.js                 # Vite build configuration
-│   └── .env                           # Environment variables (gitignored)
+│   └── .env                          # Frontend environment variables
 │
-├── ignition/modules/                  # Hardhat Ignition deployment
-│   ├── PostContract.js                # PostContract deployment script
-│   ├── SocialContract.js              # SocialContract deployment script
-│   └── ProfileContract.js             # ProfileContract deployment script
+├── backend/                           # Node.js Express server
+│   ├── server.js                     # Main Express entry point
+│   ├── routes/faucet.js              # POST /api/faucet — rate-limited proxy
+│   └── routes/ipfs.js               # GET /api/ipfs/:hash — cached metadata
 │
-├── scripts/                           # Utility scripts
-│   ├── deploy-all.js                  # Deploy all contracts at once
-│   ├── verify-deployment.js           # Verify contract deployment
-│   ├── test-blockchain.js             # Quick blockchain connectivity test
-│   └── setup.js                       # Project initialization script
+├── socio3-subgraph/                   # The Graph subgraph
+│   ├── schema.graphql                # Entity definitions
+│   ├── subgraph.yaml                 # Data sources and mappings
+│   └── src/mapping.ts                # AssemblyScript event handlers
 │
-├── test/                              # Smart contract tests
-│   └── Socio3.test.js                 # Comprehensive contract tests
+├── contracts/                         # Solidity source
+├── scripts/                           # Deployment and utility scripts
+├── test/                              # Smart contract tests (Hardhat)
 │
-├── .env                               # Root environment variables
-├── .env.example                       # Environment template
-├── hardhat.config.js                  # Hardhat network configuration
-├── package.json                       # Root dependencies (Hardhat)
-├── firebase.json                      # Firebase emulator configuration
-├── firestore.rules                    # Firestore security rules
-└── README.md                          # This file
+├── README.md                          # This file
+├── Socio3V2.md                        # V2 development journal and decisions
+├── SOCIO3_PRIVY_AA_TIPPING_GUIDE.md  # Deep dive: EOA vs Smart Account
+├── SOCIO3_BACKEND_SERVER.md           # Backend API reference
+├── SOCIO3_THEGRAPH_INTEGRATION.md    # Subgraph setup and query guide
+├── DEPLOYMENT_FRESH.md               # Fresh deployment checklist
+├── BLOCKCHAIN_PROFILES.md            # Profile contract reference
+├── FEATURES.md                        # Full feature list and status
+├── deployment-addresses.json          # Current contract addresses
+└── hardhat.config.js                  # Polygon Amoy network config
 ```
-
-### Key Directory Purposes
-
-**`/contracts`**: Solidity source code for smart contracts. Each contract handles a specific domain (posts, social, profiles).
-
-**`/frontend/src/pages`**: Each page corresponds to a route. Contains page-level logic and composition.
-
-**`/frontend/src/services`**: Abstraction layer for external integrations. Separates business logic from UI components.
-
-**`/frontend/src/hooks`**: Reusable stateful logic. Promotes code reuse across components.
-
-**`/frontend/src/context`**: Global state management. Currently only Web3Context for wallet connection.
-
-**`/ignition`**: Hardhat Ignition deployment modules. Deterministic deployments with proper verification.
-
-**`/scripts`**: Development automation. Deployment, testing, and setup utilities.
 
 ---
 
@@ -1083,8 +459,8 @@ socio3/
 
 - **Node.js**: v18.0.0 or higher
 - **npm**: v9.0.0 or higher
-- **MetaMask**: Browser extension installed
 - **Git**: For cloning repository
+- **No MetaMask required** (optional — Privy handles all wallet creation)
 
 ### 1. Clone Repository
 
@@ -1096,34 +472,38 @@ cd socio3
 ### 2. Install Dependencies
 
 ```bash
-# Install root dependencies (Hardhat)
+# Root dependencies (Hardhat for contract dev)
 npm install
 
-# Install frontend dependencies
-cd frontend
-npm install
-cd ..
+# Frontend dependencies
+cd frontend && npm install && cd ..
+
+# Backend dependencies
+cd backend && npm install && cd ..
 ```
 
 ### 3. Environment Configuration
 
-#### Root `.env` File
-
-Create `.env` in project root:
+#### Frontend `frontend/.env`
 
 ```bash
-# Blockchain Configuration
-PRIVATE_KEY=your_wallet_private_key_here
-INFURA_PROJECT_ID=your_infura_project_id
+# ── Privy Auth (REQUIRED) ────────────────────────────────────────────
+VITE_PRIVY_APP_ID=your_privy_app_id
 
-# IPFS/Pinata Configuration
+# ── Pimlico (ERC-4337 Paymaster + Bundler) (REQUIRED for AA) ─────────
+VITE_PIMLICO_API_KEY=your_pimlico_api_key
+
+# ── Polygon Amoy RPC (optional — defaults to public endpoint) ─────────
+VITE_RPC_URL=https://rpc-amoy.polygon.technology
+
+# ── IPFS / Pinata (REQUIRED for media uploads) ────────────────────────
 VITE_PINATA_API_KEY=your_pinata_api_key
 VITE_PINATA_API_SECRET=your_pinata_api_secret
-VITE_PINATA_JWT=your_pinata_jwt_token
-VITE_PINATA_GATEWAY_URL=https://gateway.pinata.cloud/ipfs/
+VITE_PINATA_JWT=your_pinata_jwt
+VITE_PINATA_GATEWAY_URL=https://your-gateway.mypinata.cloud/ipfs/
 VITE_PINATA_GATEWAY_TOKEN=your_gateway_token
 
-# Firebase Configuration
+# ── Firebase (REQUIRED for real-time features) ────────────────────────
 VITE_FIREBASE_API_KEY=your_firebase_api_key
 VITE_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
 VITE_FIREBASE_PROJECT_ID=your-project-id
@@ -1132,120 +512,81 @@ VITE_FIREBASE_MESSAGING_SENDER_ID=123456789012
 VITE_FIREBASE_APP_ID=1:123456789012:web:abcdef123456
 VITE_FIREBASE_MEASUREMENT_ID=G-ABCDEFGHIJ
 
-# Faucet Service
-VITE_FAUCET_API_URL=https://sepolia-faucet-service.vercel.app/api/faucet
-VITE_FAUCET_MASTER_PASSWORD=your_faucet_master_password
-
-# Optional: Use Firebase local emulator
-VITE_USE_FIREBASE_EMULATOR=false
+# ── Backend API (REQUIRED for faucet + IPFS cache) ────────────────────
+VITE_BACKEND_URL=http://localhost:3001
 ```
 
-#### Frontend `.env` File
-
-Create `frontend/.env` (duplicate of root for Vite access):
+#### Backend `backend/.env`
 
 ```bash
-# Copy all VITE_* variables from root .env
-VITE_PINATA_API_KEY=your_pinata_api_key
-VITE_PINATA_API_SECRET=your_pinata_api_secret
-# ... (all other VITE_* variables)
+# ── Faucet Auth ───────────────────────────────────────────────────────
+FAUCET_MASTER_PASSWORD=your_faucet_master_password
+FAUCET_API_URL=https://faucet.polygon.technology/api/faucet
+
+# ── Upstash Redis (IPFS metadata cache) ──────────────────────────────
+UPSTASH_REDIS_REST_URL=https://your-instance.upstash.io
+UPSTASH_REDIS_REST_TOKEN=your_upstash_token
+
+# ── Server Config ────────────────────────────────────────────────────
+PORT=3001
+ALLOWED_ORIGINS=http://localhost:5173,https://socio3.vercel.app
+```
+
+#### Root `.env` (contract deployment only)
+
+```bash
+PRIVATE_KEY=your_deployer_wallet_private_key
 ```
 
 ### 4. Obtain API Keys
 
-#### Infura (Ethereum RPC)
-1. Visit [infura.io](https://infura.io)
-2. Create account and new project
-3. Copy Project ID
-4. Add to `.env` as `INFURA_PROJECT_ID`
+#### Privy (Auth + Embedded Wallets)
+1. Visit [privy.io](https://privy.io) → Create account → New App
+2. Enable **Embedded Wallets** in settings
+3. Add your domain to allowed origins
+4. Copy **App ID** → `VITE_PRIVY_APP_ID`
+
+#### Pimlico (ERC-4337 Paymaster)
+1. Visit [pimlico.io](https://pimlico.io) → Create account
+2. Create API key → copy → `VITE_PIMLICO_API_KEY`
+3. Ensure **Polygon Amoy** (chain id: 80002) is enabled
+4. Set up a **Verifying Paymaster** policy to sponsor gas
 
 #### Pinata (IPFS)
-1. Visit [pinata.cloud](https://pinata.cloud)
-2. Create account (free tier available)
-3. Navigate to API Keys → New Key
-4. Generate and copy:
-   - API Key
-   - API Secret
-   - JWT token
-5. Add to `.env`
+1. Visit [pinata.cloud](https://pinata.cloud) → Create account
+2. API Keys → New Key → copy API Key, Secret, and JWT
+3. Gateways → Create dedicated gateway → copy URL + token
 
 #### Firebase
-1. Visit [firebase.google.com](https://firebase.google.com)
-2. Create new project
-3. Enable Firestore Database
-4. Go to Project Settings → General
-5. Scroll to "Your Apps" → Web App
-6. Copy configuration object values to `.env`
+1. Visit [firebase.google.com](https://firebase.google.com) → New Project
+2. Enable **Firestore Database** (production mode)
+3. Project Settings → Add Web App → copy config values
+4. Deploy Firestore indexes: `firebase deploy --only firestore:indexes`
 
-#### Faucet Service
-1. Deploy [sepolia-faucet-service](https://github.com/atharvabaodhankar/sepolia-faucet-service)
-2. Set master password during deployment
-3. Add API URL and password to `.env`
-
-### 5. Smart Contract Deployment (Optional)
-
-**For Development**: Use existing deployed contracts (already in `frontend/src/config/contracts.js`)
-
-**For Custom Deployment**:
+### 5. Run Application
 
 ```bash
-# Compile contracts
-npx hardhat compile
+# Terminal 1: Start frontend (http://localhost:5173)
+cd frontend && npm run dev
 
-# Run tests
-npx hardhat test
-
-# Deploy to Sepolia
-npx hardhat run scripts/deploy-all.js --network sepolia
-
-# Update contract addresses in frontend/src/config/contracts.js
+# Terminal 2: Start backend (http://localhost:3001)
+cd backend && npm start
 ```
 
-### 6. Run Application
+### 6. Verify Setup
 
-#### Development Mode
-
-```bash
-# Terminal 1: Start frontend
-cd frontend
-npm run dev
-# Runs on http://localhost:5173
-
-# Terminal 2 (Optional): Firebase emulator
-firebase emulators:start --only firestore
-# Runs on http://localhost:9080
-```
-
-#### Access Application
-
-1. Open browser to `http://localhost:5173`
-2. Connect MetaMask wallet
-3. Switch network to Sepolia Testnet
-4. Get free Sepolia ETH from faucet (automatic on profile creation)
-5. Start exploring!
-
-### 7. Firebase Local Testing (Optional)
-
-For local Firebase development without consuming quota:
-
-```bash
-# Install Firebase CLI
-npm install -g firebase-tools
-
-# Login to Firebase
-firebase login
-
-# Initialize project (if not done)
-firebase init
-
-# Start emulators
-firebase emulators:start
-
-# Update frontend/.env
-VITE_USE_FIREBASE_EMULATOR=true
-```
-
-See [`FIREBASE_LOCAL_TESTING.md`](FIREBASE_LOCAL_TESTING.md) for detailed instructions.
+1. Open `http://localhost:5173`
+2. Click **Connect** → select **Continue with Google**
+3. Check browser console for:
+   ```
+   [Firebase] Connected to production Firestore
+   === Socio3 V2 Auth Diagnostics ===
+   User Address (EOA): 0x...
+   Smart Account Address (AA): 0x...
+   Smart Account Ready: true
+   ```
+4. Two different addresses should appear — EOA ≠ Smart Account
+5. Create a profile — it should complete without any MetaMask popup (gasless!)
 
 ---
 
@@ -1253,274 +594,91 @@ See [`FIREBASE_LOCAL_TESTING.md`](FIREBASE_LOCAL_TESTING.md) for detailed instru
 
 ### Authentication
 
-**Wallet-Based Identity**:
-- No traditional username/password vulnerabilities
-- Private keys managed by MetaMask extension
+**Privy Embedded Wallets**:
+- Private keys are stored in Privy's HSM (Hardware Security Module)
+- Keys are never exposed to the application or browser
+- Users authenticate via OAuth (Google) — no seed phrase management
+
+**MetaMask**:
+- Private keys isolated in MetaMask extension
 - User approves each transaction explicitly
-- Frontend never accesses private keys
+- No keys ever touch application code
 
-**Session Management**:
-- Connection persisted in React Context (not localStorage)
-- Cleared on wallet disconnect or page refresh
-- No JWT tokens or session cookies
+### Faucet Anti-Abuse
 
-**Best Practice**:
-- Always verify wallet connection before sensitive operations
-- Double-check connected address matches expected user
+- Rate limiting per wallet address (Firebase tracking)
+- Master password stored server-side only (never in JS bundle)
+- Cooldown period enforced per address per chain
+- Faucet always routes to EOA to avoid Smart Account revert
 
-### Data Protection
+### Smart Contract Security
 
-**On-Chain Data**:
-- All blockchain data is **public** by design
-- Post content, likes, follows, tips are visible to everyone
-- Wallet addresses are **not anonymous** (pseudonymous)
-- Users should not post sensitive personal information
+- `onlyOwner` modifier on admin functions
+- Checks-Effects-Interactions pattern in `tipPost()` (anti-reentrancy)
+- Input validation on all contract write functions
+- No upgradeable proxies — intentional simplicity for auditability
 
-**Firebase Data**:
-- Comments and notifications protected by security rules
-- Users can only read their own notifications
-- Comments readable by anyone (public posts)
-- ETH gift tracking prevents duplicate claiming
+### Data Privacy
 
-**IPFS Content**:
-- All uploaded content is **public**
-- IPFS hashes are permanent and cannot be deleted
-- Content moderation only hides posts in UI, doesn't delete from IPFS
-- Users should not upload private/copyrighted content
-
-### API Security
-
-**Firebase Security Rules**:
-```javascript
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    // Users can only read their own notifications
-    match /notifications/{userId}/{notifId} {
-      allow read: if request.auth != null && request.auth.uid == userId;
-      allow write: if request.auth != null;
-    }
-    
-    // Comments are public but validated
-    match /posts/{postId}/comments/{commentId} {
-      allow read: if true;
-      allow create: if request.auth != null 
-        && request.resource.data.userId == request.auth.uid
-        && request.resource.data.text.size() <= 500;
-    }
-  }
-}
-```
-
-**IPFS Gateway**:
-- Uses authenticated Pinata gateway with token
-- Prevents unauthorized uploads
-- Rate limiting prevents abuse
-
-**Smart Contracts**:
-- `onlyOwner` modifier protects admin functions
-- Input validation prevents malformed data
-- Reentrancy protection on tip transfers
-- Gas limit protection on loops
-
-### Common Attack Vectors & Mitigations
-
-#### 1. Reentrancy Attack
-**Vulnerability**: Malicious contract calls back into tip function before state update
-
-**Mitigation**:
-```solidity
-// In SocialContract.tipPost()
-// Update state BEFORE external call
-tips[_postId] += msg.value;
-totalTipsReceived[_recipient] += msg.value;
-
-// Then transfer (Checks-Effects-Interactions pattern)
-payable(_recipient).transfer(msg.value);
-```
-
-#### 2. Front-Running
-**Vulnerability**: Attacker sees pending username registration and submits higher gas to claim first
-
-**Mitigation**:
-- Limitation: Cannot fully prevent on public blockchain
-- Partial solution: Use commit-reveal scheme for high-value usernames
-- Current approach: Accept risk for testnet MVP
-
-#### 3. Denial of Service (Gas Limit)
-**Vulnerability**: `getAllPosts()` with 100k posts exceeds block gas limit
-
-**Mitigation**:
-- Implement pagination in production
-- Use event indexing (The Graph) instead of direct queries
-- Frontend caching to reduce calls
-
-#### 4. Fake ETH Gift Claims
-**Vulnerability**: User claims multiple gifts using different browsers
-
-**Mitigation**:
-- Firebase tracking by wallet address (persistent)
-- Server-side validation in faucet API
-- Master password prevents unauthorized API calls
-- Rate limiting on faucet service
-
-#### 5. IPFS Content Tampering
-**Vulnerability**: Attacker modifies content on IPFS
-
-**Mitigation**:
-- **Impossible**: IPFS uses content-addressing
-- Hash changes if content changes
-- Blockchain stores original hash, so tampering is detectable
+- All on-chain data (posts, follows, tips) is **public by design**
+- Firebase data protected by security rules (users only write own data)
+- IPFS content is permanently public — users should not upload private content
+- Wallet addresses are pseudonymous (not anonymous)
 
 ---
 
-## ⚙️ Future Improvements
+## ⚙️ Design Decisions (V2)
 
-### Short-Term (Next Release)
+### Why Privy + ERC-4337 Account Abstraction?
 
-1. **Encrypted Direct Messages**
-   - End-to-end encryption using wallet signatures
-   - Store encrypted messages in Firebase
-   - Only sender/receiver can decrypt
-   - Implementation: Use `ecies` library with ECDH key exchange
+**Problem**: Web3 requires users to manage wallets, seed phrases, and gas fees — a massive barrier for mainstream adoption.
 
-2. **Post Editing**
-   - Allow users to edit captions (not images)
-   - Store edit history on-chain or IPFS
-   - Show "edited" indicator with timestamp
-   - Challenge: On-chain immutability vs user needs
+**Solution**: Privy handles wallet creation invisibly (Google login → embedded wallet). ERC-4337 + Pimlico sponsors gas for social actions. Users experience Web2-style UX with Web3 ownership.
 
-3. **User Blocking**
-   - Block users to prevent seeing their content
-   - Store block list in Firebase (not blockchain for privacy)
-   - Filter blocked users from feed client-side
-   - No on-chain cost
+**Trade-offs**:
+- ✅ Zero onboarding friction — no MetaMask required
+- ✅ 100% gasless social interactions
+- ✅ All user data still on-chain — no lock-in
+- ❌ Dependency on Privy (HSM) and Pimlico (paymaster)
+- ❌ Two-address identity model adds developer complexity
 
-4. **Progressive Web App (PWA)**
-   - Service worker for offline support
-   - Cache IPFS content locally
-   - Queue transactions for when back online
-   - Add to home screen on mobile
+### Why Polygon Amoy (vs Sepolia)?
 
-5. **Advanced Analytics Dashboard**
-   - Post performance metrics (likes over time)
-   - Follower growth charts
-   - Engagement rate calculations
-   - Best time to post recommendations
+Socio3 V2 runs on **Polygon Amoy** (Polygon's testnet):
+- EVM-compatible — same Solidity contracts, Ethers.js, Viem
+- Pimlico has mature Amoy support (chain ID: 80002)
+- Lower latency than Ethereum testnets (~2s blocks)
+- Larger ecosystem of Polygon tooling
 
-### Medium-Term (3-6 Months)
+### Why The Graph for Feeds?
 
-1. **Layer 2 Migration**
-   - Deploy to Polygon or Optimism
-   - Reduce gas costs by 100x
-   - Faster transaction confirmations (2s vs 12s)
-   - Enables micro-tipping (0.0001 ETH feasible)
+Direct RPC calls to `getAllPosts()` hit rate limits and are O(n) on the contract — unusable at scale. The Graph indexes every `PostCreated`, `UserFollowed`, `PostLiked` event in real time and serves them via GraphQL with sub-second response times.
 
-2. **NFT Post Minting**
-   - Allow users to mint posts as NFTs (ERC-721)
-   - Transfer post ownership
-   - Royalties on secondary sales
-   - Integration with OpenSea for discoverability
+### Why Dual Tipping Paths (SmartAccountClient vs Signer)?
 
-3. **DAO Governance**
-   - Token-based voting for platform changes
-   - Community decides report thresholds
-   - Vote on feature roadmap
-   - Smart contract-based proposals and execution
+Privy users tip via their Smart Account (which is a contract). The paymaster covers gas, but the tip value itself must come from the Smart Account's native balance. MetaMask users tip directly via `signer.sendTransaction()`. Both paths are handled transparently in `TipModal.jsx` and `useContracts.js`.
 
-4. **Video Support**
-   - Upload short videos (30s max)
-   - Store on IPFS (use compression)
-   - HLS streaming for performance
-   - Challenge: Large file sizes, bandwidth costs
+### Why Send Faucet to EOA Not Smart Account?
 
-5. **Multi-Chain Support**
-   - Deploy to Ethereum, Polygon, Base
-   - Unified profile across chains
-   - Cross-chain following/liking
-   - Use Chainlink CCIP for messaging
-
-### Long-Term (6-12 Months)
-
-1. **Decentralized Content Indexing**
-   - Migrate from Firebase to The Graph protocol
-   - Event-based indexing of blockchain data
-   - GraphQL API for complex queries
-   - Fully decentralized backend
-
-2. **Zero-Knowledge Profile Privacy**
-   - Hide follower/following lists with zk-SNARKs
-   - Prove you follow someone without revealing who
-   - Private likes and tips
-   - Implementation: Circom + SnarkJS
-
-3. **Content Monetization Tools**
-   - Subscription model (pay ETH for exclusive content)
-   - NFT-gated posts (must own NFT to view)
-   - Donation goals for creators
-   - Revenue analytics
-
-4. **AI-Powered Content Moderation**
-   - Image recognition for NSFW detection
-   - Text analysis for hate speech
-   - Suggest report category automatically
-   - Reduce false reports
-
-5. **Decentralized CDN for IPFS**
-   - Run own IPFS nodes for redundancy
-   - Peer-to-peer content distribution
-   - Reduce reliance on Pinata
-   - Faster global content delivery
-
-### Research & Experimentation
-
-1. **Account Abstraction (ERC-4337)**
-   - Gasless transactions for users
-   - Social recovery of wallets
-   - Batch transactions (follow 10 users in one tx)
-   - Paymaster sponsorship for onboarding
-
-2. **Soulbound Tokens (SBTs)**
-   - Non-transferable reputation tokens
-   - Verified user badges
-   - Achievement NFTs
-   - Anti-Sybil mechanisms
-
-3. **Decentralized Identity (DID)**
-   - ENS integration for usernames
-   - Verifiable credentials for verification
-   - Cross-platform identity
-   - Interoperability with other dApps
+The standard Polygon faucet sends a plain native transfer with a fixed ~25,000 gas limit. When the recipient is an already-deployed Smart Account contract, its `receive()` function delegates to the ERC-4337 SimpleAccount implementation, consuming >25,000 gas → **transaction reverts**. Sending to the EOA (a plain address) always succeeds. Users then bridge funds to their Smart Account via the Wallet page in one click.
 
 ---
 
-## 📜 License
+## 📡 API Reference
 
-This project is licensed under the **MIT License**.
+### Backend Endpoints
 
-```
-MIT License
+| Method | Path | Description |
+|--------|------|-------------|
+| `POST` | `/api/faucet` | Request test POL — proxies to Polygon faucet with auth |
+| `GET` | `/api/ipfs/:hash` | Fetch IPFS metadata — Redis-cached (7-day TTL) |
+| `GET` | `/api/health` | Server health check |
 
-Copyright (c) 2026 Socio3
+See [SOCIO3_BACKEND_SERVER.md](./SOCIO3_BACKEND_SERVER.md) for full API docs.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+### The Graph Queries
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
+See [SOCIO3_THEGRAPH_INTEGRATION.md](./SOCIO3_THEGRAPH_INTEGRATION.md) for all GraphQL queries and subgraph schema.
 
 ---
 
@@ -1528,191 +686,153 @@ SOFTWARE.
 
 ### Live Application
 - **Production URL**: [socio3.vercel.app](https://socio3.vercel.app)
-- **Network**: Sepolia Testnet
+- **Network**: Polygon Amoy Testnet (Chain ID: 80002)
 - **Deployment**: Vercel (auto-deploy on `main` branch push)
 
-### Smart Contract Addresses (Sepolia)
+### Smart Contract Addresses (Polygon Amoy)
 
-| Contract | Address | Etherscan |
-|----------|---------|-----------|
-| PostContract | `0x5d5C1d313f580027204e04E8D4E3162f37A661CF` | [View](https://sepolia.etherscan.io/address/0x5d5C1d313f580027204e04E8D4E3162f37A661CF) |
-| SocialContract | `0xedb788eb4c9D5B0919C9e9c81947B8417FF57788` | [View](https://sepolia.etherscan.io/address/0xedb788eb4c9D5B0919C9e9c81947B8417FF57788) |
-| ProfileContract | `0x314FBc86715eD6a8f07C775e775CD4E61CF903Df` | [View](https://sepolia.etherscan.io/address/0x314FBc86715eD6a8f07C775e775CD4E61CF903Df) |
+| Contract | Address | Explorer |
+|----------|---------|---------|
+| PostContract | `0x5d5C1d313f580027204e04E8D4E3162f37A661CF` | [View on OKLink](https://www.oklink.com/amoy/address/0x5d5C1d313f580027204e04E8D4E3162f37A661CF) |
+| SocialContract | `0xedb788eb4c9D5B0919C9e9c81947B8417FF57788` | [View on OKLink](https://www.oklink.com/amoy/address/0xedb788eb4c9D5B0919C9e9c81947B8417FF57788) |
+| ProfileContract | `0x314FBc86715eD6a8f07C775e775CD4E61CF903Df` | [View on OKLink](https://www.oklink.com/amoy/address/0x314FBc86715eD6a8f07C775e775CD4E61CF903Df) |
+| EntryPoint (ERC-4337 v0.6) | `0x5FF137D4b0FDCD49DcA30c7CF57E578a026d2789` | — |
 
-### Repositories
-- **Main Project**: [github.com/atharvabaodhankar/socio3](https://github.com/atharvabaodhankar/socio3)
-- **Faucet Service**: [github.com/atharvabaodhankar/sepolia-faucet-service](https://github.com/atharvabaodhankar/sepolia-faucet-service)
+### Key Documentation
 
-### Documentation
-- [Ethereum Documentation](https://ethereum.org/en/developers/docs/)
-- [Hardhat Documentation](https://hardhat.org/docs)
-- [Ethers.js Documentation](https://docs.ethers.org/v6/)
-- [React Documentation](https://react.dev/)
-- [IPFS Documentation](https://docs.ipfs.tech/)
-- [Firebase Documentation](https://firebase.google.com/docs)
-- [Pinata Documentation](https://docs.pinata.cloud/)
+| Document | Description |
+|----------|-------------|
+| [Socio3V2.md](./Socio3V2.md) | V2 development journal, decisions, and known issues |
+| [SOCIO3_PRIVY_AA_TIPPING_GUIDE.md](./SOCIO3_PRIVY_AA_TIPPING_GUIDE.md) | EOA vs Smart Account deep dive |
+| [SOCIO3_BACKEND_SERVER.md](./SOCIO3_BACKEND_SERVER.md) | Backend API reference |
+| [SOCIO3_THEGRAPH_INTEGRATION.md](./SOCIO3_THEGRAPH_INTEGRATION.md) | The Graph subgraph docs |
+| [DEPLOYMENT_FRESH.md](./DEPLOYMENT_FRESH.md) | Clean deployment checklist |
+| [BLOCKCHAIN_PROFILES.md](./BLOCKCHAIN_PROFILES.md) | Profile contract reference |
+| [FEATURES.md](./FEATURES.md) | Feature list and implementation status |
+| [MIGRATION_REPORT.md](./MIGRATION_REPORT.md) | V1 → V2 migration notes |
 
-### Community & Support
-- **Issues**: [GitHub Issues](https://github.com/atharvabaodhankar/socio3/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/atharvabaodhankar/socio3/discussions)
-- **Email**: support@socio3.app (coming soon)
+### External Documentation
+- [Privy Docs](https://docs.privy.io/)
+- [Permissionless.js Docs](https://docs.pimlico.io/permissionless)
+- [Pimlico Paymaster Docs](https://docs.pimlico.io/infra/paymaster)
+- [The Graph Docs](https://thegraph.com/docs/)
+- [Viem Docs](https://viem.sh/)
+- [Ethers.js v6 Docs](https://docs.ethers.org/v6/)
+- [Polygon Amoy Docs](https://polygon.technology/polygon-pos)
 
 ---
 
-## 👥 Target Users
+## 🐛 Troubleshooting
 
-**Primary Users**:
-- **Web3 Enthusiasts**: Users familiar with MetaMask and crypto wallets
-- **Content Creators**: Artists, photographers seeking true content ownership
-- **Privacy Advocates**: Users concerned about centralized platform control
-- **Early Adopters**: Tech-savvy individuals exploring decentralized apps
+### Smart Account not initializing?
+- Check `VITE_PIMLICO_API_KEY` is set and valid
+- Verify Pimlico dashboard has Polygon Amoy (80002) enabled
+- Look for `[SmartAccount] Init failed:` in console
 
-**Use Cases**:
-1. **Digital Artists**: Share artwork with provable ownership, receive tips directly
-2. **Photographers**: Build portfolio with immutable timestamps, preventing content theft
-3. **Web3 Communities**: Share updates, coordinate activities, transparent moderation
-4. **Crypto Enthusiasts**: Engage with like-minded individuals, no platform censorship
-5. **Researchers**: Study blockchain-based social networks, access public moderation data
+### Tips reverting with "UserOperation reverted during simulation"?
+- Smart Account has 0 POL balance
+- Go to **Wallet page** → Request test POL from faucet (sent to EOA)
+- Bridge from EOA to Smart Account using the bridge card
+- Smart Account needs POL balance equal to tip amount (gas is sponsored, tip value is not)
 
-**Current Limitations**:
-- Requires technical knowledge (MetaMask setup, gas concepts)
-- Limited to Sepolia testnet (no real financial value)
-- Smaller network effect compared to Web2 platforms
+### Faucet POL not appearing in Smart Account?
+- **Expected behavior** — faucet sends to EOA, not Smart Account
+- POL will be in your **Privy owner wallet** (EOA) balance on Wallet page
+- Use the "Bridge to Smart Account" card to transfer it
 
-**Future Expansion**:
-- Simplified onboarding for non-crypto users
-- Mobile app for mainstream adoption
-- Mainnet deployment for real economic activity
+### Search not finding a user?
+- Visit their profile page — self-healing `createUserMapping()` runs automatically
+- Their profile must exist on The Graph (may take a few seconds after creation)
+- Firebase `users` document may not exist if they never updated profile after V2 launch
+
+### MetaMask not connecting?
+- Ensure MetaMask is on **Polygon Amoy** network (chain ID: 80002)
+- Add network in MetaMask: RPC `https://rpc-amoy.polygon.technology`, Explorer `https://oklink.com/amoy`
+- Clear browser cache and reconnect
+
+### Gasless transactions failing?
+- Check Pimlico paymaster policy hasn't expired
+- Verify Pimlico account has sufficient sponsorship credits
+- Check that `smartAccountClient.paymaster` is set (not null)
 
 ---
 
 ## 🎯 Contact & Contributions
 
-### Reporting Issues
-
-Found a bug? Please report it:
-
-1. Check [existing issues](https://github.com/atharvabaodhankar/socio3/issues)
-2. Create new issue with:
-   - Clear title
-   - Steps to reproduce
-   - Expected vs actual behavior
-   - Screenshots if applicable
-   - Browser/wallet version
-
 ### Contributing
-
-Contributions are welcome! Follow these steps:
 
 1. **Fork** the repository
 2. **Create** a feature branch: `git checkout -b feature/amazing-feature`
-3. **Commit** changes: `git commit -m 'Add amazing feature'`
-4. **Push** to branch: `git push origin feature/amazing-feature`
-5. **Submit** pull request with detailed description
+3. **Follow** developer rules in this README (especially faucet → EOA, writeContract not sendTransaction)
+4. **Test** with both Privy social login AND MetaMask
+5. **Submit** pull request with description of changes
 
-**Code Guidelines**:
-- Follow existing code style (Prettier formatting)
-- Add JSDoc comments for complex functions
-- Write unit tests for smart contract changes
-- Update documentation if adding features
-- Keep commits atomic and well-described
-
-### Development Workflow
-
-```bash
-# 1. Fork and clone
-git clone https://github.com/YOUR_USERNAME/socio3.git
-
-# 2. Create branch
-git checkout -b feature/your-feature
-
-# 3. Make changes and test
-npm run test                    # Test contracts
-cd frontend && npm run dev      # Test frontend
-
-# 4. Commit and push
-git add .
-git commit -m "feat: add your feature"
-git push origin feature/your-feature
-
-# 5. Create pull request on GitHub
-```
+### Code Guidelines
+- All `useWeb3()` consumers should handle `!smartAccountClient` (MetaMask fallback)
+- New contract writes: always dual-path (smartAccountClient || signer)
+- New faucet calls: always `privyUserAddress || account`
+- Add JSDoc comments for all service functions
+- Update this README and relevant docs if adding features
 
 ---
 
-**Built with ❤️ for the decentralized future**
-
-*Socio3 represents the evolution of social media - where users truly own their content, communities govern themselves, and creators are fairly rewarded. Join us in building a more transparent, equitable, and user-centric social platform.*
-
----
-
-## Appendix: Quick Reference
+## 🏷️ Quick Reference
 
 ### Common Commands
 
 ```bash
-# Frontend development
+# Start frontend dev server
 cd frontend && npm run dev
+
+# Start backend dev server
+cd backend && npm start
+
+# Build frontend for production
+cd frontend && npm run build
 
 # Compile contracts
 npx hardhat compile
 
-# Run tests
+# Run contract tests
 npx hardhat test
 
-# Deploy contracts
-npx hardhat run scripts/deploy-all.js --network sepolia
-
-# Start Firebase emulator
-firebase emulators:start
-
-# Build for production
-cd frontend && npm run build
+# Deploy contracts to Amoy
+npx hardhat run scripts/deploy-all.js --network amoy
 ```
 
 ### Environment Variables Quick Reference
 
 ```bash
-# Required for frontend
-VITE_PINATA_JWT=               # IPFS uploads
-VITE_FIREBASE_API_KEY=         # Firebase connection
-VITE_FAUCET_API_URL=           # ETH gifts
+# Frontend (required)
+VITE_PRIVY_APP_ID=           # Privy app ID (auth)
+VITE_PIMLICO_API_KEY=        # Pimlico (ERC-4337 paymaster)
+VITE_PINATA_JWT=             # IPFS uploads
+VITE_FIREBASE_API_KEY=       # Firebase connection
+VITE_BACKEND_URL=            # Backend API base URL
 
-# Required for deployment
-PRIVATE_KEY=                    # Deployer wallet
-INFURA_PROJECT_ID=             # Sepolia RPC
+# Backend (required)
+FAUCET_MASTER_PASSWORD=      # Faucet API auth
+UPSTASH_REDIS_REST_URL=      # Redis cache URL
+UPSTASH_REDIS_REST_TOKEN=    # Redis auth token
 ```
 
 ### Key Files to Know
 
-- `frontend/src/context/Web3Context.jsx` - Global wallet state
-- `frontend/src/config/contracts.js` - Contract addresses and ABIs
-- `frontend/src/services/firebaseService.js` - Firebase operations
-- `contracts/PostContract.sol` - Core post logic
-- `hardhat.config.js` - Network configuration
-
-### Troubleshooting
-
-**MetaMask not connecting?**
-- Check you're on Sepolia network
-- Clear browser cache and reconnect
-- Ensure MetaMask is unlocked
-
-**Transaction failing?**
-- Check wallet has enough Sepolia ETH
-- Try increasing gas limit in MetaMask
-- Verify contract addresses in config
-
-**IPFS upload failing?**
-- Check Pinata API keys in .env
-- Verify file size < 10MB
-- Check network connection
-
-**Firebase not working?**
-- Verify API keys in .env
-- Check Firestore security rules
-- Ensure Firebase project is active
+| File | Why Important |
+|------|--------------|
+| `frontend/src/context/Web3Context.jsx` | Global wallet state — V2 schema |
+| `frontend/src/utils/smartAccount.js` | ERC-4337 init — never modify paymaster setup |
+| `frontend/src/services/faucetService.js` | Faucet routing — always EOA |
+| `frontend/src/components/TipModal.jsx` | Tips — dual Privy/MetaMask paths |
+| `frontend/src/config/contracts.js` | Contract addresses and ABIs |
+| `frontend/src/services/graphService.js` | All The Graph GraphQL queries |
 
 ---
 
-*Last Updated: January 24, 2026*
+**Built with ❤️ for the decentralized future**
+
+*Socio3 V2 proves that Web3 UX can be just as smooth as Web2 — no seed phrases, no gas anxiety, no technical barriers. Users own their content, communities govern themselves, and creators are fairly rewarded.*
+
+---
+
+*Last Updated: May 30, 2026 — V2 (Privy + ERC-4337 + Pimlico + Polygon Amoy)*

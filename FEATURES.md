@@ -1,5 +1,8 @@
 # Socio3 Features Documentation
 
+> [!IMPORTANT]
+> **V2 Architecture**: Socio3 now uses **Privy + ERC-4337 Account Abstraction** on **Polygon Amoy**. Social interactions (posts, likes, follows) are **100% gasless** for Google/email login users via the Pimlico paymaster. MetaMask is still supported.
+
 Complete documentation of all features available in the Socio3 decentralized social media platform.
 
 ---
@@ -24,7 +27,7 @@ Complete documentation of all features available in the Socio3 decentralized soc
 
 ### Smart Contract Architecture
 
-**Three Separate Contracts:**
+**Three Separate Contracts (Polygon Amoy):**
 - **PostContract** (`0x5d5C1d313f580027204e04E8D4E3162f37A661CF`)
   - Post creation and storage
   - Report submission and tracking
@@ -33,7 +36,7 @@ Complete documentation of all features available in the Socio3 decentralized soc
 - **SocialContract** (`0xedb788eb4c9D5B0919C9e9c81947B8417FF57788`)
   - Follow/unfollow operations
   - Like/unlike posts
-  - ETH tip transfers
+  - POL tip transfers (direct to creator, zero fees)
   - Social graph queries
   
 - **ProfileContract** (`0x314FBc86715eD6a8f07C775e775CD4E61CF903Df`)
@@ -41,31 +44,39 @@ Complete documentation of all features available in the Socio3 decentralized soc
   - Username registration and mapping
   - Username availability checks
 
-### Blockchain Network
-- **Network**: Sepolia Testnet (Ethereum)
-- **RPC Provider**: Infura
-- **Wallet Integration**: MetaMask via EIP-1193
-- **Library**: Ethers.js v6
+### Blockchain Network (V2)
+- **Network**: Polygon Amoy Testnet (Chain ID: 80002)
+- **Auth / Wallet**: Privy SDK (Google, Email, MetaMask, WalletConnect)
+- **Account Abstraction**: ERC-4337 via Permissionless.js + Pimlico Bundler/Paymaster
+- **Gas Model**: Pimlico sponsors gas for all social interactions; users only spend POL on tips
+- **Library**: Viem (AA layer) + Ethers.js v6 (reads, MetaMask signing)
+- **The Graph**: GraphQL indexing replaces direct RPC calls for all feed/profile data
 
 ### On-Chain Data Storage
 - Post IDs and author addresses
 - Social graph (follows, likes)
 - Report counts and types
-- Tips received
+- Tips received (POL)
 - Profile IPFS hash references
 - Username mappings
+
+### ERC-4337 Account Abstraction
+- Every Privy social login user gets a **Smart Account** (ERC-4337 SimpleSmartAccount)
+- Smart Account address = on-chain profile identity (all posts/follows/tips under this address)
+- Privy EOA = cryptographic signer — never needs gas, never exposed to app
+- Pimlico paymaster sponsors gas for all social actions
+- MetaMask users opt out of AA — their EOA is used directly
 
 ---
 
 ## User Authentication & Profiles
 
-### Wallet-Based Authentication
-- **No passwords or emails required**
-- MetaMask wallet connection via browser extension
-- EIP-1193 provider API integration
-- Account change detection
-- Network change handling
-- Connection persistence via React Context
+### Universal Login (V2)
+- **Privy Auth**: Google, Email, Apple, MetaMask, WalletConnect — any method in one click
+- **Embedded Wallets**: Privy auto-provisions a wallet for Google/Email users — no seed phrase
+- **ERC-4337 Smart Account**: Auto-initialized from embedded wallet — gasless social UX
+- Account change detection and network switching handled automatically by Privy
+- Connection state persisted via React Context (`Web3Context`)
 
 ### Profile Management
 
@@ -358,24 +369,34 @@ Complete documentation of all features available in the Socio3 decentralized soc
 
 ## Monetization
 
-### ETH Tipping System
+### POL Tipping System (V2)
 
 **Features:**
-- Direct ETH tips to creators
+- Direct POL tips to creators (Polygon Amoy native token)
 - Zero platform fees (100% to creator)
-- Instant transfers via smart contract
-- Tip any amount (minimum 0.001 ETH)
-- Quick tip amounts (0.001, 0.01, 0.1 ETH)
+- **Gas sponsored** by Pimlico paymaster — users only pay the tip value, not gas
+- Minimum tip: 0.001 POL
+- Quick amounts: 0.001, 0.005, 0.01, 0.05, 0.1 POL
 - Custom tip amounts
-- Tip confirmation modal
+- Profile tips (TipModal) and post tips (PostCard) — two separate entry points
+
+**Dual Tipping Paths:**
+- **Privy users**: `smartAccountClient.sendTransaction()` for profile tips; `smartAccountClient.writeContract(tipPost)` for post tips — gas sponsored
+- **MetaMask users**: `signer.sendTransaction()` direct — user pays gas
+- Both paths save tip records to Firebase for notifications
+
+**Smart Balance UX:**
+- TipModal shows Smart Account balance (the active tipping wallet)
+- If Smart Account is empty but EOA has POL → amber bridge banner shown
+- If both empty → blue faucet CTA shown
+- Bridge card on Wallet page: one-click EOA→Smart Account transfer
 
 **Tip Tracking:**
-- Total tips received per post
-- Total tips received per user
-- Tip count statistics
-- Tip history
+- Total tips received per post (on-chain)
+- Total tips received per user (on-chain)
+- Tip history saved to Firebase
+- Real-time tip notifications
 - Transaction hash recording
-- Firebase notification system
 
 **Tip Notifications:**
 - Real-time tip notifications
@@ -394,24 +415,17 @@ Complete documentation of all features available in the Socio3 decentralized soc
 - Post references
 - Total earnings display
 
-### Welcome Gift System
+### Welcome Gift System (V2)
 
-**Automatic ETH Gifting:**
-- Detects new users (balance < 0.001 ETH)
-- Automatically sends 0.005 ETH
-- One-time gift per address
-- Firebase tracking to prevent abuse
-- Cross-device fraud prevention
-- Transaction confirmation
-- Success/failure notifications
+**Automatic POL Gifting:**
+- Triggers automatically on new profile creation
+- Sends 0.5 POL to the Privy **EOA address** (not Smart Account — avoids revert)
+- One-time gift per address tracked in Firebase
+- Firebase tracking with chain ID to prevent multi-chain abuse
+- User bridges from EOA to Smart Account via Wallet page bridge card
 
-**Gift Tracking:**
-- Firebase-based gift registry
-- Device fingerprinting
-- IP-based detection
-- Transaction hash storage
-- Gift status monitoring
-- Statistics dashboard
+**Why EOA, not Smart Account?**
+The standard faucet sends transfers with a fixed ~25k gas limit. Deployed Smart Account contracts need >25k gas for their `receive()` delegation → reverts. Sending to the EOA (a plain address) always succeeds at 21k gas.
 
 ---
 
@@ -723,74 +737,88 @@ Complete documentation of all features available in the Socio3 decentralized soc
 
 ## Feature Summary
 
-### Core Features
-✅ Wallet-based authentication
-✅ Profile creation and management
-✅ Post creation with IPFS storage
-✅ Like, comment, and share
-✅ Follow/unfollow users
-✅ ETH tipping system
+### Core Features (V2)
+✅ Universal login (Google, Email, MetaMask)
+✅ ERC-4337 Smart Account — gasless social interactions
+✅ Profile creation and management (gasless)
+✅ Post creation with IPFS storage (gasless)
+✅ Like, comment, and share (gasless)
+✅ Follow/unfollow users (gasless)
+✅ POL tipping system (gas sponsored)
+✅ EOA→Smart Account bridge card (Wallet page)
+✅ Faucet POL gifting → EOA with bridge flow
 ✅ Real-time messaging
 ✅ Unread message notifications
 ✅ Content discovery (Explore, Search)
-✅ Community reporting
+✅ Multi-source search (Firebase + The Graph)
+✅ Self-healing Firebase user mappings
+✅ Community reporting (gasless)
 ✅ Automatic moderation
 ✅ Admin dashboard
-✅ Welcome gift system
 ✅ Saved posts
 ✅ NSFW content detection
 ✅ Post settings (comments, likes)
 ✅ Message reactions
 ✅ User presence tracking
+✅ The Graph GraphQL feed indexing
 
 ### Advanced Features
 ✅ Optimistic UI updates
 ✅ Real-time synchronization
 ✅ Infinite scroll
 ✅ Responsive design
+✅ Skeleton loaders
 ✅ Error handling
 ✅ Loading states
 ✅ Animations
 ✅ Modals
 ✅ Notifications
-✅ Search with caching
+✅ Search with prefix matching
 ✅ Trending algorithms
-✅ Gas optimization
+✅ Gas optimization via paymaster
 ✅ Security best practices
 
 ---
 
-## Technology Stack
+## Technology Stack (V2)
 
 ### Frontend
 - React 19
 - Vite
-- Tailwind CSS 4
-- Framer Motion
+- Vanilla CSS (custom design system)
 - React Router DOM 7
-- Ethers.js 6
+- Ethers.js 6 (reads + MetaMask signing)
+- Viem (ERC-4337 UserOperation building)
+
+### Auth & Account Abstraction
+- **Privy SDK** (Google, Email, MetaMask auth + embedded wallets)
+- **Permissionless.js** (ERC-4337 SimpleSmartAccount)
+- **Pimlico** (Bundler + Verifying Paymaster)
+- EntryPoint: `0x5FF137D4b0FDCD49DcA30c7CF57E578a026d2789` (v0.6)
 
 ### Blockchain
-- Ethereum (Sepolia Testnet)
+- Polygon Amoy Testnet (Chain ID: 80002)
 - Solidity 0.8.28
 - Hardhat
-- Infura RPC
+- The Graph Protocol (GraphQL indexing)
 
 ### Storage
 - IPFS (Pinata)
-- Firebase Firestore
-- Firebase Authentication
+- Firebase Firestore (real-time + search index)
+- Upstash Redis (IPFS metadata cache, 7-day TTL)
 
 ### APIs & Services
 - JigsawStack (NSFW detection)
-- Pinata (IPFS pinning)
-- Sepolia Faucet (ETH gifting)
+- Pinata (IPFS pinning + dedicated gateway)
+- Polygon Amoy Faucet (POL gifting, via backend proxy)
+- Pimlico API (ERC-4337 bundler + paymaster)
 
 ### Development Tools
 - ESLint
 - Git
 - npm
-- Vercel (deployment)
+- Vercel (frontend deployment)
+- Node.js / Express (backend API server)
 
 ---
 
