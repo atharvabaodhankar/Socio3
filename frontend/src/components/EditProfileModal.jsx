@@ -16,7 +16,7 @@ import SuccessModal from './SuccessModal';
 import ErrorModal from './ErrorModal';
 
 const EditProfileModal = ({ isOpen, onClose, onProfileUpdate }) => {
-  const { account, formatAddress, provider, signer } = useWeb3();
+  const { account, formatAddress, provider, signer, smartAccountClient } = useWeb3();
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [checkingUsername, setCheckingUsername] = useState(false);
@@ -54,6 +54,11 @@ const EditProfileModal = ({ isOpen, onClose, onProfileUpdate }) => {
   }, [isOpen, account]);
 
   const checkPOLBalance = async () => {
+    if (smartAccountClient) {
+      // With gasless Smart Accounts, the user NEVER needs POL for profile setup/edits
+      setNeedsPOL(false);
+      return;
+    }
     if (!provider || !account) return;
     
     try {
@@ -274,7 +279,7 @@ const EditProfileModal = ({ isOpen, onClose, onProfileUpdate }) => {
       }
 
       // Save profile to blockchain + IPFS
-      const result = await saveUserProfile(signer, updatedProfile);
+      const result = await saveUserProfile(smartAccountClient || signer, updatedProfile);
       
       // Extract transaction hash if available
       const txHash = result.transactionHash || result.hash || '';
