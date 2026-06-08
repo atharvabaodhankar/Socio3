@@ -18,7 +18,7 @@ dataSources:
         - User
       abis:
         - name: PostContract
-          file: PostContract\PostContract.json
+          file: PostContract\abis\PostContract.json
       eventHandlers:
         - event: PostCreated(indexed uint256,indexed address,string,uint256)
           handler: handlePostCreated
@@ -44,7 +44,7 @@ dataSources:
         - Tip
       abis:
         - name: SocialContract
-          file: SocialContract\SocialContract.json
+          file: SocialContract\abis\SocialContract.json
       eventHandlers:
         - event: PostLiked(indexed uint256,indexed address)
           handler: handlePostLiked
@@ -72,10 +72,25 @@ dataSources:
         - User
       abis:
         - name: ProfileContract
-          file: ProfileContract\ProfileContract.json
+          file: ProfileContract\abis\ProfileContract.json
       eventHandlers:
         - event: ProfileCreated(indexed address,string,string,uint256)
           handler: handleProfileCreated
         - event: ProfileUpdated(indexed address,string,uint256)
           handler: handleProfileUpdated
       file: PostContract\PostContract.wasm
+templates:
+  - kind: file/ipfs
+    name: PostMetadata
+    network: polygon-amoy
+    mapping:
+      kind: ethereum/events
+      apiVersion: 0.0.7
+      language: wasm/assemblyscript
+      file: PostContract\PostContract.wasm
+      handler: handlePostMetadata
+      entities:
+        - Post
+      abis:
+        - name: PostContract
+          file: PostMetadata\abis\PostContract.json
