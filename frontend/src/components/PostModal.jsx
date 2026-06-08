@@ -16,7 +16,7 @@ import ErrorModal from './ErrorModal';
 
 const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) => {
   const navigate = useNavigate();
-  const { account, formatAddress, isConnected, provider } = useWeb3();
+  const { account, formatAddress, isConnected, provider, connectWallet } = useWeb3();
   const { tipPost, reportPost, hasUserReported, contractsReady } = useContracts();
   const { 
     isLiked, 
@@ -60,7 +60,11 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
   const [errorMessage, setErrorMessage] = useState('');
 
   const handleLike = async () => {
-    if (!isConnected || !post || socialLoading) return;
+    if (!isConnected) {
+      connectWallet();
+      return;
+    }
+    if (!post || socialLoading) return;
     
     try {
       await toggleLike(post);
@@ -72,7 +76,11 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
   };
 
   const handleComment = async () => {
-    if (!comment.trim() || !isConnected || !post) return;
+    if (!isConnected) {
+      connectWallet();
+      return;
+    }
+    if (!comment.trim() || !post) return;
     
     try {
       await postComment(comment);
@@ -85,7 +93,11 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
   };
 
   const handleTip = async () => {
-    if (!isConnected || !post || !tipAmount) return;
+    if (!isConnected) {
+      connectWallet();
+      return;
+    }
+    if (!post || !tipAmount) return;
     
     setIsLoading(true);
     setShowLoadingModal(true);
@@ -121,7 +133,7 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
           fromAddress: account,
           toAddress: post.author,
           amount: tipAmount,
-          message: post.caption ? `${post.caption.slice(0, 100)}${post.caption.length > 100 ? '...' : ''}` : 'Loved your post! 💖',
+          message: post.caption ? `${post.caption.slice(0, 100)}${post.caption.length > 100 ? '...' : ''}` : 'Loved your post!',
           transactionHash: tx.hash || tx.transactionHash || 'unknown',
           fromName: senderName,
           toName: recipientName,
@@ -242,7 +254,7 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
       await navigator.clipboard.writeText(`${shareText}\n\n${postUrl}`);
       
       // Show success feedback
-      setModalMessage('Post link copied to clipboard! 📋');
+      setModalMessage('Post link copied to clipboard!');
       setSuccessType("");
       setShowSuccessModal(true);
     } catch (clipboardError) {
@@ -475,7 +487,7 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
               <div className="flex items-center space-x-6">
                 <button 
                   onClick={handleLike}
-                  disabled={!isConnected || socialLoading}
+                  disabled={socialLoading}
                   className="flex items-center space-x-2 disabled:opacity-50"
                 >
                   <svg className={`w-7 h-7 transition-colors ${isLiked ? 'text-red-500 fill-current' : 'text-white'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -500,11 +512,19 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
               </div>
               
               <button 
-                onClick={() => setShowTipInput(!showTipInput)}
-                disabled={!isConnected}
-                className="bg-purple-600 hover:bg-purple-700 px-4 py-2 rounded-full text-white font-medium disabled:opacity-50 transition-colors"
+                onClick={() => {
+                  if (!isConnected) {
+                    connectWallet();
+                    return;
+                  }
+                  setShowTipInput(!showTipInput);
+                }}
+                className="bg-purple-600 hover:bg-purple-700 px-4 py-2 rounded-full text-white font-medium disabled:opacity-50 transition-colors flex items-center justify-center gap-1.5"
               >
-                💰 {post.tips?.toFixed(3) || '0.000'} ETH
+                <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1" />
+                </svg>
+                <span>{post.tips?.toFixed(3) || '0.000'} ETH</span>
               </button>
             </div>
 
@@ -678,50 +698,65 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
             </div>
           </div>
 
-          {/* Actions */}
-          <div className="p-4 border-t border-gray-700">
-            {/* Action buttons */}
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center space-x-4">
-                <button 
-                  onClick={handleLike}
-                  disabled={!isConnected || isLoading}
-                  className="p-2 hover:bg-white/10 rounded-full transition-all duration-200 disabled:opacity-50"
-                >
-                  <svg className={`w-6 h-6 transition-colors ${isLiked ? 'text-red-500 fill-current' : 'text-white'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-                  </svg>
-                </button>
-                {post.allowComments !== false && (
-                  <button className="p-2 hover:bg-white/10 rounded-full transition-colors">
-                    <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+            {/* Actions */}
+            <div className="p-4 border-t border-gray-700">
+              {!isConnected && (
+                <div className="bg-white/5 border border-white/10 rounded-xl p-3 mb-4 text-center">
+                  <p className="text-white/60 text-xs mb-2">Connect wallet to interact with this post</p>
+                  <button onClick={connectWallet} className="bg-white hover:bg-white/80 text-black text-xs font-semibold px-4 py-1.5 rounded-lg transition-colors w-full">
+                    Connect Wallet
+                  </button>
+                </div>
+              )}
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center space-x-4">
+                  <button 
+                    onClick={handleLike}
+                    disabled={isLoading}
+                    className="p-2 hover:bg-white/10 rounded-full transition-all duration-200 disabled:opacity-50"
+                  >
+                    <svg className={`w-6 h-6 transition-colors ${isLiked ? 'text-red-500 fill-current' : 'text-white'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
                     </svg>
                   </button>
-                )}
-                <button onClick={handleShare} className="p-2 hover:bg-white/10 rounded-full transition-colors">
-                  <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.367 2.684 3 3 0 00-5.367-2.684z" />
-                  </svg>
-                </button>
+                  {post.allowComments !== false && (
+                    <button className="p-2 hover:bg-white/10 rounded-full transition-colors">
+                      <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                      </svg>
+                    </button>
+                  )}
+                  <button onClick={handleShare} className="p-2 hover:bg-white/10 rounded-full transition-colors">
+                    <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.367 2.684 3 3 0 00-5.367-2.684z" />
+                    </svg>
+                  </button>
+                  <button 
+                    onClick={() => toggleSave(post)}
+                    disabled={saveLoading}
+                    className="p-2 hover:bg-white/10 rounded-full transition-colors disabled:opacity-50"
+                  >
+                    <svg className={`w-6 h-6 transition-colors ${isSaved ? 'text-yellow-500 fill-current' : 'text-white'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+                    </svg>
+                  </button>
+                </div>
                 <button 
-                  onClick={() => toggleSave(post)}
-                  disabled={saveLoading}
-                  className="p-2 hover:bg-white/10 rounded-full transition-colors disabled:opacity-50"
+                  onClick={() => {
+                    if (!isConnected) {
+                      connectWallet();
+                      return;
+                    }
+                    setShowTipInput(!showTipInput);
+                  }}
+                  className="btn-primary px-4 py-2 rounded-xl text-sm font-medium flex items-center gap-1.5"
                 >
-                  <svg className={`w-6 h-6 transition-colors ${isSaved ? 'text-yellow-500 fill-current' : 'text-white'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+                  <svg className="w-4 h-4 text-black" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1" />
                   </svg>
+                  <span>Tip</span>
                 </button>
               </div>
-              <button 
-                onClick={() => setShowTipInput(!showTipInput)}
-                disabled={!isConnected}
-                className="btn-primary px-4 py-2 rounded-xl text-sm font-medium disabled:opacity-50"
-              >
-                💰 Tip
-              </button>
-            </div>
 
             {/* Like count and tips */}
             <div className="mb-3">
@@ -766,14 +801,18 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
                   value={comment}
                   onChange={(e) => setComment(e.target.value)}
                   onKeyPress={(e) => e.key === 'Enter' && handleComment()}
+                  onClick={() => {
+                    if (!isConnected) {
+                      connectWallet();
+                    }
+                  }}
+                  readOnly={!isConnected}
                   className="flex-1 bg-transparent text-white placeholder-gray-400 text-sm focus:outline-none"
-                  disabled={!isConnected}
                 />
                 {comment.trim() && (
                   <button 
                     onClick={handleComment}
-                    disabled={!isConnected}
-                    className="text-blue-400 font-semibold text-sm hover:text-blue-300 transition-colors disabled:opacity-50"
+                    className="text-blue-400 font-semibold text-sm hover:text-blue-300 transition-colors"
                   >
                     Post
                   </button>
@@ -839,7 +878,7 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
                   const postUrl = `${window.location.origin}/post/${post.id}/${post.author}`;
                   try {
                     await navigator.clipboard.writeText(postUrl);
-                    setModalMessage('Link copied to clipboard! 📋');
+                    setModalMessage('Link copied to clipboard!');
                     setSuccessType("");
                     setShowShareModal(false);
                     setShowSuccessModal(true);
