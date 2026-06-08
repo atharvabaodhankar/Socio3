@@ -283,6 +283,7 @@ html {
 .breathe-bg {
   animation: breatheBg 6s ease-in-out infinite alternate;
 }
+
 .shimmer-glow {
   position: relative;
   overflow: hidden;
@@ -296,7 +297,7 @@ html {
   height: 200%;
   background: linear-gradient(to right, rgba(255,255,255,0) 0%, rgba(255,255,255,0.3) 50%, rgba(255,255,255,0) 100%);
   transform: rotate(30deg) translateY(-100%) translateX(-100%);
-  animation: shimmer 3s infinite linear;
+  animation: shimmer-glow-anim 3s infinite linear;
   pointer-events: none;
 }
 .glow-text {
@@ -322,7 +323,7 @@ html {
   100% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
 }
 
-@keyframes shimmer {
+@keyframes shimmer-glow-anim {
   0% { transform: rotate(30deg) translateY(-100%) translateX(-100%); }
   100% { transform: rotate(30deg) translateY(100%) translateX(100%); }
 }
