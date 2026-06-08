@@ -297,9 +297,10 @@ const Governance = () => {
           </div>
         )}
 
-        {/* Footer */}
-        <Footer />
       </div>
+
+      {/* Footer */}
+      <Footer />
     </div>
   );
 };

@@ -222,9 +222,10 @@ const Docs = () => {
           </article>
         </div>
 
-        {/* Footer */}
-        <Footer />
       </div>
+
+      {/* Footer */}
+      <Footer />
     </div>
   );
 };

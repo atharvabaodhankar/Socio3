@@ -177,9 +177,10 @@ const Security = () => {
           </div>
         </section>
 
-        {/* Footer */}
-        <Footer />
       </div>
+
+      {/* Footer */}
+      <Footer />
     </div>
   );
 };

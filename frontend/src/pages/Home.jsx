@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useWeb3 } from '../context/Web3Context';
 import Footer from '../components/Footer';
@@ -32,28 +32,132 @@ const Home = () => {
   // Get suggested creators to follow (exclude current user) — from The Graph
   const { trendingCreators } = useTrendingCreators(account, 3);
 
+  useEffect(() => {
+    if (isConnected) return;
+    const canvas = document.getElementById('particlesCanvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    
+    let particlesArray;
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) return;
+
+    class Particle {
+        constructor(x, y, directionX, directionY, size, color) {
+            this.x = x;
+            this.y = y;
+            this.directionX = directionX;
+            this.directionY = directionY;
+            this.size = size;
+            this.color = color;
+            this.baseAlpha = Math.random() * 0.5 + 0.1;
+        }
+
+        draw() {
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2, false);
+            
+            // Create glow effect for particles
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = 'rgba(255, 255, 255, 0.8)';
+            
+            ctx.fillStyle = `rgba(255, 255, 255, ${this.baseAlpha})`;
+            ctx.fill();
+            
+            ctx.shadowBlur = 0; // Reset
+        }
+
+        update() {
+            if (this.x > canvas.width || this.x < 0) {
+                this.directionX = -this.directionX;
+            }
+            if (this.y > canvas.height || this.y < 0) {
+                this.directionY = -this.directionY;
+            }
+
+            this.x += this.directionX;
+            this.y += this.directionY;
+            
+            // Pulsate alpha
+            this.baseAlpha = this.baseAlpha + (Math.sin(Date.now() * 0.001 * this.size) * 0.005);
+            if(this.baseAlpha < 0.05) this.baseAlpha = 0.05;
+            if(this.baseAlpha > 0.8) this.baseAlpha = 0.8;
+
+            this.draw();
+        }
+    }
+
+    function init() {
+        particlesArray = [];
+        let numberOfParticles = (canvas.height * canvas.width) / 15000;
+        if(numberOfParticles > 80) numberOfParticles = 80;
+
+        for (let i = 0; i < numberOfParticles; i++) {
+            let size = (Math.random() * 2) + 0.5;
+            let x = (Math.random() * ((canvas.width - size * 2) - (size * 2)) + size * 2);
+            let y = (Math.random() * ((canvas.height - size * 2) - (size * 2)) + size * 2);
+            
+            let directionX = (Math.random() * 0.4) - 0.2;
+            let directionY = (Math.random() * 0.4) - 0.2;
+            let color = '#ffffff';
+
+            particlesArray.push(new Particle(x, y, directionX, directionY, size, color));
+        }
+    }
+
+    let animationFrameId;
+    function animate() {
+        animationFrameId = requestAnimationFrame(animate);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        for (let i = 0; i < particlesArray.length; i++) {
+            particlesArray[i].update();
+        }
+    }
+
+    const handleResize = () => {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        init();
+    };
+
+    window.addEventListener('resize', handleResize);
+    init();
+    animate();
+
+    return () => {
+        window.removeEventListener('resize', handleResize);
+        cancelAnimationFrame(animationFrameId);
+    };
+  }, [isConnected]);
+
   if (!isConnected) {
     return (
       <div className="bg-[#131313] text-[#e2e2e2] min-h-screen relative overflow-x-hidden selection:bg-white selection:text-[#131313]">
+        {/* Particle Canvas */}
+        <canvas className="fixed inset-0 w-full h-full z-[-2] pointer-events-none opacity-50" id="particlesCanvas"></canvas>
         <div className="ambient-light"></div>
         
         {/* TopNavBar Component */}
         <nav className="bg-[#131313]/30 backdrop-blur-xl fixed top-0 left-0 right-0 w-full z-50 shadow-[0_0_20px_rgba(255,255,255,0.05)] border-b border-white/5">
           <div className="flex justify-between items-center px-4 md:px-16 py-6 max-w-[1440px] mx-auto">
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-4 group cursor-pointer">
               <img 
                 alt="Socio3 Logo" 
-                className="h-8 w-8 object-contain" 
+                className="h-8 w-8 object-contain transition-transform group-hover:scale-110" 
                 src="/socio3.png"
               />
-              <span className="font-headline-lg-mobile md:font-headline-lg text-xl md:text-3xl tracking-tighter text-white">Socio3</span>
+              <span className="font-headline-lg-mobile md:font-headline-lg text-xl md:text-3xl tracking-tighter text-white group-hover:text-shadow-[0_0_15px_rgba(255,255,255,0.4)] transition-all">Socio3</span>
             </div>
             <div className="hidden md:flex gap-8 items-center">
-              <a className="text-[#c4c7c8] font-medium hover:text-white transition-all duration-300" href="#feed-preview">Browse Live Feed</a>
+              <a className="text-[#c4c7c8] font-medium nav-link-glow" href="#feed-preview">Browse Live Feed</a>
             </div>
             <button 
               onClick={connectWallet}
-              className="bg-white text-black font-body-md px-6 py-3 rounded-full hover:shadow-[0_0_20px_rgba(255,255,255,0.2)] transition-all duration-300 scale-95 active:scale-90 flex items-center gap-2"
+              className="shimmer-glow bg-white text-black font-body-md px-6 py-3 rounded-full hover:shadow-[0_0_30px_rgba(255,255,255,0.4)] transition-all duration-300 scale-95 hover:scale-100 active:scale-95 flex items-center gap-2"
             >
               <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>account_balance_wallet</span>
               Connect Wallet
@@ -61,109 +165,173 @@ const Home = () => {
           </div>
         </nav>
 
-        <main className="pt-32 pb-24 px-4 md:px-16 max-w-[1440px] mx-auto space-y-32">
+        <main className="pb-24 max-w-[1440px] mx-auto space-y-32">
           {/* Hero Section */}
-          <section className="text-center space-y-8 flex flex-col items-center justify-center min-h-[60vh] relative">
-            <h1 className="font-display-xl text-white text-glow max-w-4xl mx-auto">
-              Socio3: Own Your Social
-            </h1>
-            <p className="font-body-md text-[#c4c7c8] max-w-2xl mx-auto text-lg md:text-xl font-light">
-              The premium, censorship-resilient social layer. Create content, own your data on IPFS, and tip creators gaslessly with automated Web3 smart accounts.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center mt-12 w-full max-w-md mx-auto">
-              <button 
-                onClick={connectWallet}
-                className="flex-1 bg-white text-black font-body-md font-semibold px-8 py-4 rounded-full bloom-effect flex justify-center items-center gap-2 group hover:scale-105 transition-all duration-300"
-              >
-                <span className="material-symbols-outlined transition-transform group-hover:translate-x-1" style={{ fontVariationSettings: "'FILL' 1" }}>rocket_launch</span>
-                Connect Wallet
-              </button>
-              <a 
-                href="#feed-preview"
-                className="flex-1 glass-panel border border-white/20 text-white font-body-md font-semibold px-8 py-4 rounded-full hover:bg-white/5 transition-colors flex justify-center items-center gap-2"
-              >
-                <span className="material-symbols-outlined">explore</span>
-                Browse Live Feed
-              </a>
+          <section className="relative min-h-screen flex flex-col items-center justify-center pt-24 pb-16 overflow-hidden w-full">
+            {/* Background Elements */}
+            <div className="absolute inset-0 grid-bg pointer-events-none"></div>
+            <div className="accent-glow pointer-events-none"></div>
+            <div className="hero-radial-glow breathe-bg pointer-events-none"></div>
+            
+            {/* Side Elements */}
+            <div className="hidden lg:flex absolute left-8 top-1/2 -translate-y-1/2 flex-col items-center justify-center gap-8 font-label-mono text-[10px] text-white/40 tracking-[0.2em] uppercase" style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>
+              <span>User-Owned Identity</span>
+              <span className="w-1 h-1 bg-white/20 rounded-full my-2"></span>
+              <span>Gasless Experience</span>
+              <span className="w-1 h-1 bg-white/20 rounded-full my-2"></span>
+              <span>Permanent Content</span>
+            </div>
+            <div className="hidden lg:flex absolute right-8 top-1/2 -translate-y-1/2 flex-col items-center justify-center gap-8 font-label-mono text-[10px] text-white/40 tracking-[0.2em] uppercase" style={{ writingMode: 'vertical-rl' }}>
+              <span>AI Creator Suite</span>
+              <span className="w-1 h-1 bg-white/20 rounded-full my-2"></span>
+              <span>Real-Time Moderation</span>
+              <span className="w-1 h-1 bg-white/20 rounded-full my-2"></span>
+              <span>Built for Scale</span>
+            </div>
+
+            {/* Main Content */}
+            <div className="relative z-10 flex flex-col items-center text-center max-w-5xl mx-auto px-4 md:px-16 w-full">
+              {/* Logo */}
+              <div className="mb-8 relative mt-16">
+                <div className="absolute inset-0 bg-white/10 blur-3xl rounded-full"></div>
+                <img 
+                  alt="Socio3 Logo" 
+                  className="w-24 h-24 md:w-32 md:h-32 object-contain floating-logo relative z-10" 
+                  src="/socio3.png"
+                />
+              </div>
+              
+              {/* Typography */}
+              <h1 className="font-display-xl text-[64px] md:text-[100px] lg:text-[130px] leading-[0.9] tracking-tighter text-white mb-6 glow-text uppercase">
+                SOCIO3
+              </h1>
+              <div className="font-display-xl text-xl md:text-3xl tracking-[0.4em] text-white/60 uppercase mb-10 pl-[0.4em]">
+                V2 PROTOCOL
+              </div>
+
+              {/* Taglines */}
+              <p className="font-body-md text-xl md:text-3xl text-white/90 mb-6 max-w-3xl font-medium">
+                The Next Evolution of Social Infrastructure.
+              </p>
+              
+              {/* NOTE: Muted white/60 tags instead of green color */}
+              <p className="font-label-mono text-xs md:text-sm text-white/60 tracking-[0.15em] uppercase mb-16 opacity-90 flex flex-wrap justify-center items-center gap-3">
+                <span>User-Owned</span>
+                <span className="w-1.5 h-1.5 rounded-full bg-white/20 hidden sm:block"></span>
+                <span>Decentralized</span>
+                <span className="w-1.5 h-1.5 rounded-full bg-white/20 hidden sm:block"></span>
+                <span>Censorship-Resistant</span>
+              </p>
+
+              {/* Badges */}
+              <div className="flex flex-wrap justify-center gap-4 mb-16">
+                <span className="glass-panel px-5 py-2.5 rounded-full font-label-mono text-xs text-white/80 border border-white/10 flex items-center gap-2 hover:bg-white/5 transition-colors cursor-default">
+                  <span className="w-1.5 h-1.5 rounded-full bg-white/50"></span> Smart Accounts (ERC-4337)
+                </span>
+                <span className="glass-panel px-5 py-2.5 rounded-full font-label-mono text-xs text-white/80 border border-white/10 flex items-center gap-2 hover:bg-white/5 transition-colors cursor-default">
+                  <span className="w-1.5 h-1.5 rounded-full bg-white/50"></span> IPFS Native Storage
+                </span>
+                <span className="glass-panel px-5 py-2.5 rounded-full font-label-mono text-xs text-white/80 border border-white/10 flex items-center gap-2 hover:bg-white/5 transition-colors cursor-default">
+                  <span className="w-1.5 h-1.5 rounded-full bg-white/50"></span> AI Creator Tools
+                </span>
+              </div>
+
+              {/* CTA Section */}
+              <div className="glass-panel p-2 rounded-full border border-white/10 flex flex-col sm:flex-row gap-2 bg-white/[0.03] backdrop-blur-2xl shadow-[0_0_50px_rgba(0,0,0,0.8)]">
+                <button 
+                  onClick={connectWallet}
+                  className="bg-white text-black font-body-md font-semibold px-10 py-4 rounded-full hover:bg-white/90 hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-3 group"
+                >
+                  [ Launch App ] <span className="material-symbols-outlined text-[18px] transition-transform group-hover:translate-x-1">rocket_launch</span>
+                </button>
+                <a 
+                  href="#feed-preview"
+                  className="bg-transparent text-white border border-transparent hover:border-white/20 font-body-md font-medium px-10 py-4 rounded-full hover:bg-white/5 transition-all flex items-center justify-center gap-3 group"
+                >
+                  [ Browse Live Feed ] <span className="material-symbols-outlined text-[18px] text-white/50 group-hover:text-white transition-colors">explore</span>
+                </a>
+              </div>
             </div>
           </section>
 
           {/* Features (Architectural Advances) - Bento Grid */}
-          <section className="space-y-12">
+          <section className="space-y-12 px-4 md:px-16">
             <div className="text-center space-y-4">
-              <span className="font-label-mono text-[#8e9192] uppercase tracking-widest">V2 Architectural Advances</span>
-              <h2 className="font-headline-lg-mobile md:font-headline-lg text-white">Engineered for Freedom</h2>
+              <span className="font-label-mono text-label-mono text-outline uppercase tracking-widest nav-link-glow cursor-default">Architectural Advances</span>
+              <h2 className="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-primary breathe-glow">Engineered for Freedom</h2>
             </div>
             
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 relative z-10">
               {/* Feature 1 */}
-              <div className="glass-panel p-8 rounded-xl lg:col-span-2 relative overflow-hidden group hover:bg-white/5 transition-all duration-500">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full blur-3xl group-hover:bg-white/10 transition-all duration-500"></div>
-                <div className="mb-6 w-12 h-12 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-white group-hover:scale-110 transition-transform">
-                  <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>account_circle</span>
+              <div className="glass-panel p-8 rounded-xl lg:col-span-2 relative overflow-hidden card-bloom group">
+                <div className="absolute top-0 right-0 w-48 h-48 bg-white/5 rounded-full blur-3xl group-hover:bg-white/10 transition-all duration-500"></div>
+                <div className="mb-6 w-12 h-12 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-white transition-all duration-300">
+                  <span className="material-symbols-outlined icon-bloom" style={{ fontVariationSettings: "'FILL' 1" }}>account_circle</span>
                 </div>
-                <h3 className="font-headline-lg-mobile text-white mb-2 text-2xl">Smart Accounts (ERC-4337)</h3>
-                <p className="font-body-md text-[#c4c7c8] font-light">Auto-sponsored gasless tipping, instant smart wallets, and seamless social logins with zero friction.</p>
+                <h3 className="font-headline-lg-mobile text-white mb-2 text-2xl font-['Sora']">Smart Accounts (ERC-4337)</h3>
+                <p className="font-body-md text-[#c4c7c8]">Auto-sponsored gasless tipping, instant smart wallets, and seamless social logins with zero friction.</p>
               </div>
 
               {/* Feature 2 */}
-              <div className="glass-panel p-8 rounded-xl relative overflow-hidden group hover:bg-white/5 transition-all duration-500">
-                <div className="mb-6 w-12 h-12 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-white group-hover:scale-110 transition-transform">
-                  <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>psychology</span>
+              <div className="glass-panel p-8 rounded-xl relative overflow-hidden card-bloom group">
+                <div className="absolute inset-0 bg-gradient-to-br from-white/0 to-white/5 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"></div>
+                <div className="mb-6 w-12 h-12 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-white transition-all duration-300">
+                  <span className="material-symbols-outlined icon-bloom" style={{ fontVariationSettings: "'FILL' 1" }}>psychology</span>
                 </div>
-                <h3 className="font-headline-lg-mobile text-white mb-2 text-xl">AI Creator Suite</h3>
-                <p className="font-body-md text-[#c4c7c8] font-light">Powered by Groq models for instant caption enrichment and relevant hashtag generation.</p>
+                <h3 className="font-headline-lg-mobile text-white mb-2 text-xl font-['Sora']">AI Creator Suite</h3>
+                <p className="font-body-md text-[#c4c7c8]">Powered by Groq models for instant caption enrichment and relevant hashtag generation.</p>
               </div>
 
               {/* Feature 3 */}
-              <div className="glass-panel p-8 rounded-xl relative overflow-hidden group hover:bg-white/5 transition-all duration-500">
-                <div className="mb-6 w-12 h-12 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-white group-hover:scale-110 transition-transform">
-                  <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>dns</span>
+              <div className="glass-panel p-8 rounded-xl relative overflow-hidden card-bloom group">
+                <div className="absolute inset-0 bg-gradient-to-tr from-white/0 to-white/5 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"></div>
+                <div className="mb-6 w-12 h-12 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-white transition-all duration-300">
+                  <span className="material-symbols-outlined icon-bloom" style={{ fontVariationSettings: "'FILL' 1" }}>dns</span>
                 </div>
-                <h3 className="font-headline-lg-mobile text-white mb-2 text-xl">IPFS Host Standard</h3>
-                <p className="font-body-md text-[#c4c7c8] font-light">Decentralized media storage via Pinata. Content remains owned by the author and is censorship-proof.</p>
+                <h3 className="font-headline-lg-mobile text-white mb-2 text-xl font-['Sora']">IPFS Host Standard</h3>
+                <p className="font-body-md text-[#c4c7c8]">Decentralized media storage via Pinata. Content remains owned by the author and is censorship-proof.</p>
               </div>
 
               {/* Feature 4 */}
-              <div className="glass-panel p-8 rounded-xl lg:col-span-2 relative overflow-hidden group hover:bg-white/5 transition-all duration-500">
-                <div className="absolute bottom-0 left-0 w-32 h-32 bg-white/5 rounded-full blur-3xl group-hover:bg-primary/10 transition-all duration-500"></div>
-                <div className="mb-6 w-12 h-12 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-white group-hover:scale-110 transition-transform">
-                  <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>security</span>
+              <div className="glass-panel p-8 rounded-xl lg:col-span-2 relative overflow-hidden card-bloom group">
+                <div className="absolute bottom-0 left-0 w-48 h-48 bg-white/5 rounded-full blur-3xl group-hover:bg-white/10 transition-all duration-500"></div>
+                <div className="mb-6 w-12 h-12 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-white transition-all duration-300">
+                  <span className="material-symbols-outlined icon-bloom" style={{ fontVariationSettings: "'FILL' 1" }}>security</span>
                 </div>
-                <h3 className="font-headline-lg-mobile text-white mb-2 text-2xl">Real-Time Moderation</h3>
-                <p className="font-body-md text-[#c4c7c8] font-light">Automated NSFW scanning through Jigsawstack filters ensures community compliance.</p>
+                <h3 className="font-headline-lg-mobile text-white mb-2 text-2xl font-['Sora']">Real-Time Moderation</h3>
+                <p className="font-body-md text-[#c4c7c8]">Automated NSFW scanning through Jigsawstack filters ensures community compliance.</p>
               </div>
             </div>
           </section>
 
           {/* Stats Section */}
-          <section className="border-y border-white/10 py-16 my-24 relative">
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent opacity-50"></div>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center relative z-10">
+          <section className="border-y border-white/10 py-16 my-24 relative overflow-hidden group">
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent opacity-30 group-hover:opacity-60 transition-opacity duration-700 blur-xl"></div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center relative z-10 px-4 md:px-16">
               <div className="space-y-2">
-                <div className="font-display-xl text-white text-glow text-4xl md:text-5xl lg:text-6xl">0%</div>
-                <div className="font-label-mono text-[#8e9192] uppercase tracking-wider">Platform Fees</div>
+                <div className="font-display-xl text-primary text-4xl md:text-5xl lg:text-6xl breathe-glow">0%</div>
+                <div className="font-label-mono text-outline uppercase tracking-wider">Platform Fees</div>
               </div>
               <div className="space-y-2">
-                <div className="font-display-xl text-white text-glow text-4xl md:text-5xl lg:text-6xl">100%</div>
-                <div className="font-label-mono text-[#8e9192] uppercase tracking-wider">Gas Sponsored</div>
+                <div className="font-display-xl text-primary text-4xl md:text-5xl lg:text-6xl breathe-glow" style={{ animationDelay: '1s' }}>100%</div>
+                <div className="font-label-mono text-outline uppercase tracking-wider">Gas Sponsored</div>
               </div>
               <div className="space-y-2">
-                <div className="font-display-xl text-white text-glow text-4xl md:text-5xl lg:text-6xl">ETH</div>
-                <div className="font-label-mono text-[#8e9192] uppercase tracking-wider">Instant Tip Settlement</div>
+                <div className="font-display-xl text-primary text-4xl md:text-5xl lg:text-6xl breathe-glow" style={{ animationDelay: '2s' }}>ETH</div>
+                <div className="font-label-mono text-outline uppercase tracking-wider">Instant Tip Settlement</div>
               </div>
               <div className="space-y-2">
-                <div className="font-display-xl text-white text-glow text-4xl md:text-5xl lg:text-6xl">Graph</div>
-                <div className="font-label-mono text-[#8e9192] uppercase tracking-wider">Decentralized Indexing</div>
+                <div className="font-display-xl text-primary text-4xl md:text-5xl lg:text-6xl breathe-glow" style={{ animationDelay: '3s' }}>Graph</div>
+                <div className="font-label-mono text-outline uppercase tracking-wider">Decentralized Indexing</div>
               </div>
             </div>
           </section>
 
           {/* Live Community Feed Section */}
-          <section id="feed-preview" className="space-y-8 scroll-mt-24">
+          <section id="feed-preview" className="space-y-8 px-4 md:px-16 scroll-mt-24">
             <div className="flex justify-between items-end border-b border-white/10 pb-4">
-              <h2 className="font-headline-lg-mobile md:font-headline-lg text-white">Explore Content: Live Community Feed</h2>
-              <a className="font-label-mono text-white hover:text-white/80 transition-colors hidden md:flex items-center gap-1 group" href="#feed-preview">
+              <h2 className="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-primary breathe-glow">Explore Content: Live Community Feed</h2>
+              <a className="font-label-mono text-primary nav-link-glow hidden md:flex items-center gap-1 group" href="#feed-preview">
                 VIEW ALL <span className="material-symbols-outlined text-[14px] group-hover:translate-x-1 transition-transform">arrow_forward</span>
               </a>
             </div>
@@ -180,41 +348,40 @@ const Home = () => {
                   <article 
                     key={post.id} 
                     onClick={() => openPostModal(idx)}
-                    className="glass-panel rounded-xl overflow-hidden group hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between"
+                    className="glass-panel rounded-xl overflow-hidden group card-bloom cursor-pointer flex flex-col justify-between"
                   >
                     <div className="aspect-square bg-white/5 relative overflow-hidden flex items-center justify-center">
                       <img 
                         src={post.imageUrl} 
                         alt={post.caption || "Post preview"} 
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                       />
-                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                        <button className="bg-white/10 backdrop-blur-md border border-white/20 p-3 rounded-full text-white hover:bg-white/20 transition-colors">
+                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
+                        <button className="bg-white/10 backdrop-blur-md border border-white/30 p-3 rounded-full text-primary hover:bg-white/20 hover:shadow-[0_0_20px_rgba(255,255,255,0.4)] transition-all">
                           <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>visibility</span>
                         </button>
                       </div>
                     </div>
                     
-                    {/* Caption Preview (Added for rich context) */}
                     {post.caption && (
                       <p className="px-4 pt-4 text-sm text-[#e2e2e2]/70 line-clamp-2 leading-relaxed">
                         {post.caption}
                       </p>
                     )}
 
-                    <div className="p-4 flex items-center justify-between border-t border-white/5 mt-auto">
+                    <div className="p-4 flex items-center justify-between border-t border-white/5 bg-surface/50 mt-auto">
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white font-label-mono text-xs border border-white/10">
+                        <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-primary font-label-mono text-xs border border-white/20 group-hover:border-white/50 transition-colors shadow-[0_0_10px_rgba(255,255,255,0.1)] font-bold">
                           {post.authorUsername 
                             ? post.authorUsername.slice(0, 2).toUpperCase() 
                             : formatAddress(post.author).slice(2, 4).toUpperCase()}
                         </div>
-                        <div className="font-label-mono text-label-mono text-[#c4c7c8]">
+                        <div className="font-label-mono text-label-mono text-outline">
                           {new Date(post.timestamp).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                         </div>
                       </div>
-                      <div className="flex items-center gap-1 text-white font-label-mono text-label-mono bg-white/5 px-2 py-1 rounded-full border border-white/10">
-                        <span className="material-symbols-outlined text-[14px]">diamond</span> {post.tips?.toFixed(3)} ETH
+                      <div className="flex items-center gap-1 text-primary font-label-mono text-label-mono bg-white/5 px-2 py-1 rounded-full border border-white/20 group-hover:border-white/50 transition-colors shadow-[0_0_10px_rgba(255,255,255,0.1)]">
+                        <span className="material-symbols-outlined text-[14px] text-white">diamond</span> {post.tips?.toFixed(3)} ETH
                       </div>
                     </div>
                   </article>
@@ -227,14 +394,12 @@ const Home = () => {
             )}
 
             <div className="md:hidden mt-6 text-center">
-              <button className="glass-panel border border-white/20 text-white font-label-mono px-6 py-3 rounded-full hover:bg-white/5 transition-colors w-full flex items-center justify-center gap-2">
+              <button className="glass-panel border border-white/30 text-primary font-label-mono text-label-mono px-6 py-3 rounded-full hover:bg-white/10 hover:shadow-[0_0_20px_rgba(255,255,255,0.2)] transition-all w-full flex items-center justify-center gap-2 nav-link-glow">
                 VIEW ALL <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
               </button>
             </div>
           </section>
         </main>
-
-        {/* Footer Component */}
         <Footer />
       </div>
     );
