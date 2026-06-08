@@ -101,3 +101,38 @@ On-chain analysis of transaction receipt `status: "0x0"` confirmed that **standa
 | [README.md](file:///c:/Users/baodh/OneDrive/Desktop/Projects/Socio3/README.md) | Full rewrite for V2 — Privy, ERC-4337, Pimlico, Polygon Amoy, new flows |
 | [SOCIO3_PRIVY_AA_TIPPING_GUIDE.md](file:///c:/Users/baodh/OneDrive/Desktop/Projects/Socio3/SOCIO3_PRIVY_AA_TIPPING_GUIDE.md) | Root cause + all three solutions + TipModal dual path + DO/DON'T checklist |
 | [FEATURES.md](file:///c:/Users/baodh/OneDrive/Desktop/Projects/Socio3/FEATURES.md) | V2 stack, gasless features, POL tipping, bridge flow, search improvements |
+
+---
+
+## Discovery & Feed System Upgrade (June 2026)
+
+We successfully implemented the Discovery & Feed System Upgrade following the approved implementation plan.
+
+### 1. Subgraph Enhancements & Deployment (Phase 2)
+* **[schema.graphql](file:///c:/Users/baodh/OneDrive/Desktop/Projects/Socio3/socio3-subgraph/schema.graphql)**: Added `hashtags: [String!]` and `mentions: [String!]` to the `Post` entity definition.
+* **[subgraph.yaml](file:///c:/Users/baodh/OneDrive/Desktop/Projects/Socio3/socio3-subgraph/subgraph.yaml)**: Declared `PostMetadata` as a dynamic IPFS file data source template (`kind: file/ipfs`).
+* **[mapping.ts](file:///c:/Users/baodh/OneDrive/Desktop/Projects/Socio3/socio3-subgraph/src/mapping.ts)**: Refactored mappings to use dynamic IPFS templates with context, resolving the deprecated synchronous `ipfs.cat` compiler block on Subgraph Studio.
+  - Spawns the template via `PostMetadata.createWithContext(event.params.ipfsHash, context)` during `handlePostCreated`.
+  - Implemented `handlePostMetadata(content: Bytes)` to asynchronously parse the IPFS metadata JSON payload and extract `#hashtags` and `@mentions` using our robust AssemblyScript character-by-character scanner.
+* **Deployment**: Authenticated with the Studio deploy key and successfully deployed the subgraph (`socio-3`, version label `0.0.2`) to The Graph Studio.
+
+### 2. High-Performance Express & Redis Backend Feed (Phase 3 & 4)
+* **[server.js](file:///c:/Users/baodh/OneDrive/Desktop/Projects/Socio3/backend/server.js)**: Registered a background scheduler that pre-caches the trending posts feed into Upstash Redis 5 seconds after startup and then refreshes it every 15 minutes. Exposed new `/api/feed` routes.
+* **[feed.js](file:///c:/Users/baodh/OneDrive/Desktop/Projects/Socio3/backend/routes/feed.js)** [NEW]: Implemented three high-performance feed endpoints:
+  - `GET /api/feed/trending`: Returns the top trending posts calculated using the decay formula: `(Likes + Comments * 3 + Tips * 10) / hoursSincePosted`. Pre-cached in Upstash Redis (15-min TTL).
+  - `GET /api/feed/ranked`: Returns a personalized Instagram-style ranked feed calculated dynamically on-request based on Engagement (30% weight), Relationships (20% weight), User Interests (35% weight), and Recency (15% weight). Cached in Redis (2-min TTL) to handle fast page refreshes.
+  - `POST /api/feed/interaction`: Logs user activities (views, likes, comments, tips) and increments user interest weights for matching hashtags in Firestore.
+* **[firestore.js](file:///c:/Users/baodh/OneDrive/Desktop/Projects/Socio3/backend/services/firestore.js)** [NEW]: Lightweight service utilizing the Google Firestore REST API to securely query `postStats` comment counts and read/write user interest profiles without requiring the heavy Firebase Admin SDK.
+* **[graph.js](file:///c:/Users/baodh/OneDrive/Desktop/Projects/Socio3/backend/services/graph.js)** [NEW]: Queries The Graph HTTP endpoint from the backend to fetch recent posts, user following lists, and individual post hashtag arrays in parallel.
+
+### 3. Recommendation Engine & Interaction Logging (Phase 5)
+* **[interactionService.js](file:///c:/Users/baodh/OneDrive/Desktop/Projects/Socio3/frontend/src/services/interactionService.js)** [NEW]: Frontend helper to dispatch `POST /api/feed/interaction` payloads to the backend.
+* **[useSocialInteractions.js](file:///c:/Users/baodh/OneDrive/Desktop/Projects/Socio3/frontend/src/hooks/useSocialInteractions.js)**: Wired backend logs for likes (+3 weight) and comments (+5 weight).
+* **[PostCard.jsx](file:///c:/Users/baodh/OneDrive/Desktop/Projects/Socio3/frontend/src/components/PostCard.jsx)** & **[PostModal.jsx](file:///c:/Users/baodh/OneDrive/Desktop/Projects/Socio3/frontend/src/components/PostModal.jsx)**: Wired backend logs for views (+1 weight) and tips (+10 weight).
+
+### 4. Advanced Post & Hashtag Search (Phase 6)
+* **[postSearchService.js](file:///c:/Users/baodh/OneDrive/Desktop/Projects/Socio3/frontend/src/services/postSearchService.js)** [NEW]: Automatically extracts hashtag and word prefixes (for prefix autocomplete and search-as-you-type) and indexes post metadata under a Firestore `posts` collection.
+* **[Upload.jsx](file:///c:/Users/baodh/OneDrive/Desktop/Projects/Socio3/frontend/src/pages/Upload.jsx)**: Integrated the post indexing call upon successful blockchain transaction receipt.
+* **[usePosts.js](file:///c:/Users/baodh/OneDrive/Desktop/Projects/Socio3/frontend/src/hooks/usePosts.js)**: Exported the private `enrichPosts` helper function so it can be reused to populate search results.
+* **[Search.jsx](file:///c:/Users/baodh/OneDrive/Desktop/Projects/Socio3/frontend/src/pages/Search.jsx)**: Upgraded the Search page with tabbed navigation ("Users" vs "Posts"). When in the "Posts" tab, queries Firestore prefix indices for matches, resolves on-chain stats via The Graph, and renders fully-interactive `PostCard` grids with full detail modal navigation.
+

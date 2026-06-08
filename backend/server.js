@@ -15,10 +15,14 @@ import express from 'express';
 import cors from 'cors';
 import ipfsRouter from './routes/ipfs.js';
 import faucetRouter from './routes/faucet.js';
+import feedRouter from './routes/feed.js';
 import { getRedisClient } from './services/redis.js';
 
 const app  = express();
 const PORT = process.env.PORT || 3001;
+
+// Store Redis client on Express app
+app.set('redis', getRedisClient());
 
 // ─── Middleware ───────────────────────────────────────────────────────────────
 
@@ -84,6 +88,7 @@ app.get('/health', async (req, res) => {
 
 app.use('/api/ipfs',   ipfsRouter);
 app.use('/api/faucet', faucetRouter);
+app.use('/api/feed',   feedRouter);
 
 // 404 handler
 app.use((req, res) => {
@@ -98,7 +103,18 @@ app.use((err, req, res, next) => {
 
 // ─── Start ────────────────────────────────────────────────────────────────────
 
+import { cacheTrendingFeed } from './routes/feed.js';
+
 app.listen(PORT, () => {
   console.log(`[Server] Socio3 backend running on port ${PORT}`);
   console.log(`[Server] Health: http://localhost:${PORT}/health`);
+
+  // Start the background trending pre-cacher after 5 seconds to let Redis establish connection
+  setTimeout(() => {
+    cacheTrendingFeed().catch(err => console.error('[Scheduler Init Error]', err));
+    // Refresh trending cache every 15 minutes
+    setInterval(() => {
+      cacheTrendingFeed().catch(err => console.error('[Scheduler Run Error]', err));
+    }, 15 * 60 * 1000);
+  }, 5000);
 });
