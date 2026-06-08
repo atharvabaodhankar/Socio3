@@ -10,6 +10,10 @@ import Upload from "./pages/Upload";
 import Wallet from "./pages/Wallet";
 import Admin from "./pages/Admin";
 import Messages from "./pages/Messages";
+import Protocol from "./pages/Protocol";
+import Docs from "./pages/Docs";
+import Governance from "./pages/Governance";
+import Security from "./pages/Security";
 // import ScrollToTop from "./components/ScrollToTop";
 import { usePresence } from "./hooks/usePresence";
 import { useWeb3 } from "./context/Web3Context";
@@ -45,6 +49,10 @@ const AppRoutes = () => {
       <Route path="/admin" element={<Admin />} />
       <Route path="/post/:postId/:authorAddress" element={<Post />} />
       <Route path="/messages" element={<Messages />} />
+      <Route path="/protocol" element={<Protocol />} />
+      <Route path="/docs" element={<Docs />} />
+      <Route path="/governance" element={<Governance />} />
+      <Route path="/security" element={<Security />} />
     </Routes>
   );
 };

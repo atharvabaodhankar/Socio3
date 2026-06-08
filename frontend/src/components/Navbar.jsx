@@ -94,7 +94,8 @@ const Navbar = () => {
     }
   ];
 
-  const isLandingPageDisconnected = location.pathname === '/' && !isConnected;
+  const isInfoPage = ['/protocol', '/docs', '/governance', '/security'].includes(location.pathname);
+  const isLandingPageDisconnected = (location.pathname === '/' || isInfoPage) && !isConnected;
 
   if (isLandingPageDisconnected) {
     return null;

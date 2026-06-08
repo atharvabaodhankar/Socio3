@@ -8,7 +8,8 @@ import { useWeb3 } from '../context/Web3Context';
 const Layout = ({ children }) => {
   const location = useLocation();
   const { isConnected } = useWeb3();
-  const isLandingPageDisconnected = location.pathname === '/' && !isConnected;
+  const isInfoPage = ['/protocol', '/docs', '/governance', '/security'].includes(location.pathname);
+  const isLandingPageDisconnected = (location.pathname === '/' || isInfoPage) && !isConnected;
 
   return (
     <div className="min-h-screen bg-black text-white">

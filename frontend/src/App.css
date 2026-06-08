@@ -254,4 +254,27 @@ html {
   font-weight: 500 !important;
 }
 
+/* Custom Flowchart and Terminal Animations */
+@keyframes pathFlow {
+  0% {
+    stroke-dashoffset: 24;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+.animate-path-flow {
+  stroke-dasharray: 8 4;
+  animation: pathFlow 1.2s linear infinite;
+}
+
+@keyframes cursorBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+.animate-cursor-blink {
+  animation: cursorBlink 1s step-end infinite;
+}
+
+
 
