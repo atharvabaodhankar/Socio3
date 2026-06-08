@@ -153,7 +153,7 @@ const Home = () => {
               <span className="font-headline-lg-mobile md:font-headline-lg text-xl md:text-3xl tracking-tighter text-white group-hover:text-shadow-[0_0_15px_rgba(255,255,255,0.4)] transition-all">Socio3</span>
             </div>
             <div className="hidden md:flex gap-8 items-center">
-              <a className="text-[#c4c7c8] font-medium nav-link-glow" href="#feed-preview">Browse Live Feed</a>
+              <a className="text-xs text-[#8e9192] font-light hover:text-[#c4c7c8] transition-colors" href="#feed-preview">Browse Live Feed</a>
             </div>
             <button 
               onClick={connectWallet}
@@ -192,26 +192,27 @@ const Home = () => {
             {/* Main Content */}
             <div className="relative z-10 flex flex-col items-center text-center max-w-5xl mx-auto px-4 md:px-16 w-full">
               {/* Logo */}
-              <div className="mb-8 relative mt-16">
+              <div className="mb-8 relative mt-16 flex flex-col items-center">
                 <div className="absolute inset-0 bg-white/10 blur-3xl rounded-full"></div>
                 <img 
                   alt="Socio3 Logo" 
                   className="w-24 h-24 md:w-32 md:h-32 object-contain floating-logo relative z-10" 
                   src="/socio3.png"
                 />
+                <div className="font-label-mono text-[10px] tracking-[0.3em] text-[#8e9192] absolute -bottom-6">BUILD 2.0</div>
               </div>
               
               {/* Typography */}
-              <h1 className="font-display-xl text-[64px] md:text-[100px] lg:text-[130px] leading-[0.9] tracking-tighter text-white mb-6 glow-text uppercase">
+              <h1 className="font-['Sora'] font-bold text-[90px] md:text-[140px] lg:text-[180px] leading-[0.9] tracking-tighter text-white mb-6 glow-text uppercase">
                 SOCIO3
               </h1>
-              <div className="font-display-xl text-xl md:text-3xl tracking-[0.4em] text-white/60 uppercase mb-10 pl-[0.4em]">
+              <div className="font-['Sora'] font-bold text-sm md:text-lg tracking-[0.5em] text-white/60 uppercase mb-10 pl-[0.5em]">
                 V2 PROTOCOL
               </div>
 
               {/* Taglines */}
               <p className="font-body-md text-xl md:text-3xl text-white/90 mb-6 max-w-3xl font-medium">
-                The Next Evolution of Social Infrastructure.
+                Own Your Identity. Own Your Content. Own Your Network.
               </p>
               
               {/* NOTE: Muted white/60 tags instead of green color */}
