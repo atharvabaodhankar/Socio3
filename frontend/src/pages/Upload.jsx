@@ -28,6 +28,34 @@ const Upload = () => {
   const [validationStatus, setValidationStatus] = useState('idle'); // idle, validating, safe, unsafe, error
   const [pinataResult, setPinataResult] = useState(null);
 
+  // AI Suggestion States
+  const [aiSuggestions, setAiSuggestions] = useState(null);
+  const [suggestLoading, setSuggestLoading] = useState(false);
+
+  const fetchAiSuggestions = async (hash = null, text = '') => {
+    const targetHash = hash || pinataResult?.imageHash;
+    const targetText = text || caption;
+    if (!targetHash && !targetText.trim()) return;
+
+    try {
+      setSuggestLoading(true);
+      setAiSuggestions(null);
+      const res = await fetch(`${import.meta.env.VITE_SERVER_URL || 'http://localhost:3001'}/api/ai/suggest`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageHash: targetHash, caption: targetText })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setAiSuggestions(data);
+      }
+    } catch (err) {
+      console.warn('Failed to fetch AI suggestions:', err);
+    } finally {
+      setSuggestLoading(false);
+    }
+  };
+
   const handleFileSelect = async (event) => {
     const file = event.target.files[0];
     if (file) {
@@ -70,6 +98,8 @@ const Upload = () => {
             await unpinFile(result.ipfsHash);
           } else {
             setValidationStatus('safe');
+            // Fetch AI suggestions in background (Scenario C/D)
+            fetchAiSuggestions(result.imageHash, caption);
           }
         } else {
           setValidationStatus('error');
@@ -140,6 +170,18 @@ const Upload = () => {
           // Extract hashtags from caption (e.g. "#web3 #ethereum" -> ["#web3", "#ethereum"])
           const hashtags = caption.match(/#[a-zA-Z0-9_]+/g) || [];
           await indexPostForSearch(postId, caption, hashtags, account);
+
+          // Trigger non-blocking AI enrichment on the backend
+          fetch(`${import.meta.env.VITE_SERVER_URL || 'http://localhost:3001'}/api/ai/enrich-post`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              postId: String(postId),
+              caption,
+              imageHash: finalPinataResult.imageHash || null,
+              authorAddress: account
+            })
+          }).catch(err => console.warn('AI enrichment trigger failed:', err));
         }
       } catch (settingsError) {
         console.error('Failed to save post settings or index post:', settingsError);
@@ -353,6 +395,127 @@ const Upload = () => {
             </div>
           </div>
         </div>
+
+        {/* AI Suggestions Panel */}
+        {(suggestLoading || aiSuggestions) && (
+          <div className="mb-8 p-6 bg-white/5 border border-white/10 rounded-2xl relative overflow-hidden">
+            {/* SVG Border Beam */}
+            <svg className="absolute inset-0 w-full h-full pointer-events-none" style={{ borderRadius: '1rem' }}>
+              <rect
+                x="0"
+                y="0"
+                width="100%"
+                height="100%"
+                rx="16"
+                fill="none"
+                stroke="url(#glow-grad)"
+                strokeWidth="2.5"
+                vectorEffect="non-scaling-stroke"
+                className="animate-border-beam"
+              />
+              <defs>
+                <linearGradient id="glow-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="rgba(255,255,255,0)" />
+                  <stop offset="30%" stopColor="rgba(255,255,255,0)" />
+                  <stop offset="50%" stopColor="rgba(255,255,255,0.8)" />
+                  <stop offset="70%" stopColor="rgba(255,255,255,0)" />
+                  <stop offset="100%" stopColor="rgba(255,255,255,0)" />
+                </linearGradient>
+              </defs>
+            </svg>
+
+            {/* Content Container */}
+            <div className="relative z-10">
+              {suggestLoading ? (
+                <div className="flex items-center space-x-3 text-white/60 text-sm">
+                  <div className="w-5 h-5 border-2 border-white/40 border-t-white rounded-full animate-spin"></div>
+                  <span>✨ AI is generating caption and hashtag suggestions...</span>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-semibold text-white/95 flex items-center gap-1.5">
+                      <svg className="w-4 h-4 text-white/70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                      </svg>
+                      AI Suggestions
+                    </span>
+                    <div className="flex items-center space-x-3">
+                      <button 
+                        onClick={() => fetchAiSuggestions(pinataResult?.imageHash, caption)}
+                        className="text-xs text-white/60 hover:text-white/90 transition-colors flex items-center gap-1.5"
+                        disabled={suggestLoading}
+                      >
+                        <svg className={`w-3.5 h-3.5 ${suggestLoading ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38" />
+                        </svg>
+                        Regenerate
+                      </button>
+                      <span className="text-white/20">|</span>
+                      <button 
+                        onClick={() => setAiSuggestions(null)}
+                        className="text-xs text-white/40 hover:text-white/80 transition-colors"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Suggested Caption */}
+                  {aiSuggestions.description && !caption.trim() && (
+                    <div className="p-3 bg-white/5 border border-white/5 rounded-xl text-left">
+                      <h5 className="text-xs font-semibold text-white/50 mb-1">Suggested Caption</h5>
+                      <p className="text-sm text-white/80 italic mb-2">"{aiSuggestions.description}"</p>
+                      <button
+                        onClick={() => setCaption(aiSuggestions.description)}
+                        className="px-3 py-1.5 bg-white text-black text-xs font-semibold rounded-lg hover:bg-white/80 transition-colors"
+                      >
+                        Apply Caption
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Suggested Hashtags */}
+                  {aiSuggestions.hashtags && aiSuggestions.hashtags.length > 0 && (
+                    <div>
+                      <h5 className="text-xs font-semibold text-white/50 mb-2">Suggested Hashtags (click to add)</h5>
+                      <div className="flex flex-wrap gap-1.5">
+                        {aiSuggestions.hashtags.map((tag) => (
+                          <button
+                            key={tag}
+                            onClick={() => {
+                              if (!caption.toLowerCase().includes(tag.toLowerCase())) {
+                                setCaption(prev => prev.trim() ? `${prev.trim()} ${tag}` : tag);
+                              }
+                            }}
+                            className="px-2.5 py-1 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs transition-colors border border-white/5"
+                          >
+                            {tag}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Manual AI trigger if content exists but no suggestions are active */}
+        {(pinataResult?.imageHash || caption.trim()) && !aiSuggestions && !suggestLoading && (
+          <div className="mb-8 flex justify-end">
+            <button
+              onClick={() => fetchAiSuggestions(pinataResult?.imageHash, caption)}
+              className="text-xs bg-white/5 hover:bg-white/10 text-white/80 border border-white/10 px-4 py-2 rounded-xl transition-all duration-200 flex items-center gap-1.5 shadow-sm"
+            >
+              <svg className="w-3.5 h-3.5 text-white/70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+              <span>✨ Generate AI Suggestions</span>
+            </button>
+          </div>
+        )}
 
         {/* Advanced Options */}
         <div className="mb-8">

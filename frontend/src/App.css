@@ -157,3 +157,18 @@ html {
   border-color: rgba(255, 255, 255, 0.3);
   transform: translateY(-1px);
 }
+
+/* Animated border glow / beam */
+@keyframes border-beam {
+  0% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -720;
+  }
+}
+
+.animate-border-beam {
+  stroke-dasharray: 120 600;
+  animation: border-beam 4s linear infinite;
+}

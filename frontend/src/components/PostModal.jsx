@@ -416,7 +416,7 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
         <div className="relative flex-1 flex items-center justify-center bg-black lg:bg-transparent">
           <img
             src={post.imageUrl}
-            alt="Post"
+            alt={post.altText || post.caption || "Post"}
             className="w-full h-full object-contain lg:max-w-full lg:max-h-full"
             onError={(e) => {
               e.target.style.display = 'none';
