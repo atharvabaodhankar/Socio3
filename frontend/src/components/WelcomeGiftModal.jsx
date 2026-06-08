@@ -26,8 +26,10 @@ const WelcomeGiftModal = ({ isOpen, onClose, userAddress, giftResult, isProcessi
           {shouldShowSuccess ? (
             /* Success State - ETH Already Sent */
             <div className="text-center">
-              <div className="w-20 h-20 bg-green-500 rounded-full flex items-center justify-center mx-auto mb-4">
-                <span className="text-3xl">✅</span>
+              <div className="w-20 h-20 bg-green-500/20 border border-green-500/30 rounded-full flex items-center justify-center mx-auto mb-4">
+                <svg className="w-10 h-10 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                </svg>
               </div>
               
               <h2 className="text-2xl font-bold text-white mb-2">
@@ -68,24 +70,32 @@ const WelcomeGiftModal = ({ isOpen, onClose, userAddress, giftResult, isProcessi
                 )}
               </div>
 
-              <div className="bg-gradient-to-r from-purple-900/20 to-pink-900/20 border border-purple-500/30 rounded-lg p-4 mb-6">
-                <p className="text-purple-300 text-sm">
-                  🎉 Welcome to Socio3! You can now create posts, follow users, and tip creators with your free test ETH.
+              <div className="bg-gradient-to-r from-purple-900/20 to-pink-900/20 border border-purple-500/30 rounded-lg p-4 mb-6 flex items-start gap-2.5">
+                <svg className="w-5 h-5 text-purple-300 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+                </svg>
+                <p className="text-purple-300 text-sm text-left">
+                  Welcome to Socio3! You can now create posts, follow users, and tip creators with your free test ETH.
                 </p>
               </div>
 
               <button
                 onClick={handleClose}
-                className="w-full px-4 py-3 bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white rounded-lg transition-all"
+                className="w-full px-4 py-3 bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white rounded-lg transition-all flex items-center justify-center gap-2 font-semibold"
               >
-                Start Exploring! 🚀
+                <span>Start Exploring</span>
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                </svg>
               </button>
             </div>
           ) : giftResult && !giftResult.success ? (
             /* Error State */
             <div className="text-center">
-              <div className="w-20 h-20 bg-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
-                <span className="text-3xl">❌</span>
+              <div className="w-20 h-20 bg-red-500/20 border border-red-500/30 rounded-full flex items-center justify-center mx-auto mb-4">
+                <svg className="w-10 h-10 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M6 18L18 6M6 6l12 12" />
+                </svg>
               </div>
               
               <h2 className="text-2xl font-bold text-white mb-2">

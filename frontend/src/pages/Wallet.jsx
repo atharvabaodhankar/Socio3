@@ -43,7 +43,7 @@ const Wallet = () => {
   const [showAllTransactions, setShowAllTransactions] = useState(false);
   const [copiedAddress, setCopiedAddress] = useState(false);
   const [requestingFaucet, setRequestingFaucet] = useState(false);
-  const [faucetMessage, setFaucetMessage] = useState('');
+  const [faucetMessage, setFaucetMessage] = useState(null);
 
   useEffect(() => {
     if (isConnected && provider && account) {
@@ -133,7 +133,7 @@ const Wallet = () => {
       setTransferSuccess("Transfer transaction submitted! Waiting for confirmation...");
       await tx.wait();
 
-      setTransferSuccess("🎉 Successfully transferred POL from EOA to Smart Account!");
+      setTransferSuccess("Successfully transferred POL from EOA to Smart Account!");
       await fetchBalance();
 
       setTimeout(() => setTransferSuccess(""), 5000);
@@ -155,7 +155,7 @@ const Wallet = () => {
 
   const handleRequestFaucet = async () => {
     setRequestingFaucet(true);
-    setFaucetMessage('');
+    setFaucetMessage(null);
     
     try {
       // CRITICAL V2 ARCHITECTURE RESILIENCY:
@@ -165,19 +165,31 @@ const Wallet = () => {
       
       if (result.success) {
         if (privyUserAddress && privyUserAddress !== account) {
-          setFaucetMessage('✅ Successfully received 0.5 POL in your Privy EOA! Transfer it below to tipping.');
+          setFaucetMessage({
+            type: 'success',
+            text: 'Successfully received 0.5 POL in your Privy EOA! Transfer it below to tipping.'
+          });
         } else {
-          setFaucetMessage('✅ Successfully received 0.5 POL! Refreshing balance...');
+          setFaucetMessage({
+            type: 'success',
+            text: 'Successfully received 0.5 POL! Refreshing balance...'
+          });
         }
         setTimeout(() => {
           fetchBalance();
-          setFaucetMessage('');
+          setFaucetMessage(null);
         }, 5000);
       } else {
-        setFaucetMessage(`❌ ${result.error || 'Failed to request POL. Please try again later.'}`);
+        setFaucetMessage({
+          type: 'error',
+          text: result.error || 'Failed to request POL. Please try again later.'
+        });
       }
     } catch (error) {
-      setFaucetMessage(`❌ ${error.message || 'Failed to request POL'}`);
+      setFaucetMessage({
+        type: 'error',
+        text: error.message || 'Failed to request POL'
+      });
     } finally {
       setRequestingFaucet(false);
     }
@@ -236,7 +248,12 @@ const Wallet = () => {
           </p>
 
           <div className="bg-black/40 border border-white/5 rounded-xl p-4 mb-8 text-left text-xs text-white/60 space-y-2">
-            <p className="font-semibold text-white/80">⚠️ Administrator Action Required:</p>
+            <p className="font-semibold text-white/80 flex items-center gap-1.5">
+              <svg className="w-4 h-4 text-orange-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+              Administrator Action Required:
+            </p>
             <p>
               Privy Embedded Wallets must be enabled in the Privy Dashboard:
             </p>
@@ -341,8 +358,19 @@ const Wallet = () => {
         </div>
         
         {faucetMessage && (
-          <div className={`mt-4 p-3 rounded-xl ${faucetMessage.includes('✅') ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
-            {faucetMessage}
+          <div className={`mt-4 p-3 rounded-xl flex items-center gap-2 ${
+            faucetMessage.type === 'success' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'
+          }`}>
+            {faucetMessage.type === 'success' ? (
+              <svg className="w-4 h-4 text-green-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              </svg>
+            ) : (
+              <svg className="w-4 h-4 text-red-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+            )}
+            <span className="text-sm font-medium">{faucetMessage.text}</span>
           </div>
         )}
       </div>
@@ -352,8 +380,11 @@ const Wallet = () => {
         <div className="bg-gradient-to-br from-purple-500/20 to-pink-500/20 border border-purple-500/30 rounded-2xl p-6 mb-8">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between">
             <div className="mb-4 md:mb-0">
-              <h3 className="text-lg font-semibold text-white mb-1 flex items-center space-x-2">
-                <span>💡 Privy EOA Balance Detected</span>
+              <h3 className="text-lg font-semibold text-white mb-1 flex items-center gap-2">
+                <svg className="w-5 h-5 text-purple-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>Privy EOA Balance Detected</span>
                 <span className="text-xs bg-purple-500/30 text-purple-200 px-2 py-0.5 rounded-full font-mono font-normal">
                   Owner Wallet
                 </span>
@@ -387,14 +418,20 @@ const Wallet = () => {
           </div>
 
           {transferSuccess && (
-            <div className="mt-4 p-3 bg-green-500/20 text-green-400 text-sm rounded-xl">
-              {transferSuccess}
+            <div className="mt-4 p-3 bg-green-500/20 text-green-400 text-sm rounded-xl flex items-center gap-2">
+              <svg className="w-4 h-4 text-green-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              </svg>
+              <span>{transferSuccess}</span>
             </div>
           )}
 
           {transferError && (
-            <div className="mt-4 p-3 bg-red-500/20 text-red-400 text-sm rounded-xl">
-              {transferError}
+            <div className="mt-4 p-3 bg-red-500/20 text-red-400 text-sm rounded-xl flex items-center gap-2">
+              <svg className="w-4 h-4 text-red-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+              <span>{transferError}</span>
             </div>
           )}
         </div>
@@ -506,7 +543,7 @@ const Wallet = () => {
               </svg>
             </div>
             <div className="flex-1">
-              <h3 className="text-lg font-semibold text-white mb-1">Welcome Gift Received! 🎉</h3>
+              <h3 className="text-lg font-semibold text-white mb-1">Welcome Gift Received!</h3>
               <p className="text-white/60 text-sm">
                 You received {welcomeGift.amount} POL as a welcome gift to get started on Socio3
               </p>
