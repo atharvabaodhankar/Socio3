@@ -9,6 +9,7 @@ import { useSavedPosts } from "../hooks/useSavedPosts";
 import { saveTipMessage } from "../services/tipService";
 import { getUserProfile, getDisplayName } from "../services/profileService";
 import { saveReportNotification, getReportTypeName } from "../services/reportService";
+import { logInteraction } from "../services/interactionService";
 
 const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
   const navigate = useNavigate();
@@ -25,6 +26,13 @@ const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
   } = useSocialInteractions(post?.id);
 
   const { isSaved, loading: saveLoading, toggleSave } = useSavedPosts(post?.id);
+
+  // Log view when card is shown to connected user
+  useEffect(() => {
+    if (post?.id && account && isConnected) {
+      logInteraction(account, post.id, "view");
+    }
+  }, [post?.id, account, isConnected]);
 
   // Get usernames for post author and commenters - memoize to prevent infinite re-renders
   const userAddresses = useMemo(() => {
@@ -143,6 +151,8 @@ const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
       setShowSuccessModal(true);
       setTipAmount("");
       setShowTipModal(false);
+      // Log interaction on backend
+      logInteraction(account, post.id, "tip");
       onTip && onTip(post.id, tipAmount);
     } catch (error) {
       console.error("Error sending tip:", error);

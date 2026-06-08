@@ -9,6 +9,7 @@ import { useUsernames } from '../hooks/useUsernames';
 import { useSavedPosts } from '../hooks/useSavedPosts';
 import { saveTipMessage } from '../services/tipService';
 import { getUserProfile, getDisplayName } from '../services/profileService';
+import { logInteraction } from '../services/interactionService';
 import LoadingModal from './LoadingModal';
 import SuccessModal from './SuccessModal';
 import ErrorModal from './ErrorModal';
@@ -139,6 +140,8 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
       setShowSuccessModal(true);
       setTipAmount('');
       setShowTipInput(false);
+      // Log interaction on backend
+      logInteraction(account, post.id, 'tip');
     } catch (error) {
       console.error('Error sending tip:', error);
       setShowLoadingModal(false);
@@ -326,6 +329,13 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
       checkReportStatus();
     }
   }, [post?.id, account, isConnected, contractsReady, isOpen]);
+
+  // Log view when modal is opened by a connected user
+  useEffect(() => {
+    if (isOpen && post?.id && account && isConnected) {
+      logInteraction(account, post.id, 'view');
+    }
+  }, [isOpen, post?.id, account, isConnected]);
 
   useEffect(() => {
     if (isOpen) {

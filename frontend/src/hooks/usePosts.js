@@ -5,7 +5,7 @@ import { getMultiplePostStats } from '../services/firebaseService';
 import { getMultiplePostSettings } from '../services/postSettingsService';
 
 // Helper — enrich raw Graph posts with IPFS content + Firebase social data
-const enrichPosts = async (graphPosts) => {
+export const enrichPosts = async (graphPosts) => {
   if (!graphPosts || graphPosts.length === 0) return [];
 
   const enriched = await Promise.all(
