@@ -400,21 +400,21 @@ const Upload = () => {
         {(suggestLoading || aiSuggestions) && (
           <div className="mb-8 relative rounded-2xl">
             {/* 1. Ambient Outer Bloom (Deep blur, wide projection) */}
-            <div className="absolute inset-[-15px] pointer-events-none rounded-3xl overflow-hidden z-0 filter blur-[15px] opacity-90">
+            <div className="absolute inset-[-15px] pointer-events-none rounded-3xl overflow-hidden z-0 filter blur-[18px] opacity-30">
               <div 
                 className="absolute top-[-100%] left-[-100%] w-[300%] h-[300%] animate-border-rotate"
                 style={{
-                  background: 'conic-gradient(from 0deg, #000000 10%, #ffffff 30%, #000000 50%, #ffffff 70%, #000000 90%, #ffffff 100%)'
+                  background: 'conic-gradient(from 0deg, #000000 0%, #000000 20%, #ffffff 25%, #000000 30%, #000000 70%, #ffffff 75%, #000000 80%, #000000 100%)'
                 }}
               />
             </div>
 
             {/* 2. Core Inner Glow (Medium blur, edge highlighter) */}
-            <div className="absolute inset-[-5px] pointer-events-none rounded-2xl overflow-hidden z-0 filter blur-[5px] opacity-100">
+            <div className="absolute inset-[-5px] pointer-events-none rounded-2xl overflow-hidden z-0 filter blur-[6px] opacity-45">
               <div 
                 className="absolute top-[-100%] left-[-100%] w-[300%] h-[300%] animate-border-rotate"
                 style={{
-                  background: 'conic-gradient(from 0deg, #000000 15%, #ffffff 35%, #000000 55%, #ffffff 75%, #000000 95%, #ffffff 100%)'
+                  background: 'conic-gradient(from 0deg, #000000 0%, #000000 20%, #ffffff 25%, #000000 30%, #000000 70%, #ffffff 75%, #000000 80%, #000000 100%)'
                 }}
               />
             </div>
