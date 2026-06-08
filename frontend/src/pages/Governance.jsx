@@ -143,9 +143,7 @@ const Governance = () => {
       )}
 
       <div className={`px-4 md:px-16 pb-24 max-w-[1440px] mx-auto space-y-16 ${isConnected ? 'pt-12' : 'pt-32'}`}>
-        {/* Hero Section */}
         <section className="text-center space-y-6 pt-12 animate-slide-up">
-          <span className="font-label-mono text-[#8e9192] uppercase tracking-widest block animate-pulse">Socio3 DAO</span>
           <h1 className="font-display-xl text-white text-glow max-w-4xl mx-auto">
             Decentralized Governance
           </h1>

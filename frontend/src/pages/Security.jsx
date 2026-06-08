@@ -72,9 +72,7 @@ const Security = () => {
       )}
 
       <div className={`px-4 md:px-16 pb-24 max-w-[1440px] mx-auto space-y-20 ${isConnected ? 'pt-12' : 'pt-32'}`}>
-        {/* Hero Section */}
         <section className="text-center space-y-6 pt-12 animate-slide-up">
-          <span className="font-label-mono text-[#8e9192] uppercase tracking-widest block animate-pulse">Socio3 Trust Layer</span>
           <h1 className="font-display-xl text-glow text-white max-w-4xl mx-auto flex flex-wrap items-center justify-center gap-4">
             <span className="material-symbols-outlined text-4xl md:text-6xl text-white animate-pulse" style={{ fontVariationSettings: "'FILL' 1" }}>shield</span>
             Security & Safety
