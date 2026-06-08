@@ -398,106 +398,104 @@ const Upload = () => {
 
         {/* AI Suggestions Panel */}
         {(suggestLoading || aiSuggestions) && (
-          <div className="mb-8 p-6 bg-white/5 border border-white/10 rounded-2xl relative overflow-hidden">
-            {/* SVG Border Beam */}
-            <svg className="absolute inset-0 w-full h-full pointer-events-none" style={{ borderRadius: '1rem' }}>
-              <rect
-                x="0"
-                y="0"
-                width="100%"
-                height="100%"
-                rx="16"
-                fill="none"
-                stroke="url(#glow-grad)"
-                strokeWidth="2.5"
-                vectorEffect="non-scaling-stroke"
-                className="animate-border-beam"
+          <div className="mb-8 relative rounded-2xl">
+            {/* 1. Ambient Outer Bloom (Deep blur, wide projection) */}
+            <div className="absolute inset-[-15px] pointer-events-none rounded-3xl overflow-hidden z-0 filter blur-[15px] opacity-90">
+              <div 
+                className="absolute top-[-100%] left-[-100%] w-[300%] h-[300%] animate-border-rotate"
+                style={{
+                  background: 'conic-gradient(from 0deg, #000000 10%, #ffffff 30%, #000000 50%, #ffffff 70%, #000000 90%, #ffffff 100%)'
+                }}
               />
-              <defs>
-                <linearGradient id="glow-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="rgba(255,255,255,0)" />
-                  <stop offset="30%" stopColor="rgba(255,255,255,0)" />
-                  <stop offset="50%" stopColor="rgba(255,255,255,0.8)" />
-                  <stop offset="70%" stopColor="rgba(255,255,255,0)" />
-                  <stop offset="100%" stopColor="rgba(255,255,255,0)" />
-                </linearGradient>
-              </defs>
-            </svg>
+            </div>
 
-            {/* Content Container */}
-            <div className="relative z-10">
-              {suggestLoading ? (
-                <div className="flex items-center space-x-3 text-white/60 text-sm">
-                  <div className="w-5 h-5 border-2 border-white/40 border-t-white rounded-full animate-spin"></div>
-                  <span>✨ AI is generating caption and hashtag suggestions...</span>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold text-white/95 flex items-center gap-1.5">
-                      <svg className="w-4 h-4 text-white/70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                      </svg>
-                      AI Suggestions
-                    </span>
-                    <div className="flex items-center space-x-3">
-                      <button 
-                        onClick={() => fetchAiSuggestions(pinataResult?.imageHash, caption)}
-                        className="text-xs text-white/60 hover:text-white/90 transition-colors flex items-center gap-1.5"
-                        disabled={suggestLoading}
-                      >
-                        <svg className={`w-3.5 h-3.5 ${suggestLoading ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38" />
-                        </svg>
-                        Regenerate
-                      </button>
-                      <span className="text-white/20">|</span>
-                      <button 
-                        onClick={() => setAiSuggestions(null)}
-                        className="text-xs text-white/40 hover:text-white/80 transition-colors"
-                      >
-                        Clear
-                      </button>
-                    </div>
+            {/* 2. Core Inner Glow (Medium blur, edge highlighter) */}
+            <div className="absolute inset-[-5px] pointer-events-none rounded-2xl overflow-hidden z-0 filter blur-[5px] opacity-100">
+              <div 
+                className="absolute top-[-100%] left-[-100%] w-[300%] h-[300%] animate-border-rotate"
+                style={{
+                  background: 'conic-gradient(from 0deg, #000000 15%, #ffffff 35%, #000000 55%, #ffffff 75%, #000000 95%, #ffffff 100%)'
+                }}
+              />
+            </div>
+
+            {/* 3. Solid Black Content Card */}
+            <div className="p-8 bg-[#050506] border border-white/20 rounded-2xl relative z-10">
+              {/* Content Container */}
+              <div className="relative z-10">
+                {suggestLoading ? (
+                  <div className="flex items-center space-x-3 text-white/60 text-sm">
+                    <div className="w-5 h-5 border-2 border-white/40 border-t-white rounded-full animate-spin"></div>
+                    <span>✨ AI is generating caption and hashtag suggestions...</span>
                   </div>
-
-                  {/* Suggested Caption */}
-                  {aiSuggestions.description && !caption.trim() && (
-                    <div className="p-3 bg-white/5 border border-white/5 rounded-xl text-left">
-                      <h5 className="text-xs font-semibold text-white/50 mb-1">Suggested Caption</h5>
-                      <p className="text-sm text-white/80 italic mb-2">"{aiSuggestions.description}"</p>
-                      <button
-                        onClick={() => setCaption(aiSuggestions.description)}
-                        className="px-3 py-1.5 bg-white text-black text-xs font-semibold rounded-lg hover:bg-white/80 transition-colors"
-                      >
-                        Apply Caption
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Suggested Hashtags */}
-                  {aiSuggestions.hashtags && aiSuggestions.hashtags.length > 0 && (
-                    <div>
-                      <h5 className="text-xs font-semibold text-white/50 mb-2">Suggested Hashtags (click to add)</h5>
-                      <div className="flex flex-wrap gap-1.5">
-                        {aiSuggestions.hashtags.map((tag) => (
-                          <button
-                            key={tag}
-                            onClick={() => {
-                              if (!caption.toLowerCase().includes(tag.toLowerCase())) {
-                                setCaption(prev => prev.trim() ? `${prev.trim()} ${tag}` : tag);
-                              }
-                            }}
-                            className="px-2.5 py-1 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs transition-colors border border-white/5"
-                          >
-                            {tag}
-                          </button>
-                        ))}
+                ) : (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-semibold text-white/95 flex items-center gap-1.5">
+                        <svg className="w-4 h-4 text-white/70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                        </svg>
+                        AI Suggestions
+                      </span>
+                      <div className="flex items-center space-x-3">
+                        <button 
+                          onClick={() => fetchAiSuggestions(pinataResult?.imageHash, caption)}
+                          className="text-xs text-white/60 hover:text-white/90 transition-colors flex items-center gap-1.5"
+                          disabled={suggestLoading}
+                        >
+                          <svg className={`w-3.5 h-3.5 ${suggestLoading ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38" />
+                          </svg>
+                          Regenerate
+                        </button>
+                        <span className="text-white/20">|</span>
+                        <button 
+                          onClick={() => setAiSuggestions(null)}
+                          className="text-xs text-white/40 hover:text-white/80 transition-colors"
+                        >
+                          Clear
+                        </button>
                       </div>
                     </div>
-                  )}
-                </div>
-              )}
+
+                    {/* Suggested Caption */}
+                    {aiSuggestions.description && !caption.trim() && (
+                      <div className="p-3 bg-white/5 border border-white/5 rounded-xl text-left">
+                        <h5 className="text-xs font-semibold text-white/50 mb-1">Suggested Caption</h5>
+                        <p className="text-sm text-white/80 italic mb-2">"{aiSuggestions.description}"</p>
+                        <button
+                          onClick={() => setCaption(aiSuggestions.description)}
+                          className="px-3 py-1.5 bg-white text-black text-xs font-semibold rounded-lg hover:bg-white/80 transition-colors"
+                        >
+                          Apply Caption
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Suggested Hashtags */}
+                    {aiSuggestions.hashtags && aiSuggestions.hashtags.length > 0 && (
+                      <div>
+                        <h5 className="text-xs font-semibold text-white/50 mb-3">Suggested Hashtags (click to add)</h5>
+                        <div className="flex flex-wrap gap-3">
+                          {aiSuggestions.hashtags.map((tag) => (
+                            <button
+                              key={tag}
+                              onClick={() => {
+                                if (!caption.toLowerCase().includes(tag.toLowerCase())) {
+                                  setCaption(prev => prev.trim() ? `${prev.trim()} ${tag}` : tag);
+                                }
+                              }}
+                              className="px-4 py-1.5 bg-white hover:bg-white/90 text-black font-semibold rounded-full text-xs transition-all shadow-[0_0_12px_rgba(255,255,255,0.7)] border border-white"
+                            >
+                              {tag}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -512,7 +510,7 @@ const Upload = () => {
               <svg className="w-3.5 h-3.5 text-white/70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
               </svg>
-              <span>✨ Generate AI Suggestions</span>
+              <span>Generate AI Suggestions</span>
             </button>
           </div>
         )}

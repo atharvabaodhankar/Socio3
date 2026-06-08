@@ -171,4 +171,17 @@ html {
 .animate-border-beam {
   stroke-dasharray: 120 600;
   animation: border-beam 4s linear infinite;
+}
+
+@keyframes border-rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-border-rotate {
+  animation: border-rotate 6s linear infinite;
 }
