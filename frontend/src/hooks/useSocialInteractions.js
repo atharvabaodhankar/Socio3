@@ -12,6 +12,7 @@ import {
   unlikePost,
   getPostLikeCount
 } from '../services/likedPostsService';
+import { logInteraction } from '../services/interactionService';
 
 export const useSocialInteractions = (postId) => {
   const { account, isConnected } = useWeb3();
@@ -87,6 +88,8 @@ export const useSocialInteractions = (postId) => {
         ]);
         setIsLiked(true);
         setLikes(prev => prev + 1);
+        // Log interaction on backend
+        logInteraction(account, postId, 'like');
       }
     } catch (error) {
       console.error('Error toggling like:', error);
@@ -112,6 +115,8 @@ export const useSocialInteractions = (postId) => {
     
     try {
       const commentId = await addComment(postId, account, text);
+      // Log interaction on backend
+      logInteraction(account, postId, 'comment');
       return commentId;
     } catch (error) {
       console.error('Error posting comment:', error);

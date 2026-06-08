@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useWeb3 } from '../context/Web3Context';
-import { usePosts } from '../hooks/usePosts';
+import { usePosts, enrichPosts } from '../hooks/usePosts';
 import { useTrendingCreators } from '../hooks/useTrending';
 import { getDisplayName } from '../services/profileService';
 import PostCard from '../components/PostCard';
@@ -12,12 +12,74 @@ import PostCardSkeleton from '../components/skeletons/PostCardSkeleton';
 import PostGridSkeleton from '../components/skeletons/PostGridSkeleton';
 import CreatorRowSkeleton from '../components/skeletons/CreatorRowSkeleton';
 
+// Search Imports
+import { useSearch } from '../hooks/useSearch';
+import { searchPosts } from '../services/postSearchService';
+import { getPostById } from '../services/graphService';
+import { getIPFSUrl } from '../config/pinata';
+
 const Explore = () => {
   const navigate = useNavigate();
   const { isConnected, formatAddress, account } = useWeb3();
   const [activeTab, setActiveTab] = useState('trending');
   const [selectedPostIndex, setSelectedPostIndex] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  // New Search States
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchTab, setSearchTab] = useState('posts');
+  const [postSearchResults, setPostSearchResults] = useState([]);
+  const [postSearchLoading, setPostSearchLoading] = useState(false);
+  const [postSearchError, setPostSearchError] = useState(null);
+
+  const { searchResults: userSearchResults, loading: userSearchLoading, error: userSearchError, searchUsers, clearSearch: clearUserSearch } = useSearch();
+
+  // Debounced Search Effect
+  useEffect(() => {
+    const delayedSearch = setTimeout(async () => {
+      const trimmedQuery = searchQuery.trim();
+      if (trimmedQuery) {
+        if (searchTab === 'users') {
+          searchUsers(trimmedQuery);
+        } else {
+          try {
+            setPostSearchLoading(true);
+            setPostSearchError(null);
+            
+            const matches = await searchPosts(trimmedQuery, 15);
+            if (matches.length > 0) {
+              const graphFetchPromises = matches.map(async (match) => {
+                try {
+                  const graphPost = await getPostById(match.postId);
+                  return graphPost;
+                } catch (err) {
+                  console.warn(`[Explore Search] Graph post fetch failed for ID: ${match.postId}`, err.message);
+                  return null;
+                }
+              });
+              
+              const graphPosts = await Promise.all(graphFetchPromises);
+              const validPosts = graphPosts.filter(p => p !== null && !p.isRemoved);
+              const enriched = await enrichPosts(validPosts);
+              setPostSearchResults(enriched);
+            } else {
+              setPostSearchResults([]);
+            }
+          } catch (err) {
+            console.error('[Explore Search] Post search error:', err);
+            setPostSearchError('Failed to search posts. Please try again.');
+          } finally {
+            setPostSearchLoading(false);
+          }
+        }
+      } else {
+        clearUserSearch();
+        setPostSearchResults([]);
+      }
+    }, 400);
+
+    return () => clearTimeout(delayedSearch);
+  }, [searchQuery, searchTab]);
 
   // Map tab to Graph ordering
   const getOrderParams = () => {
@@ -65,8 +127,10 @@ const Explore = () => {
     setSelectedPostIndex(null);
   };
 
+  const currentPostList = searchQuery ? postSearchResults : sortedPosts;
+
   const goToNextPost = () => {
-    if (selectedPostIndex < sortedPosts.length - 1) {
+    if (selectedPostIndex < currentPostList.length - 1) {
       setSelectedPostIndex(selectedPostIndex + 1);
     }
   };
@@ -85,8 +149,167 @@ const Explore = () => {
         <p className="text-white/60 text-lg">Discover trending posts and new creators</p>
       </div>
 
-      {/* Filter tabs */}
-      <div className="flex space-x-2 mb-8 p-1 bg-white/5 border border-white/10 rounded-2xl w-full md:w-fit overflow-x-auto no-scrollbar">
+      {/* Search Input */}
+      <div className="mb-8 max-w-2xl">
+        <div className="relative">
+          <svg
+            className="absolute left-4 top-1/2 -translate-y-1/2 w-6 h-6 text-white/40"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+            />
+          </svg>
+          <input
+            type="text"
+            placeholder="Search posts, hashtags, or creators..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full bg-white/5 border border-white/10 text-white placeholder-white/40 pl-12 pr-12 py-4 rounded-2xl text-lg focus:outline-none focus:ring-2 focus:ring-white/20 transition-all duration-200"
+          />
+          {searchQuery && (
+            <button
+              onClick={() => {
+                setSearchQuery("");
+                clearUserSearch();
+                setPostSearchResults([]);
+              }}
+              className="absolute right-4 top-1/2 -translate-y-1/2 p-2 hover:bg-white/10 rounded-full transition-colors"
+            >
+              <svg
+                className="w-5 h-5 text-white/40"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M6 18L18 6M6 6l12 12"
+                />
+              </svg>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {searchQuery ? (
+        /* Search Results View */
+        <div className="space-y-6">
+          {/* Search tabs inside Explore */}
+          <div className="flex space-x-2 mb-8 p-1 bg-white/5 border border-white/10 rounded-2xl w-fit">
+            <button
+              onClick={() => setSearchTab("posts")}
+              className={`px-6 py-2.5 rounded-xl font-medium text-sm transition-all duration-200 ${
+                searchTab === "posts"
+                  ? "bg-white text-black shadow-lg"
+                  : "text-white/60 hover:text-white"
+              }`}
+            >
+              Posts
+            </button>
+            <button
+              onClick={() => setSearchTab("users")}
+              className={`px-6 py-2.5 rounded-xl font-medium text-sm transition-all duration-200 ${
+                searchTab === "users"
+                  ? "bg-white text-black shadow-lg"
+                  : "text-white/60 hover:text-white"
+              }`}
+            >
+              Creators
+            </button>
+          </div>
+
+          <div>
+            {(searchTab === "posts" ? postSearchLoading : userSearchLoading) && (
+              <div className="space-y-6">
+                {searchTab === "users" ? (
+                  <div className="text-center py-16">
+                    <div className="w-8 h-8 border-2 border-white border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+                    <p className="text-white/60">Searching creators...</p>
+                  </div>
+                ) : (
+                  <div className="max-w-xl mx-auto space-y-6">
+                    <PostCardSkeleton />
+                    <PostCardSkeleton />
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Error Message */}
+            {(searchTab === "posts" ? postSearchError : userSearchError) && (
+              <div className="text-center py-16">
+                <h3 className="text-xl font-semibold text-white mb-2">Search Error</h3>
+                <p className="text-white/60">
+                  {searchTab === "posts" ? postSearchError : userSearchError}
+                </p>
+              </div>
+            )}
+
+            {/* No Results */}
+            {!(searchTab === "posts" ? postSearchLoading : userSearchLoading) &&
+             !(searchTab === "posts" ? postSearchError : userSearchError) &&
+             (searchTab === "posts" ? postSearchResults.length === 0 : userSearchResults.length === 0) && (
+              <div className="text-center py-16">
+                <h3 className="text-xl font-semibold text-white mb-2">No Results Found</h3>
+                <p className="text-white/60">
+                  {searchTab === "posts"
+                    ? "Try searching by keywords, authors, or hashtags (e.g. #web3)"
+                    : "Try searching by username or wallet address"}
+                </p>
+              </div>
+            )}
+
+            {/* Post Search Results */}
+            {!(searchTab === "posts" ? postSearchLoading : userSearchLoading) &&
+             searchTab === "posts" && postSearchResults.length > 0 && (
+              <div className="max-w-xl mx-auto space-y-6">
+                <h2 className="text-xl font-semibold text-white mb-2">
+                  Posts Found ({postSearchResults.length})
+                </h2>
+                {postSearchResults.map((post, index) => (
+                  <PostCard
+                    key={post.id}
+                    post={post}
+                    onClick={() => openPostModal(index)}
+                  />
+                ))}
+              </div>
+            )}
+
+            {/* Creator Search Results */}
+            {!(searchTab === "posts" ? postSearchLoading : userSearchLoading) &&
+             searchTab === "users" && userSearchResults.length > 0 && (
+              <div className="space-y-4 max-w-xl">
+                <h2 className="text-xl font-semibold text-white mb-4">
+                  Creators Found ({userSearchResults.length})
+                </h2>
+                <div className="grid gap-4">
+                  {userSearchResults.map((result) => (
+                    <ExploreSearchResultCard
+                      key={result.address}
+                      result={result}
+                      onClick={() => navigate(`/profile/${result.address}`)}
+                      formatAddress={formatAddress}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        /* Regular Explore Tab & Feed Layout */
+        <>
+          {/* Filter tabs */}
+          <div className="flex space-x-2 mb-8 p-1 bg-white/5 border border-white/10 rounded-2xl w-full md:w-fit overflow-x-auto no-scrollbar">
         {tabs.map((tab) => (
           <button
             key={tab.id}
@@ -321,20 +544,86 @@ const Explore = () => {
           Load More Posts
         </button>
       </div>
+        </>
+      )}
 
       {/* Post Modal */}
       <PostModal
-        post={selectedPostIndex !== null ? sortedPosts[selectedPostIndex] : null}
+        post={selectedPostIndex !== null ? currentPostList[selectedPostIndex] : null}
         isOpen={isModalOpen}
         onClose={closePostModal}
         onNext={goToNextPost}
         onPrev={goToPrevPost}
-        hasNext={selectedPostIndex !== null && selectedPostIndex < sortedPosts.length - 1}
+        hasNext={selectedPostIndex !== null && selectedPostIndex < currentPostList.length - 1}
         hasPrev={selectedPostIndex !== null && selectedPostIndex > 0}
       />
 
       {/* Auto Scroll Button */}
       <AutoScrollButton />
+    </div>
+  );
+};
+
+const ExploreSearchResultCard = ({ result, onClick, formatAddress }) => {
+  const displayName = getDisplayName(result.profile, result.address);
+
+  return (
+    <div className="bg-white/5 border border-white/10 rounded-2xl p-6 hover:bg-white/10 transition-colors">
+      <div className="flex items-center justify-between">
+        <div
+          className="flex items-center space-x-4 flex-1 cursor-pointer"
+          onClick={onClick}
+        >
+          <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center overflow-hidden flex-shrink-0">
+            {result.profile?.profileImage ? (
+              <img
+                src={getIPFSUrl(result.profile.profileImage, 128)}
+                alt="Profile"
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <span className="text-black font-semibold text-lg">
+                {displayName.slice(0, 2).toUpperCase()}
+              </span>
+            )}
+          </div>
+
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center space-x-2 mb-1">
+              <h3 className="font-semibold text-white text-lg truncate">
+                {displayName}
+              </h3>
+              {result.matchType === "username" && (
+                <span className="text-xs bg-white/10 text-white/80 px-2 py-1 rounded-full flex-shrink-0">
+                  Username
+                </span>
+              )}
+              {result.matchType === "displayName" && (
+                <span className="text-xs bg-white/10 text-white/80 px-2 py-1 rounded-full flex-shrink-0">
+                  Name
+                </span>
+              )}
+            </div>
+            <p className="text-sm text-white/60 truncate mb-2">
+              {formatAddress(result.address)}
+            </p>
+            {result.profile?.bio && (
+              <p className="text-sm text-white/80 line-clamp-2">
+                {result.profile.bio}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="ml-4 flex-shrink-0">
+          <FollowButton
+            userAddress={result.address}
+            size="medium"
+            variant="primary"
+            showFollowerCount={true}
+          />
+        </div>
+      </div>
     </div>
   );
 };
