@@ -7,7 +7,7 @@ const Footer = () => {
       <div className="flex flex-col md:flex-row justify-between items-center px-4 md:px-16 max-w-[1440px] mx-auto gap-6">
         <div className="flex flex-col items-center md:items-start gap-4">
           <div className="flex items-center gap-2 text-white">
-            <span className="font-headline-lg text-2xl tracking-wider">Socio3 V2</span>
+            <span className="font-headline-lg text-2xl tracking-wider">Socio3</span>
           </div>
           <p className="font-label-mono text-[#8e9192]">
             © 2026 Socio3 V2. Decentralized Architecture.
