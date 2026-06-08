@@ -3,6 +3,7 @@ import { useWeb3 } from '../context/Web3Context';
 import { useContracts } from '../hooks/useContracts';
 import { uploadToPinata, unpinFile, getIPFSUrl } from '../config/pinata';
 import { savePostSettings } from '../services/postSettingsService';
+import { indexPostForSearch } from '../services/postSearchService';
 import LoadingModal from '../components/LoadingModal';
 import SuccessModal from '../components/SuccessModal';
 import ErrorModal from '../components/ErrorModal';
@@ -126,7 +127,7 @@ const Upload = () => {
       console.log('Creating post on blockchain...');
       const postResult = await createPost(finalPinataResult.ipfsHash);
       
-      // Save post settings to Firebase
+      // Save post settings & index for search
       try {
         const postId = postResult.postId;
         
@@ -135,9 +136,13 @@ const Upload = () => {
             allowComments,
             showLikeCount
           });
+
+          // Extract hashtags from caption (e.g. "#web3 #ethereum" -> ["#web3", "#ethereum"])
+          const hashtags = caption.match(/#[a-zA-Z0-9_]+/g) || [];
+          await indexPostForSearch(postId, caption, hashtags, account);
         }
       } catch (settingsError) {
-        console.error('Failed to save post settings:', settingsError);
+        console.error('Failed to save post settings or index post:', settingsError);
       }
       
       setShowLoadingModal(false);
