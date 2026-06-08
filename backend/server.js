@@ -16,6 +16,7 @@ import cors from 'cors';
 import ipfsRouter from './routes/ipfs.js';
 import faucetRouter from './routes/faucet.js';
 import feedRouter from './routes/feed.js';
+import aiRouter from './routes/ai.js';
 import { getRedisClient } from './services/redis.js';
 
 const app  = express();
@@ -89,6 +90,7 @@ app.get('/health', async (req, res) => {
 app.use('/api/ipfs',   ipfsRouter);
 app.use('/api/faucet', faucetRouter);
 app.use('/api/feed',   feedRouter);
+app.use('/api/ai',     aiRouter);
 
 // 404 handler
 app.use((req, res) => {
