@@ -1,6 +1,6 @@
 import express from 'express';
 import { getRecentPostsPool, getFollowingList, getPostById } from '../services/graph.js';
-import { getAllPostStats, getUserInterests, saveUserInterests } from '../services/firestore.js';
+import { getAllPostStats, getUserInterests, saveUserInterests, getPostMetadata } from '../services/firestore.js';
 import { cacheGet, cacheSet } from '../services/redis.js';
 
 const router = express.Router();
@@ -97,6 +97,24 @@ router.get('/ranked', async (req, res) => {
       getUserInterests(userKey)
     ]);
 
+    // Fetch AI post metadata from Redis (using MGET for O(1) bulk fetch)
+    const postIds = posts.map(p => p.id);
+    const redis = req.app.get('redis');
+    let metadataList = [];
+    if (redis && postIds.length > 0) {
+      try {
+        metadataList = await redis.mget(postIds.map(id => `metadata:${id}`));
+      } catch (err) {
+        console.warn('[Feed Route] Failed to fetch metadata from Redis:', err.message);
+      }
+    }
+    const metadataMap = new Map();
+    metadataList.forEach((meta, idx) => {
+      if (meta) {
+        metadataMap.set(postIds[idx], meta);
+      }
+    });
+
     // Calculate raw engagement values for normalization
     const rawEngagementValues = posts.map((post) => {
       const stats = statsMap.get(post.id) || { commentCount: 0 };
@@ -123,12 +141,25 @@ router.get('/ranked', async (req, res) => {
       const relationshipScore = isFollowed ? 100 : 0;
 
       // 3. InterestScore (35% weight)
-      // Accumulate score for matching hashtags
+      // Accumulate score for matching hashtags and topics
       let interestSum = 0;
       const hashtags = post.hashtags || [];
       hashtags.forEach((tag) => {
         interestSum += userInterests[tag.toLowerCase()] || 0;
       });
+
+      // Add AI topics matching
+      const postMeta = metadataMap.get(post.id);
+      let parsedMeta = postMeta;
+      if (typeof postMeta === 'string') {
+        try { parsedMeta = JSON.parse(postMeta); } catch {}
+      }
+      if (parsedMeta && Array.isArray(parsedMeta.topics)) {
+        parsedMeta.topics.forEach((topic) => {
+          interestSum += userInterests[topic.toLowerCase()] || 0;
+        });
+      }
+
       const interestScore = Math.min(interestSum, 100); // Caps interest score at 100
 
       // 4. RecencyScore (15% weight)
@@ -193,29 +224,66 @@ router.post('/interaction', async (req, res) => {
         break;
     }
 
-    // If postId is provided, fetch post hashtags from The Graph
+    // If postId is provided, fetch post details & AI topics
     if (postId) {
-      const post = await getPostById(postId);
-      if (post && post.hashtags && post.hashtags.length > 0) {
-        const userInterests = await getUserInterests(userAddress);
+      const redis = req.app.get('redis');
+      let topics = [];
 
+      // 1. Try to load AI topics from Redis first
+      if (redis) {
+        try {
+          const cachedMeta = await redis.get(`metadata:${postId}`);
+          let parsedMeta = cachedMeta;
+          if (typeof cachedMeta === 'string') {
+            try { parsedMeta = JSON.parse(cachedMeta); } catch {}
+          }
+          if (parsedMeta && Array.isArray(parsedMeta.topics)) {
+            topics = parsedMeta.topics;
+          }
+        } catch (err) {
+          console.warn('[Interaction Logger] Failed to fetch metadata from Redis:', err.message);
+        }
+      }
+
+      // 2. Fallback to Firestore if not cached
+      if (topics.length === 0) {
+        try {
+          const fsMeta = await getPostMetadata(postId);
+          if (fsMeta) {
+            topics = fsMeta.topics || [];
+            if (redis) {
+              await redis.set(`metadata:${postId}`, fsMeta, { ex: 60 * 60 * 24 * 7 });
+            }
+          }
+        } catch (fsErr) {
+          console.warn('[Interaction Logger] Firestore metadata fetch failed:', fsErr.message);
+        }
+      }
+
+      const userInterests = await getUserInterests(userAddress);
+
+      // Log post hashtags
+      const post = await getPostById(postId);
+      if (post && post.hashtags) {
         post.hashtags.forEach((tag) => {
           const cleanTag = tag.toLowerCase().trim();
           userInterests[cleanTag] = (userInterests[cleanTag] || 0) + weight;
         });
+      }
 
-        // Save interests back to Firestore
-        await saveUserInterests(userAddress, userInterests);
-        
-        // Also clear user's cached ranked feed since interest profile has changed
+      // Log AI topics
+      topics.forEach((topic) => {
+        const cleanTopic = topic.toLowerCase().trim();
+        userInterests[cleanTopic] = (userInterests[cleanTopic] || 0) + weight;
+      });
+
+      // Save interests back to Firestore
+      await saveUserInterests(userAddress, userInterests);
+      
+      // Clear user's cached ranked feed since interest profile has changed
+      if (redis) {
         const cacheKey = `feed:ranked:${userAddress.toLowerCase()}`;
-        const redisKey = `ipfs:${userAddress.toLowerCase()}`; // Wait, the key is feed:ranked:${userAddress.toLowerCase()}
-        // To keep it simple, we don't necessarily delete the cache here or we can delete it via a simple redis action if we want.
-        // Let's delete the cached ranked feed to ensure they see interest updates on next refresh!
-        const redis = req.app.get('redis');
-        if (redis) {
-          await redis.del(cacheKey);
-        }
+        await redis.del(cacheKey);
       }
     }
 
