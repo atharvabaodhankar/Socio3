@@ -136,3 +136,45 @@ We successfully implemented the Discovery & Feed System Upgrade following the ap
 * **[usePosts.js](file:///c:/Users/baodh/OneDrive/Desktop/Projects/Socio3/frontend/src/hooks/usePosts.js)**: Exported the private `enrichPosts` helper function so it can be reused to populate search results.
 * **[Search.jsx](file:///c:/Users/baodh/OneDrive/Desktop/Projects/Socio3/frontend/src/pages/Search.jsx)**: Upgraded the Search page with tabbed navigation ("Users" vs "Posts"). When in the "Posts" tab, queries Firestore prefix indices for matches, resolves on-chain stats via The Graph, and renders fully-interactive `PostCard` grids with full detail modal navigation.
 
+---
+
+## AI Metadata & Content Intelligence Layer (June 2026)
+
+We have successfully integrated the **AI Metadata & Content Intelligence Layer** to enhance user engagement, post discoverability, and content safety.
+
+### 1. Key Features and Services
+
+* **Round-Robin Groq API Key Rotation**: Added fallback support for both `GROQ_API_KEYS` and `GROQ_API_KEY` (comma-separated lists) inside `backend/services/groq.js` to rotate through the 5 provided LPUs, distributing API request loads dynamically.
+* **Structured Groq Text Pipeline**:
+  - Model: `llama-3.3-70b-versatile`
+  - Function: Automatically extracts system-facing topics (lowercase, alphanumeric/hyphens) and generates user-facing suggested hashtags (prefixed with `#`) from captions.
+* **Structured Groq Vision Pipeline**:
+  - Model: `meta-llama/llama-4-scout-17b-16e-instruct`
+  - Function: Inspects uploaded images to suggest captions (descriptions under 20 words), extract topics, generate hashtag suggestions, and produce detailed **altText** for image accessibility and future SEO enhancements.
+* **Parallel Safety & Enrichment Workflow**:
+  - Running parallel Branch A (Jigsaw NSFW filter) and Branch B (Groq Vision/Text) to ensure safety check validation does not block metadata enrichment.
+  - Merges safety flags with metadata fields before saving to Firestore collection `postMetadata/{postId}`.
+* **Asynchronous Posting Flow**:
+  - Offloaded heavy safety validations and Groq API calls to a non-blocking background `/api/ai/enrich-post` endpoint, returning an immediate `202 Accepted` to the client. Posting on-chain is fast and never blocked by AI.
+
+### 2. Frontend User Experience (UX)
+
+* **[Upload.jsx](file:///c:/Users/baodh/OneDrive/Desktop/Projects/Socio3/frontend/src/pages/Upload.jsx)**:
+  - Added background file scans and safety checks during selection.
+  - Renders a clean **✨ AI Suggestions** card if suggestions are active.
+  - Users have full control: they can apply the suggested caption, click individual suggested hashtag chips to add them to their draft, or choose to ignore/clear the suggestions.
+* **[PostCard.jsx](file:///c:/Users/baodh/OneDrive/Desktop/Projects/Socio3/frontend/src/components/PostCard.jsx)** & **[PostModal.jsx](file:///c:/Users/baodh/OneDrive/Desktop/Projects/Socio3/frontend/src/components/PostModal.jsx)**:
+  - Updated image components to use `post.altText || post.caption` for their `alt` tag, boosting accessibility.
+
+### 3. Recommendation & Feed Scoring
+
+* **[feed.js](file:///c:/Users/baodh/OneDrive/Desktop/Projects/Socio3/backend/routes/feed.js)**:
+  - Ranked feed now performs an `MGET` bulk fetch against Upstash Redis (`metadata:${postId}`) for cached AI topics.
+  - Dynamic user interest profile scores are adjusted by views (+1), likes (+3), comments (+5), and tips (+10), matching both user-facing hashtags and system-facing AI topics.
+
+### 4. Historical Posts Backfill
+
+* **[backfill.js](file:///c:/Users/baodh/OneDrive/Desktop/Projects/Socio3/backend/backfill.js)** [NEW]:
+  - Created a script to resolve IPFS contents for existing posts, call Jigsaw and Groq services, and write the generated AI metadata to Firestore and Redis.
+  - **Result**: Successfully processed and enriched **27 historical posts**!
+
