@@ -434,7 +434,7 @@ const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
         {post.imageUrl ? (
           <img
             src={post.imageUrl}
-            alt="Post content"
+            alt={post.altText || post.caption || "Post content"}
             className="w-full h-full object-cover"
           />
         ) : (
