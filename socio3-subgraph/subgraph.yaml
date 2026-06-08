@@ -81,3 +81,19 @@ dataSources:
         - event: ProfileUpdated(indexed address,string,uint256)
           handler: handleProfileUpdated
       file: ./src/mapping.ts
+
+templates:
+  - kind: file/ipfs
+    name: PostMetadata
+    network: polygon-amoy
+    mapping:
+      kind: ethereum/events
+      apiVersion: 0.0.7
+      language: wasm/assemblyscript
+      file: ./src/mapping.ts
+      handler: handlePostMetadata
+      entities:
+        - Post
+      abis:
+        - name: PostContract
+          file: ./abis/PostContract.json

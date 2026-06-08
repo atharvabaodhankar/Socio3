@@ -8,6 +8,8 @@ type Post @entity(immutable: false) {
   reportCount: BigInt!           # number of reports
   isRemoved: Boolean!            # true after PostRemoved event
   removalReason: String          # null until removed
+  hashtags: [String!]
+  mentions: [String!]
 }
 
 type User @entity(immutable: false) {
