@@ -1,5 +1,5 @@
 
-const GRAPH_URL = "https://api.studio.thegraph.com/query/1745627/socio-3/0.0.1";
+const GRAPH_URL = "https://api.studio.thegraph.com/query/1745627/socio-3/0.0.2";
 
 const run = async () => {
   const query = `
