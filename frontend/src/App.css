@@ -185,3 +185,73 @@ html {
 .animate-border-rotate {
   animation: border-rotate 6s linear infinite;
 }
+
+/* Socio3 V2 Landing Page Adaptations */
+.bloom-effect {
+  box-shadow: 0 0 20px rgba(255, 255, 255, 0.2);
+  transition: box-shadow 0.3s ease, transform 0.2s ease;
+}
+.bloom-effect:hover {
+  box-shadow: 0 0 40px rgba(255, 255, 255, 0.4);
+}
+.glass-panel {
+  background: rgba(255, 255, 255, 0.03);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-left: 1px solid rgba(255, 255, 255, 0.05);
+  border-right: 1px solid rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+}
+.text-glow {
+  text-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
+}
+.ambient-light {
+  position: absolute;
+  width: 60vw;
+  height: 60vw;
+  background: radial-gradient(circle, rgba(255,255,255,0.05) 0%, rgba(19,19,19,0) 70%);
+  top: -30%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* Custom Font Utilities */
+.font-display-xl {
+  font-family: 'Sora', sans-serif !important;
+  font-size: clamp(40px, 8vw, 72px) !important;
+  line-height: 1.1 !important;
+  letter-spacing: -0.04em !important;
+  font-weight: 700 !important;
+}
+.font-headline-lg {
+  font-family: 'Sora', sans-serif !important;
+  font-size: clamp(28px, 5vw, 48px) !important;
+  line-height: 1.2 !important;
+  letter-spacing: -0.02em !important;
+  font-weight: 600 !important;
+}
+.font-headline-lg-mobile {
+  font-family: 'Sora', sans-serif !important;
+  font-size: 32px !important;
+  line-height: 1.2 !important;
+  font-weight: 600 !important;
+}
+.font-body-md {
+  font-family: 'Inter', sans-serif !important;
+  font-size: 16px !important;
+  line-height: 1.6 !important;
+  letter-spacing: 0.01em !important;
+  font-weight: 400 !important;
+}
+.font-label-mono {
+  font-family: 'JetBrains Mono', monospace !important;
+  font-size: 12px !important;
+  line-height: 1.0 !important;
+  letter-spacing: 0.1em !important;
+  font-weight: 500 !important;
+}
+
+

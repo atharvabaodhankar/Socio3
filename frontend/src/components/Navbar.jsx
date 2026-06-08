@@ -94,6 +94,12 @@ const Navbar = () => {
     }
   ];
 
+  const isLandingPageDisconnected = location.pathname === '/' && !isConnected;
+
+  if (isLandingPageDisconnected) {
+    return null;
+  }
+
   return (
     <>
       {/* Desktop Sidebar */}

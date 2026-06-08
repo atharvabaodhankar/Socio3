@@ -33,269 +33,225 @@ const Home = () => {
 
   if (!isConnected) {
     return (
-      <div className="min-h-screen bg-black text-white relative">
-        {/* Glow Effects in Background */}
-        <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          <div className="absolute top-[10%] left-[20%] w-[500px] h-[500px] bg-white/[0.03] rounded-full blur-[120px]" />
-          <div className="absolute bottom-[20%] right-[10%] w-[600px] h-[600px] bg-white/[0.02] rounded-full blur-[150px]" />
-        </div>
-
-        {/* Hero Section */}
-        <div className="relative min-h-screen flex flex-col items-center justify-center px-6 pt-16">
-          <div className="relative z-10 text-center max-w-5xl mx-auto">
-            {/* Socio3 Logo with rotation/glow */}
-            <div className="mb-8 flex justify-center relative">
-              <div className="absolute inset-[-10px] bg-white/5 rounded-full blur-xl animate-pulse"></div>
+      <div className="bg-[#131313] text-[#e2e2e2] min-h-screen relative overflow-x-hidden selection:bg-white selection:text-[#131313]">
+        <div className="ambient-light"></div>
+        
+        {/* TopNavBar Component */}
+        <nav className="bg-[#131313]/30 backdrop-blur-xl fixed top-0 left-0 right-0 w-full z-50 shadow-[0_0_20px_rgba(255,255,255,0.05)] border-b border-white/5">
+          <div className="flex justify-between items-center px-4 md:px-16 py-6 max-w-[1440px] mx-auto">
+            <div className="flex items-center gap-4">
               <img 
-                src="/socio3.png" 
                 alt="Socio3 Logo" 
-                className="w-28 h-28 md:w-36 md:h-36 relative z-10 animate-float"
+                className="h-8 w-8 object-contain" 
+                src="/socio3.png"
               />
+              <span className="font-headline-lg-mobile md:font-headline-lg text-xl md:text-3xl tracking-tighter text-white">Socio3</span>
             </div>
-            
-            {/* Title with Gradient Text */}
-            <h1 className="text-6xl md:text-8xl font-black mb-6 tracking-tight bg-gradient-to-b from-white via-white to-white/40 bg-clip-text text-transparent">
-              Socio3
-            </h1>
-            
-            {/* Subtitle */}
-            <p className="text-xl md:text-2xl text-white/90 font-medium mb-8 tracking-wide uppercase max-w-xl mx-auto">
-              Own Your Social
-            </p>
-            
-            {/* Description */}
-            <p className="text-base md:text-lg text-white/60 max-w-3xl mx-auto leading-relaxed mb-12 font-normal">
-              The premium, censorship-resilient social layer. Create content, own your data on IPFS, 
-              and tip creators gaslessly with automated Web3 smart accounts.
-            </p>
+            <div className="hidden md:flex gap-8 items-center">
+              <a className="text-[#c4c7c8] font-medium hover:text-white transition-all duration-300" href="#feed-preview">Browse Live Feed</a>
+            </div>
+            <button 
+              onClick={connectWallet}
+              className="bg-white text-black font-body-md px-6 py-3 rounded-full hover:shadow-[0_0_20px_rgba(255,255,255,0.2)] transition-all duration-300 scale-95 active:scale-90 flex items-center gap-2"
+            >
+              <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>account_balance_wallet</span>
+              Connect Wallet
+            </button>
+          </div>
+        </nav>
 
-            {/* CTA Buttons */}
-            <div className="flex flex-col sm:flex-row gap-4 justify-center items-center mb-16">
+        <main className="pt-32 pb-24 px-4 md:px-16 max-w-[1440px] mx-auto space-y-32">
+          {/* Hero Section */}
+          <section className="text-center space-y-8 flex flex-col items-center justify-center min-h-[60vh] relative">
+            <h1 className="font-display-xl text-white text-glow max-w-4xl mx-auto">
+              Socio3: Own Your Social
+            </h1>
+            <p className="font-body-md text-[#c4c7c8] max-w-2xl mx-auto text-lg md:text-xl font-light">
+              The premium, censorship-resilient social layer. Create content, own your data on IPFS, and tip creators gaslessly with automated Web3 smart accounts.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-4 justify-center mt-12 w-full max-w-md mx-auto">
               <button 
                 onClick={connectWallet}
-                className="w-full sm:w-auto bg-white hover:bg-white/95 text-black px-8 py-4 text-sm font-semibold rounded-xl transition-all duration-200 shadow-[0_0_20px_rgba(255,255,255,0.25)] hover:scale-[1.02]"
+                className="flex-1 bg-white text-black font-body-md font-semibold px-8 py-4 rounded-full bloom-effect flex justify-center items-center gap-2 group hover:scale-105 transition-all duration-300"
               >
+                <span className="material-symbols-outlined transition-transform group-hover:translate-x-1" style={{ fontVariationSettings: "'FILL' 1" }}>rocket_launch</span>
                 Connect Wallet
               </button>
               <a 
-                href="#feed-preview" 
-                className="w-full sm:w-auto bg-white/5 hover:bg-white/10 border border-white/15 text-white px-8 py-4 text-sm font-medium rounded-xl inline-flex items-center justify-center transition-all duration-200 hover:scale-[1.02]"
+                href="#feed-preview"
+                className="flex-1 glass-panel border border-white/20 text-white font-body-md font-semibold px-8 py-4 rounded-full hover:bg-white/5 transition-colors flex justify-center items-center gap-2"
               >
+                <span className="material-symbols-outlined">explore</span>
                 Browse Live Feed
               </a>
             </div>
+          </section>
 
-            {/* Scroll Indicator */}
-            <div className="animate-bounce">
-              <svg className="w-5 h-5 text-white/40 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-              </svg>
+          {/* Features (Architectural Advances) - Bento Grid */}
+          <section className="space-y-12">
+            <div className="text-center space-y-4">
+              <span className="font-label-mono text-[#8e9192] uppercase tracking-widest">Architectural Advances</span>
+              <h2 className="font-headline-lg-mobile md:font-headline-lg text-white">Engineered for Freedom</h2>
             </div>
-          </div>
-        </div>
-
-        {/* V2 Core Technology Stack / Features Section */}
-        <div className="py-24 px-6 border-t border-white/5 bg-[#030303]">
-          <div className="max-w-6xl mx-auto">
-            <div className="text-center mb-20">
-              <span className="text-xs font-semibold tracking-widest text-white/50 uppercase bg-white/5 px-3.5 py-1.5 rounded-full border border-white/10">
-                Architectural Advances
-              </span>
-              <h2 className="text-4xl md:text-5xl font-bold text-white mt-4 mb-4 tracking-tight">
-                Socio3 V2 Protocol
-              </h2>
-              <p className="text-white/60 max-w-xl mx-auto text-sm md:text-base font-light">
-                Leveraging Account Abstraction and Decentralized Infrastructures for premium social interactions.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-              {/* Feature 1: Account Abstraction */}
-              <div className="bg-white/[0.02] border border-white/10 hover:border-white/20 p-8 rounded-2xl transition-all duration-300 flex flex-col justify-between group">
-                <div>
-                  <div className="w-12 h-12 bg-white/5 rounded-xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                    <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 009 11V5a2 2 0 00-2-2H4a2 2 0 00-2 2v6a12 12 0 001.8 6.284M21 12c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09a13.916 13.916 0 002.5-6.384V5a2 2 0 00-2-2h-3a2 2 0 00-2 2v6a12 12 0 001.8 6.284" />
-                    </svg>
-                  </div>
-                  <h3 className="text-lg font-semibold mb-3 text-white">Smart Accounts (ERC-4337)</h3>
-                  <p className="text-white/50 text-sm leading-relaxed font-light">
-                    Auto-sponsored gasless tipping, instant smart wallets, and seamless social logins with zero friction.
-                  </p>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {/* Feature 1 */}
+              <div className="glass-panel p-8 rounded-xl lg:col-span-2 relative overflow-hidden group hover:bg-white/5 transition-all duration-500">
+                <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full blur-3xl group-hover:bg-white/10 transition-all duration-500"></div>
+                <div className="mb-6 w-12 h-12 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-white group-hover:scale-110 transition-transform">
+                  <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>account_circle</span>
                 </div>
+                <h3 className="font-headline-lg-mobile text-white mb-2 text-2xl">Smart Accounts (ERC-4337)</h3>
+                <p className="font-body-md text-[#c4c7c8] font-light">Auto-sponsored gasless tipping, instant smart wallets, and seamless social logins with zero friction.</p>
               </div>
 
-              {/* Feature 2: AI Co-Pilot */}
-              <div className="bg-white/[0.02] border border-white/10 hover:border-white/20 p-8 rounded-2xl transition-all duration-300 flex flex-col justify-between group">
-                <div>
-                  <div className="w-12 h-12 bg-white/5 rounded-xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                    <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-                    </svg>
-                  </div>
-                  <h3 className="text-lg font-semibold mb-3 text-white">AI Creator Suite</h3>
-                  <p className="text-white/50 text-sm leading-relaxed font-light">
-                    Powered by Groq models for instant caption enrichment and relevant hashtag generation.
-                  </p>
+              {/* Feature 2 */}
+              <div className="glass-panel p-8 rounded-xl relative overflow-hidden group hover:bg-white/5 transition-all duration-500">
+                <div className="mb-6 w-12 h-12 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-white group-hover:scale-110 transition-transform">
+                  <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>psychology</span>
                 </div>
+                <h3 className="font-headline-lg-mobile text-white mb-2 text-xl">AI Creator Suite</h3>
+                <p className="font-body-md text-[#c4c7c8] font-light">Powered by Groq models for instant caption enrichment and relevant hashtag generation.</p>
               </div>
 
-              {/* Feature 3: IPFS Storage */}
-              <div className="bg-white/[0.02] border border-white/10 hover:border-white/20 p-8 rounded-2xl transition-all duration-300 flex flex-col justify-between group">
-                <div>
-                  <div className="w-12 h-12 bg-white/5 rounded-xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                    <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-                    </svg>
-                  </div>
-                  <h3 className="text-lg font-semibold mb-3 text-white">IPFS Host Standard</h3>
-                  <p className="text-white/50 text-sm leading-relaxed font-light">
-                    Decentralized media storage via Pinata. Content remains owned by the author and is censorship-proof.
-                  </p>
+              {/* Feature 3 */}
+              <div className="glass-panel p-8 rounded-xl relative overflow-hidden group hover:bg-white/5 transition-all duration-500">
+                <div className="mb-6 w-12 h-12 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-white group-hover:scale-110 transition-transform">
+                  <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>dns</span>
                 </div>
+                <h3 className="font-headline-lg-mobile text-white mb-2 text-xl">IPFS Host Standard</h3>
+                <p className="font-body-md text-[#c4c7c8] font-light">Decentralized media storage via Pinata. Content remains owned by the author and is censorship-proof.</p>
               </div>
 
-              {/* Feature 4: Safety scan */}
-              <div className="bg-white/[0.02] border border-white/10 hover:border-white/20 p-8 rounded-2xl transition-all duration-300 flex flex-col justify-between group">
-                <div>
-                  <div className="w-12 h-12 bg-white/5 rounded-xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                    <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                    </svg>
-                  </div>
-                  <h3 className="text-lg font-semibold mb-3 text-white">Real-Time Moderation</h3>
-                  <p className="text-white/50 text-sm leading-relaxed font-light">
-                    Automated NSFW scanning through Jigsawstack filters ensures community compliance.
-                  </p>
+              {/* Feature 4 */}
+              <div className="glass-panel p-8 rounded-xl lg:col-span-2 relative overflow-hidden group hover:bg-white/5 transition-all duration-500">
+                <div className="absolute bottom-0 left-0 w-32 h-32 bg-white/5 rounded-full blur-3xl group-hover:bg-primary/10 transition-all duration-500"></div>
+                <div className="mb-6 w-12 h-12 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-white group-hover:scale-110 transition-transform">
+                  <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>security</span>
                 </div>
+                <h3 className="font-headline-lg-mobile text-white mb-2 text-2xl">Real-Time Moderation</h3>
+                <p className="font-body-md text-[#c4c7c8] font-light">Automated NSFW scanning through Jigsawstack filters ensures community compliance.</p>
               </div>
             </div>
-          </div>
-        </div>
+          </section>
 
-        {/* Live Statistics Section */}
-        <div className="py-16 px-6 bg-black border-t border-white/5">
-          <div className="max-w-4xl mx-auto">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
-              <div>
-                <div className="text-4xl font-extrabold text-white mb-1">0%</div>
-                <div className="text-white/40 text-xs tracking-wider uppercase font-medium">Platform Fees</div>
+          {/* Stats Section */}
+          <section className="border-y border-white/10 py-16 my-24 relative">
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent opacity-50"></div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center relative z-10">
+              <div className="space-y-2">
+                <div className="font-display-xl text-white text-glow text-4xl md:text-5xl lg:text-6xl">0%</div>
+                <div className="font-label-mono text-[#8e9192] uppercase tracking-wider">Platform Fees</div>
               </div>
-              <div>
-                <div className="text-4xl font-extrabold text-white mb-1">100%</div>
-                <div className="text-white/40 text-xs tracking-wider uppercase font-medium">Gas Sponsored</div>
+              <div className="space-y-2">
+                <div className="font-display-xl text-white text-glow text-4xl md:text-5xl lg:text-6xl">100%</div>
+                <div className="font-label-mono text-[#8e9192] uppercase tracking-wider">Gas Sponsored</div>
               </div>
-              <div>
-                <div className="text-4xl font-extrabold text-white mb-1">Instant</div>
-                <div className="text-white/40 text-xs tracking-wider uppercase font-medium">ETH Tip Settlement</div>
+              <div className="space-y-2">
+                <div className="font-display-xl text-white text-glow text-4xl md:text-5xl lg:text-6xl">ETH</div>
+                <div className="font-label-mono text-[#8e9192] uppercase tracking-wider">Instant Tip Settlement</div>
               </div>
-              <div>
-                <div className="text-4xl font-extrabold text-white mb-1">Decentralized</div>
-                <div className="text-white/40 text-xs tracking-wider uppercase font-medium">The Graph Indexing</div>
+              <div className="space-y-2">
+                <div className="font-display-xl text-white text-glow text-4xl md:text-5xl lg:text-6xl">Graph</div>
+                <div className="font-label-mono text-[#8e9192] uppercase tracking-wider">Decentralized Indexing</div>
               </div>
             </div>
-          </div>
-        </div>
+          </section>
 
-        {/* Live Feed Preview Section */}
-        <div id="feed-preview" className="py-24 px-6 border-t border-white/5 bg-[#030303]">
-          <div className="max-w-6xl mx-auto">
-            <div className="text-center mb-16">
-              <span className="text-xs font-semibold tracking-widest text-white/50 uppercase bg-white/5 px-3.5 py-1.5 rounded-full border border-white/10">
-                Explore Content
-              </span>
-              <h2 className="text-4xl font-bold text-white mt-4 mb-4 tracking-tight">
-                Live Community Feed
-              </h2>
-              <p className="text-white/60 max-w-xl mx-auto text-sm md:text-base font-light">
-                Below are active posts directly retrieved from the blockchain indexer. Connect your wallet to like, comment, or tip.
-              </p>
+          {/* Live Community Feed Section */}
+          <section id="feed-preview" className="space-y-8 scroll-mt-24">
+            <div className="flex justify-between items-end border-b border-white/10 pb-4">
+              <h2 className="font-headline-lg-mobile md:font-headline-lg text-white">Explore Content: Live Community Feed</h2>
+              <a className="font-label-mono text-white hover:text-white/80 transition-colors hidden md:flex items-center gap-1 group" href="#feed-preview">
+                VIEW ALL <span className="material-symbols-outlined text-[14px] group-hover:translate-x-1 transition-transform">arrow_forward</span>
+              </a>
             </div>
 
             {feedLoading ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                <PostCardSkeleton />
-                <PostCardSkeleton />
-                <PostCardSkeleton />
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="h-96 bg-white/5 rounded-xl animate-pulse" />
+                <div className="h-96 bg-white/5 rounded-xl animate-pulse" />
+                <div className="h-96 bg-white/5 rounded-xl animate-pulse" />
               </div>
             ) : allPostsFeed && allPostsFeed.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {allPostsFeed.slice(0, 6).map((post, idx) => (
-                  <div 
+                  <article 
                     key={post.id} 
                     onClick={() => openPostModal(idx)}
-                    className="bg-white/[0.02] border border-white/10 rounded-2xl overflow-hidden cursor-pointer hover:border-white/20 hover:scale-[1.02] transition-all duration-200 flex flex-col h-full group"
+                    className="glass-panel rounded-xl overflow-hidden group hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between"
                   >
-                    <div className="aspect-video w-full bg-black relative overflow-hidden">
+                    <div className="aspect-square bg-white/5 relative overflow-hidden flex items-center justify-center">
                       <img 
                         src={post.imageUrl} 
-                        alt={post.caption || "Decentralized Post"} 
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        alt={post.caption || "Post preview"} 
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       />
-                    </div>
-                    <div className="p-6 flex flex-col justify-between flex-grow">
-                      <div>
-                        <div className="flex items-center space-x-2.5 mb-3">
-                          <div className="w-6 h-6 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center">
-                            <span className="text-white font-bold text-[9px]">
-                              {post.authorUsername ? post.authorUsername.slice(0, 2).toUpperCase() : '0X'}
-                            </span>
-                          </div>
-                          <span className="text-xs text-white/60 font-mono truncate max-w-[150px]">
-                            {post.authorUsername || formatAddress(post.author)}
-                          </span>
-                        </div>
-                        <p className="text-white/80 text-sm line-clamp-3 leading-relaxed mb-4">
-                          {post.caption || "No caption content"}
-                        </p>
-                      </div>
-                      <div className="flex items-center justify-between pt-4 border-t border-white/5 mt-auto">
-                        <span className="text-[10px] text-white/40">
-                          {new Date(post.timestamp).toLocaleDateString()}
-                        </span>
-                        <div className="flex items-center space-x-3 text-white/50">
-                          <span className="text-xs flex items-center gap-1">
-                            <svg className="w-3.5 h-3.5 text-white/50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-                            </svg>
-                            {post.likes}
-                          </span>
-                          <span className="text-xs flex items-center gap-1">
-                            <svg className="w-3.5 h-3.5 text-white/50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1" />
-                            </svg>
-                            {post.tips?.toFixed(3)} ETH
-                          </span>
-                        </div>
+                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                        <button className="bg-white/10 backdrop-blur-md border border-white/20 p-3 rounded-full text-white hover:bg-white/20 transition-colors">
+                          <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>visibility</span>
+                        </button>
                       </div>
                     </div>
-                  </div>
+                    
+                    {/* Caption Preview (Added for rich context) */}
+                    {post.caption && (
+                      <p className="px-4 pt-4 text-sm text-[#e2e2e2]/70 line-clamp-2 leading-relaxed">
+                        {post.caption}
+                      </p>
+                    )}
+
+                    <div className="p-4 flex items-center justify-between border-t border-white/5 mt-auto">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white font-label-mono text-xs border border-white/10">
+                          {post.authorUsername 
+                            ? post.authorUsername.slice(0, 2).toUpperCase() 
+                            : formatAddress(post.author).slice(2, 4).toUpperCase()}
+                        </div>
+                        <div className="font-label-mono text-label-mono text-[#c4c7c8]">
+                          {new Date(post.timestamp).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 text-white font-label-mono text-label-mono bg-white/5 px-2 py-1 rounded-full border border-white/10">
+                        <span className="material-symbols-outlined text-[14px]">diamond</span> {post.tips?.toFixed(3)} ETH
+                      </div>
+                    </div>
+                  </article>
                 ))}
               </div>
             ) : (
-              <div className="text-center py-16 bg-white/[0.02] border border-white/10 rounded-2xl">
-                <p className="text-white/60 text-sm">No posts currently loaded from indexer.</p>
+              <div className="text-center py-16 bg-white/5 border border-white/10 rounded-xl">
+                <p className="text-[#c4c7c8]">No active posts found on Amoy testnet feed.</p>
               </div>
             )}
-          </div>
-        </div>
 
-        {/* Footer */}
-        <div className="py-16 px-6 border-t border-white/5 bg-black">
-          <div className="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center gap-6">
-            <div className="flex items-center space-x-3">
-              <img 
-                src="/socio3.png" 
-                alt="Socio3 Logo" 
-                className="w-8 h-8 rounded-lg"
-              />
-              <span className="text-lg font-bold text-white tracking-wider">Socio3</span>
+            <div className="md:hidden mt-6 text-center">
+              <button className="glass-panel border border-white/20 text-white font-label-mono px-6 py-3 rounded-full hover:bg-white/5 transition-colors w-full flex items-center justify-center gap-2">
+                VIEW ALL <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
+              </button>
             </div>
-            <div className="text-white/40 text-xs font-light">
-              Built on Arbitrum & Polygon • Powered by IPFS & Account Abstraction
+          </section>
+        </main>
+
+        {/* Footer Component */}
+        <footer className="bg-black w-full py-16 border-t border-white/5 mt-32">
+          <div className="flex flex-col md:flex-row justify-between items-center px-4 md:px-16 max-w-[1440px] mx-auto gap-6">
+            <div className="flex flex-col items-center md:items-start gap-4">
+              <div className="flex items-center gap-2 text-white">
+                <span className="font-headline-lg text-2xl tracking-wider">Socio3 V2</span>
+              </div>
+              <p className="font-label-mono text-[#8e9192]">
+                © 2026 Socio3 V2. Decentralized Architecture.
+              </p>
             </div>
+            <ul className="flex flex-wrap justify-center gap-8 mt-8 md:mt-0">
+              <li><a className="font-label-mono text-[#8e9192] hover:text-white transition-colors" href="#">Protocol</a></li>
+              <li><a className="font-label-mono text-[#8e9192] hover:text-white transition-colors" href="#">Docs</a></li>
+              <li><a className="font-label-mono text-[#8e9192] hover:text-white transition-colors" href="#">Governance</a></li>
+              <li><a className="font-label-mono text-[#8e9192] hover:text-white transition-colors" href="#">Security</a></li>
+            </ul>
           </div>
-        </div>
+        </footer>
       </div>
     );
   }

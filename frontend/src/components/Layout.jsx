@@ -3,17 +3,19 @@ import { useLocation } from 'react-router-dom';
 import Navbar from './Navbar';
 import ScrollToTop from './ScrollToTop';
 import WalletConnectionHandler from './WalletConnectionHandler';
+import { useWeb3 } from '../context/Web3Context';
 
 const Layout = ({ children }) => {
   const location = useLocation();
-  const isMessages = location.pathname === '/messages';
+  const { isConnected } = useWeb3();
+  const isLandingPageDisconnected = location.pathname === '/' && !isConnected;
 
   return (
     <div className="min-h-screen bg-black text-white">
       <Navbar />
       <WalletConnectionHandler />
-      <div className="md:pl-20 transition-all duration-300">
-        <main className="max-w-6xl mx-auto pb-20 md:pb-8">
+      <div className={`${isLandingPageDisconnected ? '' : 'md:pl-20'} transition-all duration-300`}>
+        <main className={`${isLandingPageDisconnected ? 'max-w-none' : 'max-w-6xl mx-auto pb-20 md:pb-8'}`}>
           {children}
         </main>
       </div>
