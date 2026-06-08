@@ -9,7 +9,6 @@ import {
   Bytes,
   BigInt,
   BigDecimal,
-  Int8,
 } from "@graphprotocol/graph-ts";
 
 export class Post extends Entity {
@@ -156,6 +155,40 @@ export class Post extends Entity {
       this.unset("removalReason");
     } else {
       this.set("removalReason", Value.fromString(<string>value));
+    }
+  }
+
+  get hashtags(): Array<string> | null {
+    let value = this.get("hashtags");
+    if (!value || value.kind == ValueKind.NULL) {
+      return null;
+    } else {
+      return value.toStringArray();
+    }
+  }
+
+  set hashtags(value: Array<string> | null) {
+    if (!value) {
+      this.unset("hashtags");
+    } else {
+      this.set("hashtags", Value.fromStringArray(<Array<string>>value));
+    }
+  }
+
+  get mentions(): Array<string> | null {
+    let value = this.get("mentions");
+    if (!value || value.kind == ValueKind.NULL) {
+      return null;
+    } else {
+      return value.toStringArray();
+    }
+  }
+
+  set mentions(value: Array<string> | null) {
+    if (!value) {
+      this.unset("mentions");
+    } else {
+      this.set("mentions", Value.fromStringArray(<Array<string>>value));
     }
   }
 }
