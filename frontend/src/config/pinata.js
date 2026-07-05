@@ -1,3 +1,5 @@
+import imageCompression from 'browser-image-compression';
+
 // Pinata configuration for IPFS uploads
 export const PINATA_CONFIG = {
   apiKey: import.meta.env.VITE_PINATA_API_KEY,
@@ -7,9 +9,27 @@ export const PINATA_CONFIG = {
 
 export const uploadToPinata = async (file, caption = '') => {
   try {
+    let fileToUpload = file;
+
+    // Compress image if applicable
+    if (file.type && file.type.startsWith('image/')) {
+      const options = {
+        maxSizeMB: 1, // Max file size in MB
+        maxWidthOrHeight: 1920,
+        useWebWorker: true,
+      };
+      try {
+        console.log(`[Upload] Original size: ${(file.size / 1024 / 1024).toFixed(2)} MB`);
+        fileToUpload = await imageCompression(file, options);
+        console.log(`[Upload] Compressed size: ${(fileToUpload.size / 1024 / 1024).toFixed(2)} MB`);
+      } catch (error) {
+        console.warn('Image compression failed, falling back to original file:', error);
+      }
+    }
+
     // First upload the image file
     const imageFormData = new FormData();
-    imageFormData.append('file', file);
+    imageFormData.append('file', fileToUpload);
 
     const imageMetadata = JSON.stringify({
       name: `socio3-image-${Date.now()}`,
