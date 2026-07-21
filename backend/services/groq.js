@@ -45,7 +45,7 @@ export const suggestFromText = async (caption) => {
   }
 
   const payload = {
-    model: 'llama-3.3-70b-versatile',
+    model: process.env.GROQ_TEXT_MODEL || 'qwen/qwen3.6-27b',
     response_format: { type: 'json_object' },
     messages: [
       {
@@ -87,7 +87,7 @@ export const suggestFromImage = async (imageUrl, caption = '') => {
   }
 
   const payload = {
-    model: 'meta-llama/llama-4-scout-17b-16e-instruct',
+    model: process.env.GROQ_VISION_MODEL || 'qwen/qwen3.6-27b',
     response_format: { type: 'json_object' },
     messages: [
       {
