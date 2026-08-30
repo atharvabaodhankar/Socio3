@@ -5,10 +5,11 @@ import { useWeb3 } from '../context/Web3Context';
 import { useContracts } from '../hooks/useContracts';
 import { saveReportNotification, getReportTypeName } from '../services/reportService';
 import { useSocialInteractions } from '../hooks/useSocialInteractions';
-import { useUsernames } from '../hooks/useUsernames';
+import { useProfiles } from '../hooks/useProfiles';
 import { useSavedPosts } from '../hooks/useSavedPosts';
 import { saveTipMessage } from '../services/tipService';
 import { getUserProfile, getDisplayName } from '../services/profileService';
+import { getIPFSUrl } from '../config/pinata';
 import { logInteraction } from '../services/interactionService';
 import LoadingModal from './LoadingModal';
 import SuccessModal from './SuccessModal';
@@ -39,7 +40,7 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
     ].filter(Boolean);
   }, [post?.author, comments]);
   
-  const { getDisplayName } = useUsernames(userAddresses);
+  const { getProfile, getDisplayName } = useProfiles(userAddresses);
   
   const [comment, setComment] = useState('');
   const [tipAmount, setTipAmount] = useState('');
@@ -58,6 +59,13 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
   const [successType, setSuccessType] = useState(""); // "tip" or "report"
   const [modalMessage, setModalMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+
+  const getProfileImageUrl = (profileImage) => {
+    if (!profileImage) return null;
+    if (profileImage.startsWith('http')) return profileImage;
+    const hash = profileImage.replace('ipfs://', '');
+    return getIPFSUrl(hash, 100);
+  };
 
   const handleLike = async () => {
     if (!isConnected) {
@@ -446,10 +454,21 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
             {/* Author info */}
             <div className="flex items-center space-x-3 mb-4">
               <div 
-                className="w-10 h-10 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center cursor-pointer hover:scale-105 transition-transform"
+                className="w-10 h-10 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center cursor-pointer hover:scale-105 transition-transform overflow-hidden"
                 onClick={(e) => handleProfileClick(post.author, e)}
               >
-                <span className="text-white font-semibold text-sm">
+                {getProfile(post.author)?.profileImage && (
+                  <img 
+                    src={getProfileImageUrl(getProfile(post.author).profileImage)} 
+                    alt="Profile" 
+                    className="w-full h-full object-cover" 
+                    onError={(e) => {
+                      e.target.style.display = 'none';
+                      if (e.target.nextElementSibling) e.target.nextElementSibling.style.display = 'flex';
+                    }}
+                  />
+                )}
+                <span className={`text-white font-semibold text-sm ${getProfile(post.author)?.profileImage ? 'hidden' : ''}`}>
                   {getDisplayName(post.author)?.slice(0, 2).toUpperCase()}
                 </span>
               </div>
@@ -559,11 +578,22 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
           {/* Header */}
           <div className="p-4 border-b border-gray-700 flex items-center space-x-3">
             <div 
-              className="w-10 h-10 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center cursor-pointer hover:scale-105 transition-transform"
+              className="w-10 h-10 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center cursor-pointer hover:scale-105 transition-transform overflow-hidden flex-shrink-0"
               onClick={(e) => handleProfileClick(post.author, e)}
             >
-              <span className="text-white font-semibold text-sm">
-                {post.author?.slice(2, 4).toUpperCase()}
+              {getProfile(post.author)?.profileImage && (
+                <img 
+                  src={getProfileImageUrl(getProfile(post.author).profileImage)} 
+                  alt="Profile" 
+                  className="w-full h-full object-cover" 
+                  onError={(e) => {
+                    e.target.style.display = 'none';
+                    if (e.target.nextElementSibling) e.target.nextElementSibling.style.display = 'flex';
+                  }}
+                />
+              )}
+              <span className={`text-white font-semibold text-sm ${getProfile(post.author)?.profileImage ? 'hidden' : ''}`}>
+                {getDisplayName(post.author)?.slice(0, 2).toUpperCase()}
               </span>
             </div>
             <div className="flex-1">
@@ -667,11 +697,22 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
                 comments.map((comment) => (
                   <div key={comment.id} className="flex items-start space-x-3">
                     <div 
-                      className="w-8 h-8 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center flex-shrink-0 cursor-pointer hover:scale-105 transition-transform"
+                      className="w-8 h-8 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center flex-shrink-0 cursor-pointer hover:scale-105 transition-transform overflow-hidden"
                       onClick={(e) => handleProfileClick(comment.userAddress, e)}
                     >
-                      <span className="text-white font-semibold text-xs">
-                        {comment.userAddress?.slice(2, 4).toUpperCase()}
+                      {getProfile(comment.userAddress)?.profileImage && (
+                        <img 
+                          src={getProfileImageUrl(getProfile(comment.userAddress).profileImage)} 
+                          alt="Profile" 
+                          className="w-full h-full object-cover" 
+                          onError={(e) => {
+                            e.target.style.display = 'none';
+                            if (e.target.nextElementSibling) e.target.nextElementSibling.style.display = 'flex';
+                          }}
+                        />
+                      )}
+                      <span className={`text-white font-semibold text-xs ${getProfile(comment.userAddress)?.profileImage ? 'hidden' : ''}`}>
+                        {getDisplayName(comment.userAddress)?.slice(0, 2).toUpperCase()}
                       </span>
                     </div>
                     <div className="flex-1">
@@ -794,7 +835,22 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
             {/* Add comment - only show if comments are allowed */}
             {post.allowComments !== false ? (
               <div className="flex items-center space-x-3">
-                <div className="w-8 h-8 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex-shrink-0"></div>
+                <div className="w-8 h-8 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center flex-shrink-0 overflow-hidden">
+                  {getProfile(account)?.profileImage && (
+                    <img 
+                      src={getProfileImageUrl(getProfile(account).profileImage)} 
+                      alt="Your Profile" 
+                      className="w-full h-full object-cover" 
+                      onError={(e) => {
+                        e.target.style.display = 'none';
+                        if (e.target.nextElementSibling) e.target.nextElementSibling.style.display = 'flex';
+                      }}
+                    />
+                  )}
+                  <span className={`text-white font-semibold text-xs ${getProfile(account)?.profileImage ? 'hidden' : ''}`}>
+                    {getDisplayName(account)?.slice(0, 2).toUpperCase()}
+                  </span>
+                </div>
                 <input
                   type="text"
                   placeholder="Add a comment..."
