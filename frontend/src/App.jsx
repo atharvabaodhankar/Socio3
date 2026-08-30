@@ -14,6 +14,7 @@ import Protocol from "./pages/Protocol";
 import Docs from "./pages/Docs";
 import Governance from "./pages/Governance";
 import Security from "./pages/Security";
+import Architecture from "./pages/Architecture";
 // import ScrollToTop from "./components/ScrollToTop";
 import { usePresence } from "./hooks/usePresence";
 import { useWeb3 } from "./context/Web3Context";
@@ -53,6 +54,7 @@ const AppRoutes = () => {
       <Route path="/docs" element={<Docs />} />
       <Route path="/governance" element={<Governance />} />
       <Route path="/security" element={<Security />} />
+      <Route path="/architecture" element={<Architecture />} />
     </Routes>
   );
 };

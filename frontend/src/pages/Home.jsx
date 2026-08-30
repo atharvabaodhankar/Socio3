@@ -173,21 +173,8 @@ const Home = () => {
             <div className="accent-glow pointer-events-none"></div>
             <div className="hero-radial-glow breathe-bg pointer-events-none"></div>
             
-            {/* Side Elements */}
-            <div className="hidden lg:flex absolute left-8 top-1/2 -translate-y-1/2 flex-col items-center justify-center gap-8 font-label-mono text-[10px] text-white/40 tracking-[0.2em] uppercase" style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>
-              <span>User-Owned Identity</span>
-              <span className="w-1 h-1 bg-white/20 rounded-full my-2"></span>
-              <span>Gasless Experience</span>
-              <span className="w-1 h-1 bg-white/20 rounded-full my-2"></span>
-              <span>Permanent Content</span>
-            </div>
-            <div className="hidden lg:flex absolute right-8 top-1/2 -translate-y-1/2 flex-col items-center justify-center gap-8 font-label-mono text-[10px] text-white/40 tracking-[0.2em] uppercase" style={{ writingMode: 'vertical-rl' }}>
-              <span>AI Creator Suite</span>
-              <span className="w-1 h-1 bg-white/20 rounded-full my-2"></span>
-              <span>Real-Time Moderation</span>
-              <span className="w-1 h-1 bg-white/20 rounded-full my-2"></span>
-              <span>Built for Scale</span>
-            </div>
+           
+           
 
             {/* Main Content */}
             <div className="relative z-10 flex flex-col items-center text-center max-w-5xl mx-auto px-4 md:px-16 w-full">
