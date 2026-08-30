@@ -19,6 +19,18 @@ const Home = () => {
   // Remove activeTab state since we only show following feed
   const [selectedPostIndex, setSelectedPostIndex] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [showPreloader, setShowPreloader] = useState(true);
+
+  useEffect(() => {
+    if (!isConnected) {
+      const timer = setTimeout(() => {
+        setShowPreloader(false);
+      }, 2000);
+      return () => clearTimeout(timer);
+    } else {
+      setShowPreloader(false);
+    }
+  }, [isConnected]);
   
   // useFeed fetches its own posts from The Graph — no usePosts() needed here
   const { 
@@ -137,6 +149,24 @@ const Home = () => {
   if (!isConnected) {
     return (
       <div className="bg-[#131313] text-[#e2e2e2] min-h-screen relative overflow-x-hidden selection:bg-white selection:text-[#131313]">
+        {/* Fullscreen Video Preloader for Landing Page */}
+        <div 
+          className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-black transition-opacity duration-700 ${
+            showPreloader ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+          }`}
+        >
+          <div className="relative w-72 h-72 md:w-96 md:h-96 flex items-center justify-center">
+            <video
+              src="/0830.mp4"
+              autoPlay
+              loop
+              muted
+              playsInline
+              className="w-full h-full object-contain pointer-events-none"
+            />
+          </div>
+        </div>
+
         {/* Particle Canvas */}
         <canvas className="fixed inset-0 w-full h-full z-[-2] pointer-events-none opacity-50" id="particlesCanvas"></canvas>
         <div className="ambient-light"></div>
