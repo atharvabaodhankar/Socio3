@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useWeb3 } from '../context/Web3Context';
 import { useContracts } from '../hooks/useContracts';
-import { uploadToPinata, unpinFile, getIPFSUrl } from '../config/pinata';
+import { uploadToPinata, uploadMetadataToPinata, unpinFile, getIPFSUrl } from '../config/pinata';
 import { savePostSettings } from '../services/postSettingsService';
 import { indexPostForSearch } from '../services/postSearchService';
 import LoadingModal from '../components/LoadingModal';
@@ -151,6 +151,13 @@ const Upload = () => {
         const result = await uploadToPinata(selectedFile, caption);
         if (!result.success) throw new Error(result.error);
         finalPinataResult = result;
+      } else {
+        // We already have the image uploaded, but we need to upload the metadata WITH the caption
+        console.log('Uploading metadata to IPFS...');
+        // We need to import uploadMetadataToPinata from pinata.js!
+        const metadataResult = await uploadMetadataToPinata(finalPinataResult.imageHash, caption);
+        if (!metadataResult.success) throw new Error(metadataResult.error);
+        finalPinataResult = metadataResult;
       }
 
       // Create post on blockchain
