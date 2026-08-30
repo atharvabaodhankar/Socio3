@@ -4,67 +4,33 @@ import Modal from './Modal';
 const SuccessModal = ({ isOpen, onClose, title = "Success!", message, txHash }) => {
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={title} type="success">
-      <div style={{ textAlign: 'center' }}>
-        <div className="success-icon" style={{ 
-          display: 'flex', 
-          justifyContent: 'center', 
-          alignItems: 'center',
-          marginBottom: '24px'
-        }}>
-          <div style={{
-            width: '80px',
-            height: '80px',
-            borderRadius: '50%',
-            background: 'rgba(16, 185, 129, 0.1)',
-            border: '2px solid rgba(16, 185, 129, 0.3)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            animation: 'successPulse 2s ease-in-out infinite'
-          }}>
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path 
-                d="M9 12l2 2 4-4" 
-                stroke="#10b981" 
-                strokeWidth="3" 
-                strokeLinecap="round" 
-                strokeLinejoin="round"
-                style={{ animation: 'checkDraw 0.8s ease-in-out 0.3s both' }}
-              />
-            </svg>
-          </div>
+      <div className="flex flex-col items-center text-center">
+        
+        {/* Animated Check Icon */}
+        <div className="relative w-20 h-20 mb-6 flex items-center justify-center">
+          <div className="absolute inset-0 bg-emerald-500/10 border-2 border-emerald-500/30 rounded-full animate-pulse"></div>
+          <svg className="w-10 h-10 text-emerald-400 relative z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" />
+          </svg>
         </div>
-        <p style={{ fontSize: '1.1rem', marginBottom: '24px', fontWeight: '500', lineHeight: '1.5' }}>{message}</p>
+
+        <p className="text-lg text-white mb-6 leading-relaxed font-medium">{message}</p>
+        
         {txHash && (
-          <div style={{ marginTop: '24px', marginBottom: '24px' }}>
-            <p style={{ 
-              fontSize: '0.9rem', 
-              color: 'rgba(255, 255, 255, 0.7)', 
-              marginBottom: '12px',
-              fontWeight: '500'
-            }}>
-              Transaction Hash:
-            </p>
-            <div style={{ 
-              fontSize: '0.85rem', 
-              wordBreak: 'break-all', 
-              background: 'rgba(16, 185, 129, 0.05)', 
-              border: '1px solid rgba(16, 185, 129, 0.2)',
-              padding: '16px', 
-              borderRadius: '12px',
-              fontFamily: 'monospace',
-              color: '#10b981',
-              letterSpacing: '0.5px'
-            }}>
+          <div className="w-full mb-8 text-left">
+            <p className="text-sm font-medium text-white/60 mb-2 uppercase tracking-wider">Transaction Hash</p>
+            <div className="bg-emerald-500/10 border border-emerald-500/20 p-4 rounded-xl text-emerald-400 font-mono text-sm break-all">
               {txHash}
             </div>
           </div>
         )}
-        <div className="modal-actions">
-          <button className="modal-button primary" onClick={onClose}>
-            Continue
-          </button>
-        </div>
+
+        <button 
+          onClick={onClose}
+          className="w-full bg-white hover:bg-white/90 text-black font-semibold py-3.5 rounded-xl transition-all shadow-[0_0_20px_rgba(255,255,255,0.2)] hover:shadow-[0_0_30px_rgba(255,255,255,0.4)]"
+        >
+          Continue
+        </button>
       </div>
     </Modal>
   );

@@ -4,43 +4,31 @@ import Modal from './Modal';
 const ErrorModal = ({ isOpen, onClose, title = "Oops! Something went wrong", message, onRetry }) => {
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={title} type="error">
-      <div style={{ textAlign: 'center' }}>
-        <div className="success-icon" style={{ 
-          display: 'flex', 
-          justifyContent: 'center', 
-          alignItems: 'center',
-          marginBottom: '24px'
-        }}>
-          <div style={{
-            width: '80px',
-            height: '80px',
-            borderRadius: '50%',
-            background: 'rgba(239, 68, 68, 0.1)',
-            border: '2px solid rgba(239, 68, 68, 0.3)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            animation: 'errorShake 0.5s ease-in-out'
-          }}>
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path 
-                d="m15 9-6 6m0-6 6 6" 
-                stroke="#ef4444" 
-                strokeWidth="3" 
-                strokeLinecap="round" 
-                strokeLinejoin="round"
-              />
-            </svg>
-          </div>
+      <div className="flex flex-col items-center text-center">
+        
+        {/* Animated Error Icon */}
+        <div className="relative w-20 h-20 mb-6 flex items-center justify-center">
+          <div className="absolute inset-0 bg-red-500/10 border-2 border-red-500/30 rounded-full animate-pulse"></div>
+          <svg className="w-10 h-10 text-red-500 relative z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M6 18L18 6M6 6l12 12" />
+          </svg>
         </div>
-        <p style={{ fontSize: '1.1rem', marginBottom: '24px', fontWeight: '500', lineHeight: '1.5' }}>{message}</p>
-        <div className="modal-actions">
+
+        <p className="text-lg text-white mb-8 leading-relaxed font-medium">{message}</p>
+        
+        <div className="flex flex-col sm:flex-row w-full gap-3">
           {onRetry && (
-            <button className="modal-button" onClick={onRetry}>
+            <button 
+              onClick={onRetry}
+              className="flex-1 bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold py-3.5 rounded-xl transition-all"
+            >
               Try Again
             </button>
           )}
-          <button className="modal-button primary" onClick={onClose}>
+          <button 
+            onClick={onClose}
+            className="flex-1 bg-red-500 hover:bg-red-600 text-white font-semibold py-3.5 rounded-xl transition-all shadow-[0_0_20px_rgba(239,68,68,0.2)] hover:shadow-[0_0_30px_rgba(239,68,68,0.4)]"
+          >
             Close
           </button>
         </div>
