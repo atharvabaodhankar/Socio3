@@ -7,25 +7,28 @@ export const useProfiles = (userAddresses = []) => {
   const [loading, setLoading] = useState(false);
   const { provider } = useWeb3();
 
-  // Memoize the addresses array to prevent unnecessary re-renders
-  const memoizedAddresses = useMemo(() => {
-    return userAddresses.filter(Boolean).map(addr => addr.toLowerCase());
-  }, [userAddresses]);
+  // Normalize and join address list into a stable string key
+  const addressesString = useMemo(() => {
+    if (!userAddresses) return '';
+    const list = Array.isArray(userAddresses) ? userAddresses : [userAddresses];
+    return Array.from(new Set(list.filter(Boolean).map(a => a.toLowerCase()))).sort().join(',');
+  }, [Array.isArray(userAddresses) ? userAddresses.join(',') : userAddresses]);
 
   const fetchProfiles = useCallback(async () => {
-    if (!provider || memoizedAddresses.length === 0) return;
+    if (!provider || !addressesString) return;
+    const addressList = addressesString.split(',').filter(Boolean);
+    if (addressList.length === 0) return;
     
     try {
       setLoading(true);
-      const profilesMap = await getMultipleUserProfiles(provider, memoizedAddresses);
-      setProfiles(profilesMap);
+      const profilesMap = await getMultipleUserProfiles(provider, addressList);
+      setProfiles(prev => ({ ...prev, ...profilesMap }));
     } catch (error) {
       console.error('Error fetching profiles:', error);
-      setProfiles({});
     } finally {
       setLoading(false);
     }
-  }, [provider, memoizedAddresses]);
+  }, [provider, addressesString]);
 
   useEffect(() => {
     fetchProfiles();

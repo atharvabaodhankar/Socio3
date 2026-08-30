@@ -43,10 +43,10 @@ app.use(cors({
     // Allow requests with no origin (mobile apps, curl, Postman)
     if (!origin) return callback(null, true);
     
-    // Check if origin is in list or is a subdomain of socio3.app or vercel.app
+    // Check if origin is in explicit list or is a Socio3 domain/preview deployment
     const isAllowed = allowedOrigins.includes(origin) || 
-                     origin.endsWith('socio3.app') || 
-                     origin.endsWith('vercel.app');
+                     origin.endsWith('.socio3.app') || 
+                     /^https:\/\/socio3(-[a-zA-Z0-9_-]+)?\.vercel\.app$/.test(origin);
 
     if (isAllowed) {
       callback(null, true);

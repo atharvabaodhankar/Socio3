@@ -11,6 +11,7 @@ import { getUserProfile, getDisplayName } from "../services/profileService";
 import { saveReportNotification, getReportTypeName } from "../services/reportService";
 import { logInteraction } from "../services/interactionService";
 import { getIPFSUrl } from "../config/pinata";
+import HashtagText from "./HashtagText";
 
 const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
   const navigate = useNavigate();
@@ -621,7 +622,7 @@ const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
               >
                 {getDisplayName(post.author)}
               </span>
-              {post.caption}
+              <HashtagText text={post.caption} />
             </p>
           </div>
         )}

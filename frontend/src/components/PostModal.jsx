@@ -8,9 +8,10 @@ import { useSocialInteractions } from '../hooks/useSocialInteractions';
 import { useProfiles } from '../hooks/useProfiles';
 import { useSavedPosts } from '../hooks/useSavedPosts';
 import { saveTipMessage } from '../services/tipService';
-import { getUserProfile, getDisplayName } from '../services/profileService';
+import { getUserProfile } from '../services/profileService';
 import { getIPFSUrl } from '../config/pinata';
 import { logInteraction } from '../services/interactionService';
+import HashtagText from './HashtagText';
 import LoadingModal from './LoadingModal';
 import SuccessModal from './SuccessModal';
 import ErrorModal from './ErrorModal';
@@ -497,7 +498,7 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
                 >
                   {getDisplayName(post.author)}
                 </span>
-                {post.caption || post.description}
+                <HashtagText text={post.caption || post.description} />
               </p>
             )}
 
@@ -686,7 +687,7 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
                   >
                     {getDisplayName(post.author)}
                   </span>
-                  {post.caption || post.description}
+                  <HashtagText text={post.caption || post.description} />
                 </p>
               </div>
             )}

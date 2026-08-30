@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useWeb3 } from '../context/Web3Context';
 import { getFollowingFeed, getAllPostsPaginated } from '../services/graphService';
 import { getIPFSUrl, fetchPostMetadata } from '../config/pinata';
@@ -69,7 +69,7 @@ export const useFeed = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const loadFeeds = async () => {
+  const loadFeeds = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -92,11 +92,11 @@ export const useFeed = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [account, isConnected]);
 
   useEffect(() => {
     loadFeeds();
-  }, [account, isConnected]);
+  }, [loadFeeds]);
 
   return {
     followingFeed,

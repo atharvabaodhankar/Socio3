@@ -19,12 +19,6 @@ import Architecture from "./pages/Architecture";
 import { usePresence } from "./hooks/usePresence";
 import { useWeb3 } from "./context/Web3Context";
 
-// Import test utilities for development
-import "./utils/testLikedPosts";
-import "./utils/testPostSettings";
-import "./utils/testTrending";
-import "./utils/testFeed";
-import "./utils/testFaucet";
 import Post from "./pages/Post";
 import ScrollToTop from "./components/ScrollToTop";
 import Layout from "./components/Layout";

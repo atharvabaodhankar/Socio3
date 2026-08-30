@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useWeb3 } from '../context/Web3Context';
 import { useContracts } from '../hooks/useContracts';
 import { uploadToPinata, uploadMetadataToPinata, unpinFile, getIPFSUrl } from '../config/pinata';
@@ -26,7 +26,14 @@ const Upload = () => {
   const [showLikeCount, setShowLikeCount] = useState(true);
 
   const [validationStatus, setValidationStatus] = useState('idle'); // idle, validating, safe, unsafe, error
+  const validationStatusRef = useRef('idle');
+  const validationPromiseRef = useRef(null);
   const [pinataResult, setPinataResult] = useState(null);
+
+  const updateValidationStatus = (status) => {
+    validationStatusRef.current = status;
+    setValidationStatus(status);
+  };
 
   // AI Suggestion States
   const [aiSuggestions, setAiSuggestions] = useState(null);
@@ -60,7 +67,7 @@ const Upload = () => {
     const file = event.target.files[0];
     if (file) {
       setSelectedFile(file);
-      setValidationStatus('validating');
+      updateValidationStatus('validating');
       setPinataResult(null);
       
       // Create preview URL
@@ -68,46 +75,48 @@ const Upload = () => {
       setPreviewUrl(url);
 
       // Start background scanning
-      try {
-        console.log('Background: Uploading to IPFS...');
-        const result = await uploadToPinata(file, ''); // Temporary caption
-        
-        if (result.success) {
-          setPinataResult(result);
-          console.log('Background: Validating content safety...');
-          const imageUrl = getIPFSUrl(result.imageHash);
+      validationPromiseRef.current = (async () => {
+        try {
+          console.log('Background: Uploading to IPFS...');
+          const result = await uploadToPinata(file, ''); // Temporary caption
           
-          const jigsawResponse = await fetch('https://api.jigsawstack.com/v1/validate/nsfw', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-api-key': import.meta.env.VITE_JIGSAWSTACK_API_KEY
-            },
-            body: JSON.stringify({ url: imageUrl })
-          });
+          if (result.success) {
+            setPinataResult(result);
+            console.log('Background: Validating content safety...');
+            const imageUrl = getIPFSUrl(result.imageHash);
+            
+            const jigsawResponse = await fetch('https://api.jigsawstack.com/v1/validate/nsfw', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-api-key': import.meta.env.VITE_JIGSAWSTACK_API_KEY
+              },
+              body: JSON.stringify({ url: imageUrl })
+            });
 
-          const validation = await jigsawResponse.json();
-          console.log('Background: NSFW Result:', validation);
+            const validation = await jigsawResponse.json();
+            console.log('Background: NSFW Result:', validation);
 
-          if (validation.nsfw) {
-            setValidationStatus('unsafe');
-            setErrorMessage('NSFW content detected. This content violates our community guidelines and cannot be posted.');
-            setShowErrorModal(true);
-            // Cleanup immediately
-            await unpinFile(result.imageHash);
-            await unpinFile(result.ipfsHash);
+            if (validation.nsfw) {
+              updateValidationStatus('unsafe');
+              setErrorMessage('NSFW content detected. This content violates our community guidelines and cannot be posted.');
+              setShowErrorModal(true);
+              // Cleanup immediately
+              await unpinFile(result.imageHash);
+              await unpinFile(result.ipfsHash);
+            } else {
+              updateValidationStatus('safe');
+              // Fetch AI suggestions in background (Scenario C/D)
+              fetchAiSuggestions(result.imageHash, caption);
+            }
           } else {
-            setValidationStatus('safe');
-            // Fetch AI suggestions in background (Scenario C/D)
-            fetchAiSuggestions(result.imageHash, caption);
+            updateValidationStatus('error');
           }
-        } else {
-          setValidationStatus('error');
+        } catch (err) {
+          console.error('Background validation error:', err);
+          updateValidationStatus('error');
         }
-      } catch (err) {
-        console.error('Background validation error:', err);
-        setValidationStatus('error');
-      }
+      })();
     }
   };
 
@@ -118,22 +127,21 @@ const Upload = () => {
       return;
     }
 
-    // Check if we are still validating
-    if (validationStatus === 'validating') {
+    // Await background validation if still in flight
+    if (validationPromiseRef.current) {
       setShowLoadingModal(true);
-      // Wait for validation to finish (simple poll or we could use a promise ref)
-      while (validationStatus === 'validating') {
-        await new Promise(r => setTimeout(r, 500));
-      }
+      await validationPromiseRef.current;
     }
 
-    if (validationStatus === 'unsafe') {
+    if (validationStatusRef.current === 'unsafe') {
+      setShowLoadingModal(false);
       setErrorMessage('NSFW content detected. This content violates our community guidelines and cannot be posted.');
       setShowErrorModal(true);
       return;
     }
 
-    if (validationStatus === 'error') {
+    if (validationStatusRef.current === 'error') {
+      setShowLoadingModal(false);
       setErrorMessage('Content safety check failed. Please re-select the file and try again.');
       setShowErrorModal(true);
       return;
@@ -154,7 +162,6 @@ const Upload = () => {
       } else {
         // We already have the image uploaded, but we need to upload the metadata WITH the caption
         console.log('Uploading metadata to IPFS...');
-        // We need to import uploadMetadataToPinata from pinata.js!
         const metadataResult = await uploadMetadataToPinata(finalPinataResult.imageHash, caption);
         if (!metadataResult.success) throw new Error(metadataResult.error);
         finalPinataResult = metadataResult;

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useWeb3 } from '../context/Web3Context';
 import { usePosts, enrichPosts } from '../hooks/usePosts';
 import { useTrendingCreators } from '../hooks/useTrending';
@@ -20,17 +20,27 @@ import { getIPFSUrl } from '../config/pinata';
 
 const Explore = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { isConnected, formatAddress, account } = useWeb3();
   const [activeTab, setActiveTab] = useState('trending');
   const [selectedPostIndex, setSelectedPostIndex] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // New Search States
-  const [searchQuery, setSearchQuery] = useState('');
+  const urlQuery = searchParams.get('q') || searchParams.get('query') || searchParams.get('tag') || '';
+  const [searchQuery, setSearchQuery] = useState(urlQuery);
   const [searchTab, setSearchTab] = useState('posts');
   const [postSearchResults, setPostSearchResults] = useState([]);
   const [postSearchLoading, setPostSearchLoading] = useState(false);
   const [postSearchError, setPostSearchError] = useState(null);
+
+  // Sync if URL search params change (e.g. hashtag clicked)
+  useEffect(() => {
+    const q = searchParams.get('q') || searchParams.get('query') || searchParams.get('tag') || '';
+    if (q !== searchQuery) {
+      setSearchQuery(q);
+    }
+  }, [searchParams]);
 
   const { searchResults: userSearchResults, loading: userSearchLoading, error: userSearchError, searchUsers, clearSearch: clearUserSearch } = useSearch();
 

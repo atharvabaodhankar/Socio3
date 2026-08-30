@@ -6,11 +6,12 @@ import {
   POST_CONTRACT_ABI, 
   SOCIAL_CONTRACT_ABI
 } from '../config/contracts';
-import { createPublicClient, http } from 'viem';
+import { createPublicClient, http, parseEther } from 'viem';
 import { polygonAmoy } from 'viem/chains';
+import { waitForTransactionReceipt } from 'viem/actions';
 
 const RPC_URL = import.meta.env.VITE_RPC_URL || 'https://rpc-amoy.polygon.technology';
-const globalPublicClient = createPublicClient({
+export const globalPublicClient = createPublicClient({
   chain: polygonAmoy,
   transport: http(RPC_URL),
 });
@@ -89,7 +90,6 @@ export const useContracts = () => {
           args: [ipfsHash]
         });
 
-        const { waitForTransactionReceipt } = await import('viem/actions');
         const receipt = await waitForTransactionReceipt(globalPublicClient, { hash, timeout: 120_000 });
         
         if (receipt.status !== 'success') {
@@ -161,7 +161,6 @@ export const useContracts = () => {
           args: [userAddress]
         });
 
-        const { waitForTransactionReceipt } = await import('viem/actions');
         await waitForTransactionReceipt(globalPublicClient, { hash, timeout: 120_000 });
         return { hash };
       } catch (error) {
@@ -197,7 +196,6 @@ export const useContracts = () => {
           args: [userAddress]
         });
 
-        const { waitForTransactionReceipt } = await import('viem/actions');
         await waitForTransactionReceipt(globalPublicClient, { hash, timeout: 120_000 });
         return { hash };
       } catch (error) {
@@ -233,7 +231,6 @@ export const useContracts = () => {
           args: [BigInt(postId)]
         });
 
-        const { waitForTransactionReceipt } = await import('viem/actions');
         await waitForTransactionReceipt(globalPublicClient, { hash, timeout: 120_000 });
         return { hash };
       } catch (error) {
@@ -269,7 +266,6 @@ export const useContracts = () => {
           args: [BigInt(postId)]
         });
 
-        const { waitForTransactionReceipt } = await import('viem/actions');
         await waitForTransactionReceipt(globalPublicClient, { hash, timeout: 120_000 });
         return { hash };
       } catch (error) {
@@ -298,8 +294,6 @@ export const useContracts = () => {
     if (smartAccountClient) {
       try {
         console.log('[useContracts] Tipping post via smart account:', postId, recipientAddress, amount);
-        const { parseEther } = await import('viem');
-        
         const hash = await smartAccountClient.writeContract({
           address: CONTRACT_ADDRESSES.SOCIAL_CONTRACT,
           abi: SOCIAL_CONTRACT_ABI,
@@ -308,7 +302,6 @@ export const useContracts = () => {
           value: parseEther(amount.toString())
         });
 
-        const { waitForTransactionReceipt } = await import('viem/actions');
         const receipt = await waitForTransactionReceipt(globalPublicClient, { hash, timeout: 120_000 });
         return { hash, receipt };
       } catch (error) {
@@ -350,7 +343,6 @@ export const useContracts = () => {
           args: [BigInt(postId), Number(reportType), reason]
         });
 
-        const { waitForTransactionReceipt } = await import('viem/actions');
         await waitForTransactionReceipt(globalPublicClient, { hash, timeout: 120_000 });
         return { hash };
       } catch (error) {
@@ -375,6 +367,48 @@ export const useContracts = () => {
     }
   };
 
+  const hasUserReported = useCallback(async (postId, userAddress) => {
+    if (!postId || !userAddress) return false;
+    try {
+      if (globalPublicClient) {
+        return await globalPublicClient.readContract({
+          address: CONTRACT_ADDRESSES.POST_CONTRACT,
+          abi: POST_CONTRACT_ABI,
+          functionName: 'hasReported',
+          args: [BigInt(postId), userAddress]
+        });
+      }
+      if (postContract) {
+        return await postContract.hasReported(postId, userAddress);
+      }
+    } catch (err) {
+      console.warn('[useContracts] Error checking hasReported:', err);
+    }
+    return false;
+  }, [postContract]);
+
+  const getReportCount = useCallback(async (postId) => {
+    if (!postId) return 0;
+    try {
+      if (globalPublicClient) {
+        const count = await globalPublicClient.readContract({
+          address: CONTRACT_ADDRESSES.POST_CONTRACT,
+          abi: POST_CONTRACT_ABI,
+          functionName: 'getReportCount',
+          args: [BigInt(postId)]
+        });
+        return Number(count);
+      }
+      if (postContract) {
+        const count = await postContract.getReportCount(postId);
+        return Number(count);
+      }
+    } catch (err) {
+      console.warn('[useContracts] Error checking getReportCount:', err);
+    }
+    return 0;
+  }, [postContract]);
+
   return {
     postContract,
     socialContract,
@@ -383,6 +417,8 @@ export const useContracts = () => {
     // Post write functions
     createPost,
     reportPost,
+    hasUserReported,
+    getReportCount,
     // Social write functions
     followUser,
     unfollowUser,
