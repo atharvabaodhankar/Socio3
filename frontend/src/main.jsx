@@ -22,9 +22,8 @@ createRoot(document.getElementById('root')).render(
           accentColor: '#7c3aed',
         },
         embeddedWallets: {
-          ethereum: {
-            createOnLogin: 'users-without-wallets',
-          },
+          createOnLogin: 'users-without-wallets',
+          showWalletUIs: false,
         },
         defaultChain: polygonAmoy,
         supportedChains: [polygonAmoy],
