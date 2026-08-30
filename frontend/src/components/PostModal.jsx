@@ -470,7 +470,7 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
             </div>
 
             {/* Caption */}
-            {post.caption && (
+            {(post.caption || post.description) && (
               <p className="text-white mb-4">
                 <span 
                   className="font-semibold mr-2 cursor-pointer hover:text-purple-300 transition-colors"
@@ -478,7 +478,7 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
                 >
                   {getDisplayName(post.author)}
                 </span>
-                {post.caption}
+                {post.caption || post.description}
               </p>
             )}
 
@@ -647,7 +647,7 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
           {/* Comments section */}
           <div className="flex-1 p-4 overflow-y-auto">
             {/* Original post caption */}
-            {post.caption && (
+            {(post.caption || post.description) && (
               <div className="mb-4">
                 <p className="text-white">
                   <span 
@@ -656,7 +656,7 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
                   >
                     {getDisplayName(post.author)}
                   </span>
-                  {post.caption}
+                  {post.caption || post.description}
                 </p>
               </div>
             )}
