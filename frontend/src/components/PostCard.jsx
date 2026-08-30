@@ -3,13 +3,14 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useWeb3 } from "../context/Web3Context";
 import { useSocialInteractions } from "../hooks/useSocialInteractions";
-import { useUsernames } from "../hooks/useUsernames";
+import { useProfiles } from "../hooks/useProfiles";
 import { useContracts } from "../hooks/useContracts";
 import { useSavedPosts } from "../hooks/useSavedPosts";
 import { saveTipMessage } from "../services/tipService";
 import { getUserProfile, getDisplayName } from "../services/profileService";
 import { saveReportNotification, getReportTypeName } from "../services/reportService";
 import { logInteraction } from "../services/interactionService";
+import { getIPFSUrl } from "../config/pinata";
 
 const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
   const navigate = useNavigate();
@@ -41,7 +42,7 @@ const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
     );
   }, [post?.author, comments]);
 
-  const { getDisplayName } = useUsernames(userAddresses);
+  const { getProfile, getDisplayName } = useProfiles(userAddresses);
 
   const [showComments, setShowComments] = useState(false);
   const [comment, setComment] = useState("");
@@ -59,6 +60,13 @@ const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
   const [successMessage, setSuccessMessage] = useState("");
   const [successType, setSuccessType] = useState(""); // "tip" or "report"
   const [errorMessage, setErrorMessage] = useState("");
+
+  const getProfileImageUrl = (profileImage) => {
+    if (!profileImage) return null;
+    if (profileImage.startsWith('http')) return profileImage;
+    const hash = profileImage.replace('ipfs://', '');
+    return getIPFSUrl(hash, 100);
+  };
 
   const handleLike = async () => {
     if (!isConnected || socialLoading) return;
@@ -328,11 +336,22 @@ const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
       <div className="p-4 flex items-center justify-between">
         <div className="flex items-center space-x-3">
           <div
-            className="w-10 h-10 bg-white rounded-full flex items-center justify-center cursor-pointer hover:scale-105 transition-transform"
+            className="w-10 h-10 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center cursor-pointer hover:scale-105 transition-transform overflow-hidden flex-shrink-0"
             onClick={handleProfileClick}
           >
-            <span className="text-black font-semibold text-sm">
-              {post.author?.slice(2, 4).toUpperCase()}
+            {getProfile(post.author)?.profileImage && (
+              <img 
+                src={getProfileImageUrl(getProfile(post.author).profileImage)} 
+                alt="Profile" 
+                className="w-full h-full object-cover" 
+                onError={(e) => {
+                  e.target.style.display = 'none';
+                  if (e.target.nextElementSibling) e.target.nextElementSibling.style.display = 'flex';
+                }}
+              />
+            )}
+            <span className={`text-white font-semibold text-sm ${getProfile(post.author)?.profileImage ? 'hidden' : ''}`}>
+              {getDisplayName(post.author)?.slice(0, 2).toUpperCase()}
             </span>
           </div>
           <div>
@@ -623,12 +642,27 @@ const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
             {comments.map((comment) => (
               <div key={comment.id} className="flex items-start space-x-2">
                 <div
-                  className="w-6 h-6 bg-white rounded-full flex-shrink-0 cursor-pointer hover:scale-105 transition-transform"
+                  className="w-6 h-6 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center flex-shrink-0 cursor-pointer hover:scale-105 transition-transform overflow-hidden"
                   onClick={(e) => {
                     e.stopPropagation();
                     navigate(`/profile/${comment.userAddress}`);
                   }}
-                ></div>
+                >
+                  {getProfile(comment.userAddress)?.profileImage && (
+                    <img 
+                      src={getProfileImageUrl(getProfile(comment.userAddress).profileImage)} 
+                      alt="Profile" 
+                      className="w-full h-full object-cover" 
+                      onError={(e) => {
+                        e.target.style.display = 'none';
+                        if (e.target.nextElementSibling) e.target.nextElementSibling.style.display = 'flex';
+                      }}
+                    />
+                  )}
+                  <span className={`text-white font-semibold text-[10px] ${getProfile(comment.userAddress)?.profileImage ? 'hidden' : ''}`}>
+                    {getDisplayName(comment.userAddress)?.slice(0, 2).toUpperCase()}
+                  </span>
+                </div>
                 <p className="text-sm text-white">
                   <span
                     className="font-semibold mr-2 cursor-pointer hover:text-white/80 transition-colors"
@@ -649,7 +683,22 @@ const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
         {/* Add comment - only show if comments are allowed */}
         {post.allowComments !== false && (
           <div className="flex items-center space-x-3">
-            <div className="w-8 h-8 bg-white rounded-full flex-shrink-0"></div>
+            <div className="w-8 h-8 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center flex-shrink-0 overflow-hidden">
+              {getProfile(account)?.profileImage && (
+                <img 
+                  src={getProfileImageUrl(getProfile(account).profileImage)} 
+                  alt="Your Profile" 
+                  className="w-full h-full object-cover" 
+                  onError={(e) => {
+                    e.target.style.display = 'none';
+                    if (e.target.nextElementSibling) e.target.nextElementSibling.style.display = 'flex';
+                  }}
+                />
+              )}
+              <span className={`text-white font-semibold text-xs ${getProfile(account)?.profileImage ? 'hidden' : ''}`}>
+                {getDisplayName(account)?.slice(0, 2).toUpperCase()}
+              </span>
+            </div>
             <input
               type="text"
               placeholder="Add a comment..."
@@ -713,11 +762,22 @@ const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
 
             <div className="flex items-center space-x-3 mb-6 p-3 bg-white/5 rounded-xl">
               <div
-                className="w-12 h-12 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center cursor-pointer hover:scale-105 transition-transform"
+                className="w-12 h-12 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center flex-shrink-0 cursor-pointer hover:scale-105 transition-transform overflow-hidden"
                 onClick={handleProfileClick}
               >
-                <span className="text-white font-bold">
-                  {post.author?.slice(2, 4).toUpperCase()}
+                {getProfile(post.author)?.profileImage && (
+                  <img 
+                    src={getProfileImageUrl(getProfile(post.author).profileImage)} 
+                    alt="Profile" 
+                    className="w-full h-full object-cover" 
+                    onError={(e) => {
+                      e.target.style.display = 'none';
+                      if (e.target.nextElementSibling) e.target.nextElementSibling.style.display = 'flex';
+                    }}
+                  />
+                )}
+                <span className={`text-white font-bold ${getProfile(post.author)?.profileImage ? 'hidden' : ''}`}>
+                  {getDisplayName(post.author)?.slice(0, 2).toUpperCase()}
                 </span>
               </div>
               <div>
