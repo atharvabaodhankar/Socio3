@@ -12,6 +12,7 @@ import FollowButton from '../components/FollowButton';
 import AutoScrollButton from '../components/AutoScrollButton';
 import PostCardSkeleton from '../components/skeletons/PostCardSkeleton';
 import StorySkeleton from '../components/skeletons/StorySkeleton';
+import VideoLoader from '../components/VideoLoader';
 
 const Home = () => {
   const navigate = useNavigate();
@@ -155,16 +156,7 @@ const Home = () => {
             showPreloader ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
           }`}
         >
-          <div className="relative w-72 h-72 md:w-96 md:h-96 flex items-center justify-center">
-            <video
-              src="/0830.mp4"
-              autoPlay
-              loop
-              muted
-              playsInline
-              className="w-full h-full object-contain pointer-events-none"
-            />
-          </div>
+          <VideoLoader size="xl" className="shadow-[0_0_50px_rgba(255,255,255,0.1)]" />
         </div>
 
         {/* Particle Canvas */}

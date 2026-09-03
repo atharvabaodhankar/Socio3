@@ -4,6 +4,7 @@ import { useWeb3 } from '../context/Web3Context';
 import { usePosts } from '../hooks/usePosts';
 import PostModal from '../components/PostModal';
 import { parsePostUrl } from '../utils/postNavigation';
+import VideoLoader from '../components/VideoLoader';
 
 const Post = () => {
   const { postId, authorAddress } = useParams();
@@ -59,7 +60,7 @@ const Post = () => {
   if (loading) {
     return (
       <div className="flex justify-center items-center min-h-screen">
-        <div className="w-8 h-8 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+        <VideoLoader size="lg" />
       </div>
     );
   }
