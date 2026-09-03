@@ -15,7 +15,7 @@ export const useWeb3 = () => {
 };
 
 export const Web3Provider = ({ children }) => {
-  const { ready, authenticated, userAddress, login, logout, wallets } = usePrivyAuth();
+  const { ready, authenticated, userAddress, login, logout, wallets, createWallet, isCreatingWallet } = usePrivyAuth();
   const { smartAccountClient, smartAccountAddress, isReady: aaReady } = useSmartAccount();
 
   const [provider, setProvider] = useState(null);
@@ -91,6 +91,8 @@ export const Web3Provider = ({ children }) => {
     isSmartAccountReady: aaReady,
     privyUserAddress: userAddress,
     isSmartAccountUser: authenticated && wallets.some(w => w.walletClientType === 'privy'),
+    createWallet,
+    isCreatingWallet,
   };
 
   return (

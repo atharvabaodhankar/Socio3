@@ -28,7 +28,7 @@ import PostGridSkeleton from '../components/skeletons/PostGridSkeleton';
 const Profile = () => {
   const { address } = useParams();
   const navigate = useNavigate();
-  const { account, formatAddress, isConnected, provider, disconnectWallet } = useWeb3();
+  const { account, formatAddress, isConnected, provider, disconnectWallet, createWallet, isCreatingWallet } = useWeb3();
   const [activeTab, setActiveTab] = useState('posts');
   const [selectedPostIndex, setSelectedPostIndex] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -250,46 +250,59 @@ const Profile = () => {
       <div className="max-w-md mx-auto px-4 py-16 text-center">
         <div className="bg-white/5 border border-white/10 rounded-3xl p-8 shadow-2xl relative overflow-hidden backdrop-blur-xl">
           {/* Decorative background glow */}
-          <div className="absolute -top-24 -left-24 w-48 h-48 bg-orange-500/10 rounded-full blur-3xl pointer-events-none"></div>
+          <div className="absolute -top-24 -left-24 w-48 h-48 bg-purple-500/10 rounded-full blur-3xl pointer-events-none"></div>
           <div className="absolute -bottom-24 -right-24 w-48 h-48 bg-blue-500/10 rounded-full blur-3xl pointer-events-none"></div>
 
-          <div className="w-16 h-16 bg-orange-500/20 border border-orange-500/30 rounded-full flex items-center justify-center mx-auto mb-6 animate-pulse">
-            <svg className="w-8 h-8 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
+          <div className="w-16 h-16 bg-purple-500/20 border border-purple-500/30 rounded-full flex items-center justify-center mx-auto mb-6">
+            {isCreatingWallet ? (
+              <div className="w-8 h-8 border-3 border-purple-400 border-t-transparent rounded-full animate-spin"></div>
+            ) : (
+              <svg className="w-8 h-8 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+              </svg>
+            )}
           </div>
 
-          <h2 className="text-2xl font-bold mb-3 text-white">Wallet Syncing...</h2>
+          <h2 className="text-2xl font-bold mb-3 text-white">
+            {isCreatingWallet ? 'Creating Web3 Wallet...' : 'Wallet Setup Required'}
+          </h2>
           <p className="text-white/70 mb-6 text-sm leading-relaxed">
-            You authenticated successfully! However, your Web3 wallet address is not ready yet.
+            {isCreatingWallet 
+              ? 'Provisioning your secure embedded Web3 wallet on Polygon Amoy. This takes just a moment...'
+              : 'You authenticated successfully! Click below to initialize your embedded Web3 wallet and unlock full access.'}
           </p>
 
-          <div className="bg-black/40 border border-white/5 rounded-xl p-4 mb-8 text-left text-xs text-white/60 space-y-2">
-            <p className="font-semibold text-white/80 flex items-center gap-1.5">
-              <svg className="w-4 h-4 text-orange-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-              </svg>
-              Administrator Action Required:
-            </p>
-            <p>
-              Privy Embedded Wallets must be enabled in the Privy Dashboard:
-            </p>
-            <ol className="list-decimal pl-4 space-y-1">
-              <li>Go to <strong className="text-white/80">Configuration &gt; App Settings</strong></li>
-              <li>Enable <strong className="text-white/80">Embedded Wallets</strong></li>
-              <li>Set auto-creation to <strong className="text-white/80">Automatic</strong></li>
-            </ol>
-          </div>
+          <div className="space-y-3">
+            <button
+              onClick={() => createWallet && createWallet()}
+              disabled={isCreatingWallet}
+              className="w-full py-3.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl font-semibold transition-all duration-200 shadow-lg shadow-purple-500/20 hover:shadow-purple-500/30 flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+            >
+              {isCreatingWallet ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                  <span>Setting Up Wallet...</span>
+                </>
+              ) : (
+                <>
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                  </svg>
+                  <span>Create Web3 Wallet Now</span>
+                </>
+              )}
+            </button>
 
-          <button
-            onClick={disconnectWallet}
-            className="w-full py-3.5 bg-red-500 hover:bg-red-600 text-white rounded-xl font-semibold transition-all duration-200 shadow-lg shadow-red-500/20 hover:shadow-red-500/30 flex items-center justify-center gap-2"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-            </svg>
-            Logout / Disconnect Session
-          </button>
+            <button
+              onClick={disconnectWallet}
+              className="w-full py-3 bg-white/5 hover:bg-white/10 text-white/70 hover:text-white rounded-xl font-medium transition-all duration-200 border border-white/10 flex items-center justify-center gap-2 text-sm cursor-pointer"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+              </svg>
+              <span>Logout / Switch Account</span>
+            </button>
+          </div>
         </div>
       </div>
     );
