@@ -9,7 +9,7 @@ import SearchModal from './SearchModal';
 
 const Navbar = () => {
   const location = useLocation();
-  const { isConnected, account } = useWeb3();
+  const { isConnected, account, disconnectWallet } = useWeb3();
   const { unreadCount } = useTipNotifications();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [chats, setChats] = useState([]);
@@ -165,6 +165,39 @@ const Navbar = () => {
           </div>
         </div>
       </nav>
+
+      {/* Mobile Top Header */}
+      {isConnected && (
+        <header className="md:hidden sticky top-0 left-0 right-0 z-40 bg-black/80 backdrop-blur-xl border-b border-white/10 px-4 py-3 flex items-center justify-between">
+          <Link to="/" className="flex items-center gap-2">
+            <img src="/socio3.png" alt="Socio3 Logo" className="w-7 h-7 rounded-lg" />
+            <span className="font-bold text-lg text-white tracking-tight">Socio3</span>
+          </Link>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setIsSearchOpen(true)}
+              className="p-2 rounded-xl bg-white/5 border border-white/10 text-white/70 hover:text-white"
+              title="Search"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+            </button>
+
+            <button
+              onClick={disconnectWallet}
+              className="px-3 py-1.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 hover:text-red-300 hover:bg-red-500/20 transition-colors flex items-center gap-1.5 text-xs font-semibold cursor-pointer"
+              title="Logout"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+              </svg>
+              <span>Logout</span>
+            </button>
+          </div>
+        </header>
+      )}
 
       {/* Mobile Navigation - Fixed Bottom */}
       {isConnected && (
