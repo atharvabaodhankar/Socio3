@@ -45,7 +45,7 @@ export const suggestFromText = async (caption) => {
   }
 
   const payload = {
-    model: process.env.GROQ_TEXT_MODEL || 'qwen/qwen3.6-27b',
+    model: process.env.GROQ_TEXT_MODEL || 'qwen/qwen3.8-27b',
     response_format: { type: 'json_object' },
     messages: [
       {
@@ -82,55 +82,70 @@ export const suggestFromText = async (caption) => {
  * Suggest caption, hashtags, topics, and altText from image and optional caption.
  */
 export const suggestFromImage = async (imageUrl, caption = '') => {
-  if (!imageUrl) {
+  if (!imageUrl && !caption) {
     return { description: '', hashtags: [], topics: [], altText: '' };
   }
 
-  const payload = {
-    model: process.env.GROQ_VISION_MODEL || 'qwen/qwen3.6-27b',
-    response_format: { type: 'json_object' },
-    messages: [
-      {
-        role: 'system',
-        content: `You are an AI vision assistant analyzing social media images. Provide a description (suggested caption, under 20 words), extract topics (suggest 5 to 8 system-facing topics, lowercase, alphanumeric/hyphens, e.g. web3, events, design), suggest hashtags (suggest 5 to 8 hashtags, must start with #, e.g. #blockchain), and generate a detailed altText for image accessibility. Output MUST be a valid JSON object matching this schema:
+  // If imageUrl is present, attempt vision model first
+  if (imageUrl) {
+    const payload = {
+      model: process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b',
+      response_format: { type: 'json_object' },
+      messages: [
+        {
+          role: 'system',
+          content: `You are an AI vision assistant analyzing social media images. Provide a description (suggested caption, under 20 words), extract topics (suggest 5 to 8 system-facing topics, lowercase, alphanumeric/hyphens, e.g. web3, events, design), suggest hashtags (suggest 5 to 8 hashtags, must start with #, e.g. #blockchain), and generate a detailed altText for image accessibility. Output MUST be a valid JSON object matching this schema:
 {
   "description": "suggested caption text",
   "topics": ["topic1", "topic2"],
   "hashtags": ["#tag1", "#tag2"],
   "altText": "alt text for accessibility"
 }`
-      },
-      {
-        role: 'user',
-        content: [
-          {
-            type: 'text',
-            text: `Analyze this image. User provided caption: "${caption || 'none'}"`
-          },
-          {
-            type: 'image_url',
-            image_url: {
-              url: imageUrl
+        },
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'text',
+              text: `Analyze this image. User provided caption: "${caption || 'none'}"`
+            },
+            {
+              type: 'image_url',
+              image_url: {
+                url: imageUrl
+              }
             }
-          }
-        ]
-      }
-    ],
-    temperature: 0.2
-  };
-
-  try {
-    const data = await callGroqAPI(payload);
-    const content = data.choices[0].message.content;
-    const parsed = JSON.parse(content);
-    return {
-      description: String(parsed.description || '').trim(),
-      hashtags: Array.isArray(parsed.hashtags) ? parsed.hashtags.map(t => String(t).trim()) : [],
-      topics: Array.isArray(parsed.topics) ? parsed.topics.map(t => String(t).toLowerCase().trim()) : [],
-      altText: String(parsed.altText || '').trim()
+          ]
+        }
+      ],
+      temperature: 0.2
     };
-  } catch (err) {
-    console.error('[Groq Service] suggestFromImage failed:', err.message);
-    return { description: '', hashtags: [], topics: [], altText: '' };
+
+    try {
+      const data = await callGroqAPI(payload);
+      const content = data.choices[0].message.content;
+      const parsed = JSON.parse(content);
+      return {
+        description: String(parsed.description || '').trim(),
+        hashtags: Array.isArray(parsed.hashtags) ? parsed.hashtags.map(t => String(t).trim()) : [],
+        topics: Array.isArray(parsed.topics) ? parsed.topics.map(t => String(t).toLowerCase().trim()) : [],
+        altText: String(parsed.altText || '').trim()
+      };
+    } catch (err) {
+      console.warn('[Groq Service] Vision request failed, falling back to text-based suggestions:', err.message);
+    }
   }
+
+  // Graceful fallback to text suggestions if image vision fails or is unsupported
+  if (caption && caption.trim()) {
+    const textRes = await suggestFromText(caption);
+    return {
+      description: '',
+      hashtags: textRes.hashtags || [],
+      topics: textRes.topics || [],
+      altText: ''
+    };
+  }
+
+  return { description: '', hashtags: [], topics: [], altText: '' };
 };
