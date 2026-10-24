@@ -17,6 +17,8 @@ import ipfsRouter from './routes/ipfs.js';
 import faucetRouter from './routes/faucet.js';
 import feedRouter from './routes/feed.js';
 import aiRouter from './routes/ai.js';
+import payuRouter from './routes/payu.js';
+import sparksRouter from './routes/sparks.js';
 import { getRedisClient } from './services/redis.js';
 
 const app  = express();
@@ -62,6 +64,7 @@ app.use(cors({
 
 
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 
 // ─── Routes ───────────────────────────────────────────────────────────────────
 
@@ -91,6 +94,8 @@ app.use('/api/ipfs',   ipfsRouter);
 app.use('/api/faucet', faucetRouter);
 app.use('/api/feed',   feedRouter);
 app.use('/api/ai',     aiRouter);
+app.use('/api/payu',   payuRouter);
+app.use('/api/sparks', sparksRouter);
 
 // 404 handler
 app.use((req, res) => {

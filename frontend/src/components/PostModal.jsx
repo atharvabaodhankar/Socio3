@@ -15,6 +15,7 @@ import HashtagText from './HashtagText';
 import LoadingModal from './LoadingModal';
 import SuccessModal from './SuccessModal';
 import ErrorModal from './ErrorModal';
+import TipModal from './TipModal';
 
 const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) => {
   const navigate = useNavigate();
@@ -45,6 +46,7 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
   
   const [comment, setComment] = useState('');
   const [tipAmount, setTipAmount] = useState('');
+  const [isTipModalOpen, setIsTipModalOpen] = useState(false);
   const [showTipInput, setShowTipInput] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [touchStart, setTouchStart] = useState(null);
@@ -537,40 +539,14 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
                     connectWallet();
                     return;
                   }
-                  setShowTipInput(!showTipInput);
+                  setIsTipModalOpen(true);
                 }}
-                className="bg-purple-600 hover:bg-purple-700 px-4 py-2 rounded-full text-white font-medium disabled:opacity-50 transition-colors flex items-center justify-center gap-1.5"
+                className="bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 px-4 py-2 rounded-full text-black font-bold disabled:opacity-50 transition-all flex items-center justify-center gap-1.5 shadow-md shadow-amber-500/20"
               >
-                <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1" />
-                </svg>
-                <span>{post.tips?.toFixed(3) || '0.000'} ETH</span>
+                <span>⚡</span>
+                <span>Tip</span>
               </button>
             </div>
-
-            {/* Tip input for mobile */}
-            {showTipInput && (
-              <div className="mt-4 p-3 bg-black/60 backdrop-blur-sm rounded-xl">
-                <div className="flex items-center space-x-2">
-                  <input
-                    type="number"
-                    step="0.001"
-                    placeholder="0.001"
-                    value={tipAmount}
-                    onChange={(e) => setTipAmount(e.target.value)}
-                    className="flex-1 bg-gray-800 text-white placeholder-gray-400 px-3 py-2 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
-                  />
-                  <span className="text-gray-300 text-sm">ETH</span>
-                  <button
-                    onClick={handleTip}
-                    disabled={!tipAmount || isLoading}
-                    className="bg-purple-600 hover:bg-purple-700 px-4 py-2 rounded-lg text-white text-sm disabled:opacity-50 transition-colors"
-                  >
-                    {isLoading ? '...' : 'Send'}
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
         </div>
 
@@ -789,13 +765,11 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
                       connectWallet();
                       return;
                     }
-                    setShowTipInput(!showTipInput);
+                    setIsTipModalOpen(true);
                   }}
-                  className="btn-primary px-4 py-2 rounded-xl text-sm font-medium flex items-center gap-1.5"
+                  className="bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-black px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-1.5 shadow-md shadow-amber-500/20 transition-all cursor-pointer"
                 >
-                  <svg className="w-4 h-4 text-black" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1" />
-                  </svg>
+                  <span>⚡</span>
                   <span>Tip</span>
                 </button>
               </div>
@@ -805,33 +779,9 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
               <p className="font-semibold text-white text-sm">
                 {post.showLikeCount !== false ? `${likes} likes • ` : ''}
                 {post.allowComments !== false ? `${commentsCount} comments • ` : ''}
-                {post.tips?.toFixed(3) || '0.000'} ETH in tips
+                {post.tips?.toFixed(3) || '0.000'} POL in tips
               </p>
             </div>
-
-            {/* Tip input */}
-            {showTipInput && (
-              <div className="mb-3 p-3 bg-gray-800 rounded-xl">
-                <div className="flex items-center space-x-2">
-                  <input
-                    type="number"
-                    step="0.001"
-                    placeholder="0.001"
-                    value={tipAmount}
-                    onChange={(e) => setTipAmount(e.target.value)}
-                    className="flex-1 bg-gray-700 text-white placeholder-gray-400 px-3 py-2 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
-                  />
-                  <span className="text-gray-400 text-sm">ETH</span>
-                  <button
-                    onClick={handleTip}
-                    disabled={!tipAmount || isLoading}
-                    className="btn-primary px-4 py-2 rounded-lg text-sm disabled:opacity-50"
-                  >
-                    {isLoading ? '...' : 'Send'}
-                  </button>
-                </div>
-              </div>
-            )}
 
             {/* Add comment - only show if comments are allowed */}
             {post.allowComments !== false ? (
@@ -1042,6 +992,15 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
         </div>,
         document.body
       )}
+
+      {/* Unified Tip Modal */}
+      <TipModal
+        isOpen={isTipModalOpen}
+        onClose={() => setIsTipModalOpen(false)}
+        recipientAddress={post?.author}
+        recipientName={getDisplayName(post?.author)}
+        postId={post?.id}
+      />
     </div>
   );
 };

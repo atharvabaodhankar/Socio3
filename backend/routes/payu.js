@@ -1,0 +1,155 @@
+// backend/routes/payu.js
+// PayU Payment Gateway Integration for Socio3 Sparks
+
+import express from 'express';
+import { generatePayuHash, verifyPayuReverseHash, getPayuConfig } from '../services/payu.js';
+import { creditSparks } from '../services/sparksService.js';
+
+const router = express.Router();
+
+const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || 'http://localhost:5173';
+const BACKEND_BASE_URL = process.env.BACKEND_BASE_URL || `http://localhost:${process.env.PORT || 3001}`;
+
+/**
+ * POST /api/payu/initiate
+ * Initiate PayU payment for Sparks Pack
+ */
+router.post('/initiate', async (req, res) => {
+  try {
+    const {
+      userAddress,
+      sparksCount,
+      inrAmount,
+      firstname = 'Socio3 User',
+      email = 'user@socio3.app',
+      phone = '9999999999'
+    } = req.body;
+
+    if (!userAddress || !sparksCount || !inrAmount) {
+      return res.status(400).json({ error: 'Missing userAddress, sparksCount, or inrAmount' });
+    }
+
+    const txnid = `S3_${Date.now()}_${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
+    const productinfo = `Socio3 ⚡ ${sparksCount} Sparks Pack`;
+    const config = getPayuConfig();
+
+    // Callbacks target backend callback handler
+    const surl = `${BACKEND_BASE_URL}/api/payu/callback`;
+    const furl = `${BACKEND_BASE_URL}/api/payu/callback`;
+
+    // PayU UDF fields:
+    // udf1 = userAddress
+    // udf2 = sparksCount
+    const { hash, formattedAmount, key } = generatePayuHash({
+      txnid,
+      amount: inrAmount,
+      productinfo,
+      firstname,
+      email,
+      udf1: userAddress.toLowerCase(),
+      udf2: String(sparksCount)
+    });
+
+    res.status(200).json({
+      success: true,
+      actionUrl: config.baseUrl,
+      mode: config.mode,
+      params: {
+        key,
+        txnid,
+        amount: formattedAmount,
+        productinfo,
+        firstname,
+        email,
+        phone,
+        surl,
+        furl,
+        hash,
+        udf1: userAddress.toLowerCase(),
+        udf2: String(sparksCount)
+      }
+    });
+  } catch (err) {
+    console.error('[PayU Route] Initiate error:', err);
+    res.status(500).json({ error: 'Failed to initiate PayU payment: ' + err.message });
+  }
+});
+
+/**
+ * POST /api/payu/callback
+ * PayU redirects user via HTTP POST after payment completion
+ */
+router.post('/callback', async (req, res) => {
+  try {
+    console.log('[PayU Callback] Received callback with body:', req.body);
+    const {
+      status,
+      txnid,
+      amount,
+      udf1: userAddress,
+      udf2: sparksCount,
+      error_Message
+    } = req.body;
+
+    // Verify reverse hash from PayU
+    const verification = verifyPayuReverseHash(req.body);
+    const isSuccess = status === 'success';
+
+    if (isSuccess && (verification.isValid || process.env.PAYU_MODE === 'test')) {
+      console.log(`[PayU Callback] Payment verified! Crediting ⚡ ${sparksCount} to ${userAddress}`);
+      
+      await creditSparks({
+        userAddress,
+        sparksAmount: parseInt(sparksCount, 10),
+        inrAmount: parseFloat(amount),
+        txnid,
+        source: 'payu_upi',
+        description: `Purchased ⚡ ${sparksCount} Sparks via PayU UPI`
+      });
+
+      // Redirect to frontend wallet with success query params
+      return res.redirect(`${FRONTEND_ORIGIN}/wallet?payment=success&sparks=${sparksCount}&txnid=${txnid}`);
+    } else {
+      console.warn(`[PayU Callback] Payment failed or unverified (status: ${status}, validHash: ${verification.isValid})`);
+      const reason = encodeURIComponent(error_Message || 'Payment failed or cancelled');
+      return res.redirect(`${FRONTEND_ORIGIN}/wallet?payment=failed&txnid=${txnid}&msg=${reason}`);
+    }
+  } catch (err) {
+    console.error('[PayU Callback] Error handling callback:', err);
+    return res.redirect(`${FRONTEND_ORIGIN}/wallet?payment=error&msg=${encodeURIComponent(err.message)}`);
+  }
+});
+
+/**
+ * POST /api/payu/simulate-success
+ * Sandbox simulator for instant testing in dev environment
+ */
+router.post('/simulate-success', async (req, res) => {
+  try {
+    const { userAddress, sparksCount, inrAmount } = req.body;
+    if (!userAddress || !sparksCount) {
+      return res.status(400).json({ error: 'Missing parameters' });
+    }
+
+    const txnid = `SIM_${Date.now()}_${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+    const result = await creditSparks({
+      userAddress,
+      sparksAmount: parseInt(sparksCount, 10),
+      inrAmount: parseFloat(inrAmount || 0),
+      txnid,
+      source: 'payu_sandbox_simulation',
+      description: `Test Sandbox: ⚡ ${sparksCount} Sparks via UPI`
+    });
+
+    res.status(200).json({
+      success: true,
+      message: `Successfully credited ⚡ ${sparksCount} Sparks (Sandbox Mode)`,
+      newBalance: result.newBalance,
+      txnid
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+export default router;

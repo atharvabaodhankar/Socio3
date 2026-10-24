@@ -12,6 +12,7 @@ import { saveReportNotification, getReportTypeName } from "../services/reportSer
 import { logInteraction } from "../services/interactionService";
 import { getIPFSUrl } from "../config/pinata";
 import HashtagText from "./HashtagText";
+import TipModal from "./TipModal";
 
 const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
   const navigate = useNavigate();
@@ -730,117 +731,13 @@ const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
       </div>
 
       {/* Tip Modal */}
-      {showTipModal && createPortal(
-        <div 
-          className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4"
-          onClick={() => setShowTipModal(false)}
-        >
-          <div 
-            className="bg-[#1a1a1a] border border-white/10 rounded-2xl p-6 w-full max-w-md shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between mb-6">
-              <h3 className="text-xl font-bold text-white">Tip Creator</h3>
-              <button
-                onClick={() => setShowTipModal(false)}
-                className="p-2 hover:bg-white/10 rounded-full transition-colors"
-              >
-                <svg
-                  className="w-5 h-5 text-white/60 hover:text-white"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                </svg>
-              </button>
-            </div>
-
-            <div className="flex items-center space-x-3 mb-6 p-3 bg-white/5 rounded-xl">
-              <div
-                className="w-12 h-12 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center flex-shrink-0 cursor-pointer hover:scale-105 transition-transform overflow-hidden"
-                onClick={handleProfileClick}
-              >
-                {getProfile(post.author)?.profileImage && (
-                  <img 
-                    src={getProfileImageUrl(getProfile(post.author).profileImage)} 
-                    alt="Profile" 
-                    className="w-full h-full object-cover" 
-                    onError={(e) => {
-                      e.target.style.display = 'none';
-                      if (e.target.nextElementSibling) e.target.nextElementSibling.style.display = 'flex';
-                    }}
-                  />
-                )}
-                <span className={`text-white font-bold ${getProfile(post.author)?.profileImage ? 'hidden' : ''}`}>
-                  {getDisplayName(post.author)?.slice(0, 2).toUpperCase()}
-                </span>
-              </div>
-              <div>
-                <p
-                  className="font-semibold text-white cursor-pointer hover:text-white/80 transition-colors"
-                  onClick={handleProfileClick}
-                >
-                  {getDisplayName(post.author)}
-                </p>
-                <p className="text-sm text-white/60">
-                  Send a tip to support this creator
-                </p>
-              </div>
-            </div>
-
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-white/80 mb-2">
-                Tip Amount (ETH)
-              </label>
-              <div className="flex items-center space-x-2">
-                <input
-                  type="number"
-                  step="0.001"
-                  placeholder="0.001"
-                  value={tipAmount}
-                  onChange={(e) => setTipAmount(e.target.value)}
-                  className="flex-1 bg-white/5 border border-white/10 text-white placeholder-white/40 px-4 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-white/30"
-                />
-                <span className="text-white/60 font-medium">ETH</span>
-              </div>
-              <div className="flex space-x-2 mt-2">
-                {["0.001", "0.01", "0.1"].map((amount) => (
-                  <button
-                    key={amount}
-                    onClick={() => setTipAmount(amount)}
-                    className="px-3 py-1 bg-white/10 hover:bg-white/20 text-white text-sm rounded-lg transition-colors"
-                  >
-                    {amount} ETH
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex space-x-3">
-              <button
-                onClick={() => setShowTipModal(false)}
-                className="flex-1 px-4 py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleTip}
-                disabled={!tipAmount || isLoading}
-                className="flex-1 bg-white hover:bg-white/80 text-black px-4 py-3 rounded-xl disabled:opacity-50 transition-colors"
-              >
-                {isLoading ? "Sending..." : `Send ${tipAmount || "0"} ETH`}
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      <TipModal
+        isOpen={showTipModal}
+        onClose={() => setShowTipModal(false)}
+        recipientAddress={post?.author}
+        recipientName={getDisplayName(post?.author)}
+        postId={post?.id}
+      />
 
       {/* Success Modal */}
       {showSuccessModal && createPortal(

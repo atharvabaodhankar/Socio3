@@ -11,7 +11,16 @@ import {
   getWelcomeGiftStatus
 } from "../services/walletService";
 import { requestTestPOLAdmin } from "../services/faucetService";
+import { 
+  fetchSparksBalance, 
+  subscribeToSparks, 
+  claimWelcomeSparks, 
+  fetchSparksTransactions 
+} from "../services/sparksService";
 import ConnectWalletButton from "../components/ConnectWalletButton";
+import SparksModal from "../components/SparksModal";
+import UpiQrModal from "../components/UpiQrModal";
+import WithdrawModal from "../components/WithdrawModal";
 
 const Wallet = () => {
   const navigate = useNavigate();
@@ -45,9 +54,31 @@ const Wallet = () => {
   const [requestingFaucet, setRequestingFaucet] = useState(false);
   const [faucetMessage, setFaucetMessage] = useState(null);
 
+  // Sparks & UPI state
+  const [sparksData, setSparksData] = useState({
+    balance: 0,
+    totalEarned: 0,
+    totalSpent: 0,
+    welcomeClaimed: false
+  });
+  const [sparksTransactions, setSparksTransactions] = useState([]);
+  const [isSparksModalOpen, setIsSparksModalOpen] = useState(false);
+  const [isQrModalOpen, setIsQrModalOpen] = useState(false);
+  const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
+  const [claimingWelcome, setClaimingWelcome] = useState(false);
+  const [welcomeMessage, setWelcomeMessage] = useState(null);
+  const [activityTab, setActivityTab] = useState('sparks'); // 'sparks' | 'pol'
+
   useEffect(() => {
     if (isConnected && provider && account) {
       fetchAllData();
+    }
+    if (account) {
+      fetchSparks();
+      const unsub = subscribeToSparks(account, (data) => {
+        setSparksData(data);
+      });
+      return () => unsub();
     }
   }, [isConnected, provider, account]);
 
@@ -57,9 +88,48 @@ const Wallet = () => {
       fetchBalance(),
       fetchTipStats(),
       fetchTransactions(),
-      fetchWelcomeGift()
+      fetchWelcomeGift(),
+      fetchSparks()
     ]);
     setLoading(false);
+  };
+
+  const fetchSparks = async () => {
+    if (!account) return;
+    try {
+      const sData = await fetchSparksBalance(account);
+      setSparksData(sData);
+      const txs = await fetchSparksTransactions(account);
+      setSparksTransactions(txs);
+    } catch (err) {
+      console.warn('[Wallet] fetchSparks error:', err);
+    }
+  };
+
+  const handleClaimWelcome = async () => {
+    if (!account) return;
+    setClaimingWelcome(true);
+    setWelcomeMessage(null);
+    try {
+      const result = await claimWelcomeSparks(account);
+      setSparksData(prev => ({
+        ...prev,
+        balance: result.balance,
+        welcomeClaimed: true
+      }));
+      setWelcomeMessage({
+        type: 'success',
+        text: '🎉 Claimed 50 Free Welcome Sparks (₹25 value)! You can now tip creators instantly with 0 gas.'
+      });
+      fetchSparks();
+    } catch (err) {
+      setWelcomeMessage({
+        type: 'error',
+        text: err.message || 'Failed to claim welcome sparks'
+      });
+    } finally {
+      setClaimingWelcome(false);
+    }
   };
 
   const fetchBalance = async () => {
@@ -115,7 +185,6 @@ const Wallet = () => {
 
     try {
       const eoaBalFloat = parseFloat(eoaBalance);
-      // Retain 0.005 POL in EOA as a gas buffer for future EOA operations
       const amountToTransfer = eoaBalFloat - 0.005;
 
       if (amountToTransfer <= 0) {
@@ -158,8 +227,6 @@ const Wallet = () => {
     setFaucetMessage(null);
     
     try {
-      // CRITICAL V2 ARCHITECTURE RESILIENCY:
-      // Send faucet request to the EOA address to bypass deployed smart-account transfer reverts (caused by standard faucet gas limits).
       const faucetRecipient = privyUserAddress || account;
       const result = await requestTestPOLAdmin(faucetRecipient);
       
@@ -227,15 +294,10 @@ const Wallet = () => {
     );
   }
 
-  // If user is connected/authenticated but has no active wallet address (due to empty wallets array / disabled embedded wallets)
   if (isConnected && !account) {
     return (
       <div className="max-w-md mx-auto px-4 py-16 text-center">
         <div className="bg-white/5 border border-white/10 rounded-3xl p-8 shadow-2xl relative overflow-hidden backdrop-blur-xl">
-          {/* Decorative background glow */}
-          <div className="absolute -top-24 -left-24 w-48 h-48 bg-orange-500/10 rounded-full blur-3xl pointer-events-none"></div>
-          <div className="absolute -bottom-24 -right-24 w-48 h-48 bg-blue-500/10 rounded-full blur-3xl pointer-events-none"></div>
-
           <div className="w-16 h-16 bg-orange-500/20 border border-orange-500/30 rounded-full flex items-center justify-center mx-auto mb-6 animate-pulse">
             <svg className="w-8 h-8 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
@@ -246,23 +308,6 @@ const Wallet = () => {
           <p className="text-white/70 mb-6 text-sm leading-relaxed">
             You authenticated successfully! However, your Web3 wallet address is not ready yet.
           </p>
-
-          <div className="bg-black/40 border border-white/5 rounded-xl p-4 mb-8 text-left text-xs text-white/60 space-y-2">
-            <p className="font-semibold text-white/80 flex items-center gap-1.5">
-              <svg className="w-4 h-4 text-orange-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-              </svg>
-              Administrator Action Required:
-            </p>
-            <p>
-              Privy Embedded Wallets must be enabled in the Privy Dashboard:
-            </p>
-            <ol className="list-decimal pl-4 space-y-1">
-              <li>Go to <strong className="text-white/80">Configuration &gt; App Settings</strong></li>
-              <li>Enable <strong className="text-white/80">Embedded Wallets</strong></li>
-              <li>Set auto-creation to <strong className="text-white/80">Automatic</strong></li>
-            </ol>
-          </div>
 
           <button
             onClick={disconnectWallet}
@@ -283,9 +328,9 @@ const Wallet = () => {
       {/* Header */}
       <div className="flex items-center justify-between mb-8">
         <div>
-          <h1 className="text-4xl font-bold mb-2 text-white">Wallet</h1>
+          <h1 className="text-4xl font-bold mb-2 text-white">Wallet & Balances</h1>
           <p className="text-white/60 text-lg">
-            Manage your crypto assets and view transaction history
+            Manage your in-app Sparks (UPI) and on-chain Polygon assets
           </p>
         </div>
         <button
@@ -300,117 +345,239 @@ const Wallet = () => {
         </button>
       </div>
 
-      {/* Main Balance Card */}
-      <div className="bg-gradient-to-br from-white/10 to-white/5 border border-white/20 rounded-2xl p-8 mb-8">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between">
-          <div className="mb-6 md:mb-0">
-            <div className="text-white/60 text-sm mb-2">Total Balance</div>
+      {/* 50 Free Welcome Sparks Banner */}
+      {!sparksData.welcomeClaimed && (
+        <div className="bg-gradient-to-r from-amber-500/20 via-yellow-500/15 to-orange-500/20 border border-amber-500/30 rounded-3xl p-6 mb-8 relative overflow-hidden shadow-xl animate-in fade-in duration-300">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div className="flex items-start space-x-4">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-500 to-yellow-400 flex items-center justify-center text-black text-2xl shadow-lg shadow-amber-500/20 flex-shrink-0 animate-bounce">
+                🎁
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                  <span>Claim 50 Free Welcome Sparks!</span>
+                  <span className="text-xs bg-amber-400/20 text-amber-300 px-2 py-0.5 rounded-full font-mono border border-amber-400/30">
+                    ₹25 Value
+                  </span>
+                </h3>
+                <p className="text-white/70 text-sm max-w-xl mt-0.5">
+                  Get started with free off-chain tipping credits. Send micro-tips to creators with instant confirmation and zero gas fees!
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={handleClaimWelcome}
+              disabled={claimingWelcome}
+              className="px-6 py-3.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-black font-bold rounded-2xl transition-all duration-200 shadow-lg shadow-amber-500/20 flex items-center justify-center space-x-2 flex-shrink-0 disabled:opacity-50 cursor-pointer"
+            >
+              {claimingWelcome ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin"></div>
+                  <span>Claiming...</span>
+                </>
+              ) : (
+                <>
+                  <span>Claim 50 Sparks ⚡</span>
+                </>
+              )}
+            </button>
+          </div>
+          {welcomeMessage && (
+            <div className={`mt-4 p-3 rounded-xl text-xs font-semibold ${
+              welcomeMessage.type === 'success' ? 'bg-green-500/20 text-green-300' : 'bg-red-500/20 text-red-300'
+            }`}>
+              {welcomeMessage.text}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Primary Balance Cards Grid: Sparks (UPI) + POL (On-Chain) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+        
+        {/* CARD 1: Socio3 Sparks (PayU UPI & Instant Tipping) */}
+        <div className="bg-gradient-to-br from-amber-500/15 via-yellow-500/10 to-orange-500/5 border border-amber-500/30 rounded-3xl p-8 relative overflow-hidden backdrop-blur-xl shadow-2xl flex flex-col justify-between">
+          <div className="absolute top-0 right-0 w-48 h-48 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+          
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center space-x-2">
+                <span className="text-2xl">⚡</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-amber-400 bg-amber-400/10 border border-amber-400/20 px-2.5 py-1 rounded-full">
+                  In-App Economy • 0 Gas
+                </span>
+              </div>
+              <span className="text-xs text-gray-400 font-mono">100 Sparks = ₹50</span>
+            </div>
+
+            <div className="text-white/60 text-sm mb-1">Available Sparks Balance</div>
+            <div className="flex items-baseline space-x-3 mb-2">
+              <div className="text-5xl font-black text-white tracking-tight">
+                {sparksData.balance}
+              </div>
+              <div className="text-2xl font-bold text-amber-400">⚡ Sparks</div>
+            </div>
+
+            <div className="text-lg text-amber-300/80 font-medium mb-6">
+              ≈ ₹{(sparksData.balance * 0.5).toFixed(2)} INR
+            </div>
+
+            {/* Micro stats */}
+            <div className="grid grid-cols-2 gap-3 mb-6">
+              <div className="p-3 bg-white/5 border border-white/10 rounded-2xl">
+                <div className="text-xs text-gray-400 mb-0.5">Total Earned</div>
+                <div className="text-base font-bold text-amber-400 font-mono">
+                  ⚡ {sparksData.totalEarned}
+                </div>
+              </div>
+              <div className="p-3 bg-white/5 border border-white/10 rounded-2xl">
+                <div className="text-xs text-gray-400 mb-0.5">Total Tipped</div>
+                <div className="text-base font-bold text-gray-300 font-mono">
+                  ⚡ {sparksData.totalSpent}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Action Buttons */}
+          <div className="grid grid-cols-3 gap-2.5 pt-2">
+            <button
+              onClick={() => setIsSparksModalOpen(true)}
+              className="py-3 px-2 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-black font-bold text-xs rounded-2xl transition-all shadow-md shadow-amber-500/20 flex items-center justify-center space-x-1 cursor-pointer"
+            >
+              <span>⚡ Buy (UPI)</span>
+            </button>
+
+            <button
+              onClick={() => setIsWithdrawModalOpen(true)}
+              className="py-3 px-2 bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold text-xs rounded-2xl transition-all flex items-center justify-center space-x-1 cursor-pointer"
+            >
+              <span>💸 Withdraw</span>
+            </button>
+
+            <button
+              onClick={() => setIsQrModalOpen(true)}
+              className="py-3 px-2 bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold text-xs rounded-2xl transition-all flex items-center justify-center space-x-1 cursor-pointer"
+            >
+              <span>📱 Pay QR</span>
+            </button>
+          </div>
+        </div>
+
+        {/* CARD 2: Main POL Balance Card (On-Chain) */}
+        <div className="bg-gradient-to-br from-white/10 to-white/5 border border-white/20 rounded-3xl p-8 relative overflow-hidden backdrop-blur-xl shadow-2xl flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center space-x-2">
+                <span className="text-2xl">💎</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-purple-400 bg-purple-400/10 border border-purple-400/20 px-2.5 py-1 rounded-full">
+                  Polygon Amoy • On-Chain
+                </span>
+              </div>
+              <span className="text-xs text-gray-400 font-mono">Testnet POL</span>
+            </div>
+
+            <div className="text-white/60 text-sm mb-1">On-Chain Smart Account Balance</div>
             {loading ? (
-              <div className="animate-pulse">
+              <div className="animate-pulse my-3">
                 <div className="h-12 bg-white/20 rounded w-48 mb-2"></div>
                 <div className="h-6 bg-white/20 rounded w-32"></div>
               </div>
             ) : (
               <>
-                <div className="text-5xl font-bold text-white mb-2">
-                  {parseFloat(balance).toFixed(4)} <span className="text-3xl text-white/60">POL</span>
+                <div className="flex items-baseline space-x-3 mb-2">
+                  <div className="text-5xl font-black text-white tracking-tight">
+                    {parseFloat(balance).toFixed(4)}
+                  </div>
+                  <div className="text-2xl font-bold text-white/60">POL</div>
                 </div>
-                <div className="text-xl text-white/60">
+                <div className="text-lg text-white/60 font-medium mb-6">
                   ≈ ${(parseFloat(balance) * 2000).toFixed(2)} USD
                 </div>
               </>
             )}
+
+            {/* Smart Account / EOA info */}
+            <div className="p-3 bg-white/5 border border-white/10 rounded-2xl mb-6">
+              <div className="flex items-center justify-between text-xs text-gray-400">
+                <span>Privy Owner (EOA):</span>
+                <span className="font-mono text-white/80">{parseFloat(eoaBalance).toFixed(4)} POL</span>
+              </div>
+            </div>
           </div>
-          
-          <div className="flex flex-col space-y-3">
+
+          <div className="grid grid-cols-2 gap-3 pt-2">
             <button
               onClick={() => window.open(getEtherscanLink(account), '_blank')}
-              className="bg-white hover:bg-white/90 text-black px-6 py-3 rounded-xl font-medium transition-colors flex items-center justify-center space-x-2"
+              className="py-3 px-4 bg-white hover:bg-white/90 text-black rounded-2xl font-bold text-xs transition-colors flex items-center justify-center space-x-1.5"
             >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
               </svg>
-              <span>View on Explorer</span>
+              <span>View Explorer</span>
             </button>
-            
-            {parseFloat(balance) < 0.1 && (
-              <button
-                onClick={handleRequestFaucet}
-                disabled={requestingFaucet}
-                className="bg-white/10 hover:bg-white/20 border border-white/20 text-white px-6 py-3 rounded-xl font-medium transition-colors flex items-center justify-center space-x-2 disabled:opacity-50"
-              >
-                {requestingFaucet ? (
-                  <>
-                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                    <span>Requesting...</span>
-                  </>
-                ) : (
-                  <>
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1" />
-                    </svg>
-                    <span>Request Test POL</span>
-                  </>
-                )}
-              </button>
-            )}
+
+            <button
+              onClick={handleRequestFaucet}
+              disabled={requestingFaucet}
+              className="py-3 px-4 bg-white/10 hover:bg-white/20 border border-white/20 text-white rounded-2xl font-semibold text-xs transition-colors flex items-center justify-center space-x-1.5 disabled:opacity-50"
+            >
+              {requestingFaucet ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                  <span>Requesting...</span>
+                </>
+              ) : (
+                <>
+                  <svg className="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1" />
+                  </svg>
+                  <span>Request Test POL</span>
+                </>
+              )}
+            </button>
           </div>
+
+          {faucetMessage && (
+            <div className={`mt-4 p-3 rounded-xl flex items-center gap-2 ${
+              faucetMessage.type === 'success' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'
+            }`}>
+              <span className="text-xs font-medium">{faucetMessage.text}</span>
+            </div>
+          )}
         </div>
-        
-        {faucetMessage && (
-          <div className={`mt-4 p-3 rounded-xl flex items-center gap-2 ${
-            faucetMessage.type === 'success' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'
-          }`}>
-            {faucetMessage.type === 'success' ? (
-              <svg className="w-4 h-4 text-green-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-              </svg>
-            ) : (
-              <svg className="w-4 h-4 text-red-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-              </svg>
-            )}
-            <span className="text-sm font-medium">{faucetMessage.text}</span>
-          </div>
-        )}
       </div>
 
       {/* EOA Balance Transfer Banner (V2 Privy Smart Account users only) */}
       {smartAccountAddress && privyUserAddress && parseFloat(eoaBalance) > 0.005 && (
-        <div className="bg-gradient-to-br from-purple-500/20 to-pink-500/20 border border-purple-500/30 rounded-2xl p-6 mb-8">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between">
-            <div className="mb-4 md:mb-0">
-              <h3 className="text-lg font-semibold text-white mb-1 flex items-center gap-2">
+        <div className="bg-gradient-to-br from-purple-500/20 to-pink-500/20 border border-purple-500/30 rounded-3xl p-6 mb-8">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+              <h3 className="text-base font-bold text-white mb-1 flex items-center gap-2">
                 <svg className="w-5 h-5 text-purple-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
                 <span>Privy EOA Balance Detected</span>
-                <span className="text-xs bg-purple-500/30 text-purple-200 px-2 py-0.5 rounded-full font-mono font-normal">
+                <span className="text-xs bg-purple-500/30 text-purple-200 px-2 py-0.5 rounded-full font-mono">
                   Owner Wallet
                 </span>
               </h3>
-              <p className="text-white/60 text-sm max-w-xl">
-                Your Privy account has <span className="text-white font-semibold">{parseFloat(eoaBalance).toFixed(4)} POL</span> deposited in its raw owner wallet (EOA). To use this POL for tipping on Socio3, transfer it to your sponsored Smart Account.
-              </p>
-              <p className="text-white/40 text-xs mt-1">
-                Owner Address: {privyUserAddress}
+              <p className="text-white/60 text-xs max-w-xl">
+                Your Privy account has <span className="text-white font-semibold">{parseFloat(eoaBalance).toFixed(4)} POL</span> deposited in its raw owner wallet. Transfer it to your sponsored Smart Account to use it for on-chain tipping.
               </p>
             </div>
             <button
               onClick={handleTransferEoa}
               disabled={transferringEoa}
-              className="bg-white hover:bg-white/90 text-black px-6 py-3 rounded-xl font-medium transition-colors flex items-center justify-center space-x-2 disabled:opacity-50 flex-shrink-0"
+              className="bg-white hover:bg-white/90 text-black px-5 py-3 rounded-2xl font-bold text-xs transition-colors flex items-center justify-center space-x-2 disabled:opacity-50 flex-shrink-0"
             >
               {transferringEoa ? (
                 <>
-                  <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin"></div>
+                  <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin"></div>
                   <span>Transferring...</span>
                 </>
               ) : (
                 <>
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-                  </svg>
                   <span>Transfer to Smart Account</span>
                 </>
               )}
@@ -418,50 +585,41 @@ const Wallet = () => {
           </div>
 
           {transferSuccess && (
-            <div className="mt-4 p-3 bg-green-500/20 text-green-400 text-sm rounded-xl flex items-center gap-2">
-              <svg className="w-4 h-4 text-green-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-              </svg>
-              <span>{transferSuccess}</span>
+            <div className="mt-4 p-3 bg-green-500/20 text-green-400 text-xs rounded-xl">
+              {transferSuccess}
             </div>
           )}
-
           {transferError && (
-            <div className="mt-4 p-3 bg-red-500/20 text-red-400 text-sm rounded-xl flex items-center gap-2">
-              <svg className="w-4 h-4 text-red-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-              </svg>
-              <span>{transferError}</span>
+            <div className="mt-4 p-3 bg-red-500/20 text-red-400 text-xs rounded-xl">
+              {transferError}
             </div>
           )}
         </div>
       )}
 
-      {/* Wallet Info Card */}
-      <div className="bg-white/5 border border-white/10 rounded-2xl p-6 mb-8">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-semibold text-white">Wallet Address</h3>
-          <svg className="w-6 h-6 text-white/60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
-          </svg>
+      {/* Wallet Address Card */}
+      <div className="bg-white/5 border border-white/10 rounded-3xl p-6 mb-8">
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-base font-bold text-white">Your Web3 Address</h3>
+          <span className="text-xs text-gray-400 font-mono">Polygon Amoy</span>
         </div>
-        <div className="font-mono text-sm bg-white/5 border border-white/10 p-4 rounded-xl mb-4 text-white break-all">
+        <div className="font-mono text-xs bg-black/40 border border-white/10 p-3.5 rounded-2xl mb-4 text-white/90 break-all select-all">
           {account}
         </div>
         <button
           onClick={handleCopyAddress}
-          className="bg-white hover:bg-white/90 text-black px-6 py-3 rounded-xl font-medium transition-colors w-full flex items-center justify-center space-x-2"
+          className="bg-white hover:bg-white/90 text-black px-6 py-2.5 rounded-xl text-xs font-bold transition-colors w-full flex items-center justify-center space-x-2 cursor-pointer"
         >
           {copiedAddress ? (
             <>
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
               </svg>
               <span>Copied!</span>
             </>
           ) : (
             <>
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
               </svg>
               <span>Copy Address</span>
@@ -471,232 +629,272 @@ const Wallet = () => {
       </div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        <div className="bg-white/5 border border-white/10 rounded-2xl p-6">
-          <div className="flex items-center justify-between mb-3">
-            <div className="w-10 h-10 bg-green-500/20 rounded-xl flex items-center justify-center">
-              <svg className="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16l-4-4m0 0l4-4m-4 4h18" />
-              </svg>
-            </div>
-          </div>
-          <div className="text-2xl font-bold text-white mb-1">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+        <div className="bg-white/5 border border-white/10 rounded-2xl p-5">
+          <div className="text-xl font-bold text-white mb-1">
             {loading ? '...' : tipStats.totalReceived} POL
           </div>
-          <div className="text-sm text-white/60">Tips Received</div>
-          <div className="text-xs text-white/40 mt-1">{tipStats.receivedCount} transactions</div>
+          <div className="text-xs text-white/60">POL Tips Received</div>
+          <div className="text-[11px] text-white/40 mt-1">{tipStats.receivedCount} txs</div>
         </div>
 
-        <div className="bg-white/5 border border-white/10 rounded-2xl p-6">
-          <div className="flex items-center justify-between mb-3">
-            <div className="w-10 h-10 bg-red-500/20 rounded-xl flex items-center justify-center">
-              <svg className="w-5 h-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
-              </svg>
-            </div>
-          </div>
-          <div className="text-2xl font-bold text-white mb-1">
+        <div className="bg-white/5 border border-white/10 rounded-2xl p-5">
+          <div className="text-xl font-bold text-white mb-1">
             {loading ? '...' : tipStats.totalSent} POL
           </div>
-          <div className="text-sm text-white/60">Tips Sent</div>
-          <div className="text-xs text-white/40 mt-1">{tipStats.sentCount} transactions</div>
+          <div className="text-xs text-white/60">POL Tips Sent</div>
+          <div className="text-[11px] text-white/40 mt-1">{tipStats.sentCount} txs</div>
         </div>
 
-        <div className="bg-white/5 border border-white/10 rounded-2xl p-6">
-          <div className="flex items-center justify-between mb-3">
-            <div className="w-10 h-10 bg-blue-500/20 rounded-xl flex items-center justify-center">
-              <svg className="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-              </svg>
-            </div>
+        <div className="bg-white/5 border border-white/10 rounded-2xl p-5">
+          <div className="text-xl font-bold text-amber-400 mb-1">
+            ⚡ {sparksData.totalEarned}
           </div>
-          <div className="text-2xl font-bold text-white mb-1">
-            {loading ? '...' : totalTransactions}
-          </div>
-          <div className="text-sm text-white/60">Total Transactions</div>
-          <div className="text-xs text-white/40 mt-1">All time</div>
+          <div className="text-xs text-white/60">Sparks Earned</div>
+          <div className="text-[11px] text-white/40 mt-1">≈ ₹{(sparksData.totalEarned * 0.5).toFixed(0)} INR</div>
         </div>
 
-        <div className="bg-white/5 border border-white/10 rounded-2xl p-6">
-          <div className="flex items-center justify-between mb-3">
-            <div className={`w-10 h-10 ${netBalance >= 0 ? 'bg-green-500/20' : 'bg-red-500/20'} rounded-xl flex items-center justify-center`}>
-              <svg className={`w-5 h-5 ${netBalance >= 0 ? 'text-green-400' : 'text-red-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1" />
-              </svg>
-            </div>
+        <div className="bg-white/5 border border-white/10 rounded-2xl p-5">
+          <div className="text-xl font-bold text-amber-300 mb-1">
+            ⚡ {sparksData.totalSpent}
           </div>
-          <div className={`text-2xl font-bold mb-1 ${netBalance >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-            {loading ? '...' : `${netBalance >= 0 ? '+' : ''}${netBalance.toFixed(4)}`} POL
-          </div>
-          <div className="text-sm text-white/60">Net Tips</div>
-          <div className="text-xs text-white/40 mt-1">Received - Sent</div>
+          <div className="text-xs text-white/60">Sparks Tipped</div>
+          <div className="text-[11px] text-white/40 mt-1">Instant • 0 Gas</div>
         </div>
       </div>
 
-      {/* Welcome Gift Status */}
-      {welcomeGift.received && (
-        <div className="bg-gradient-to-r from-yellow-500/10 to-orange-500/10 border border-yellow-500/20 rounded-2xl p-6 mb-8">
-          <div className="flex items-center space-x-4">
-            <div className="w-12 h-12 bg-yellow-500/20 rounded-full flex items-center justify-center flex-shrink-0">
-              <svg className="w-6 h-6 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" />
-              </svg>
-            </div>
-            <div className="flex-1">
-              <h3 className="text-lg font-semibold text-white mb-1">Welcome Gift Received!</h3>
-              <p className="text-white/60 text-sm">
-                You received {welcomeGift.amount} POL as a welcome gift to get started on Socio3
-              </p>
-              {welcomeGift.txHash && (
+      {/* Recent Transactions Section with Tab Switcher */}
+      <div className="bg-white/5 border border-white/10 rounded-3xl p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-5 mb-5 border-b border-white/10 gap-3">
+          <div>
+            <h3 className="text-xl font-bold text-white">Transaction History</h3>
+            <p className="text-xs text-gray-400">View in-app Sparks activity and on-chain POL transactions</p>
+          </div>
+
+          <div className="flex bg-black/40 p-1 rounded-2xl border border-white/10">
+            <button
+              onClick={() => setActivityTab('sparks')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                activityTab === 'sparks'
+                  ? 'bg-amber-500 text-black shadow-md shadow-amber-500/20'
+                  : 'text-gray-400 hover:text-white'
+              }`}
+            >
+              ⚡ Sparks (UPI)
+            </button>
+            <button
+              onClick={() => setActivityTab('pol')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                activityTab === 'pol'
+                  ? 'bg-purple-600 text-white shadow-md shadow-purple-600/20'
+                  : 'text-gray-400 hover:text-white'
+              }`}
+            >
+              💎 POL (On-Chain)
+            </button>
+          </div>
+        </div>
+
+        {/* ─── SPARKS TRANSACTIONS TAB ─── */}
+        {activityTab === 'sparks' && (
+          <div>
+            {sparksTransactions.length === 0 ? (
+              <div className="text-center py-12">
+                <div className="w-14 h-14 bg-amber-500/10 rounded-full flex items-center justify-center mx-auto mb-3 text-2xl">
+                  ⚡
+                </div>
+                <h4 className="text-base font-bold text-white mb-1">No Sparks Activity Yet</h4>
+                <p className="text-xs text-gray-400 mb-4 max-w-sm mx-auto">
+                  Buy Sparks via UPI, claim your welcome gift, or tip your favorite creators to see activity here.
+                </p>
                 <button
-                  onClick={() => window.open(getEtherscanLink(welcomeGift.txHash, 'tx'), '_blank')}
-                  className="text-yellow-400 hover:text-yellow-300 text-sm mt-2 flex items-center space-x-1"
+                  onClick={() => setIsSparksModalOpen(true)}
+                  className="px-5 py-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 text-black text-xs font-bold rounded-xl shadow-md shadow-amber-500/20 hover:from-amber-400 hover:to-yellow-400 transition-all"
                 >
-                  <span>View Transaction</span>
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                  </svg>
+                  ⚡ Buy Sparks with UPI
                 </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Recent Transactions */}
-      <div className="bg-white/5 border border-white/10 rounded-2xl p-6">
-        <div className="flex items-center justify-between mb-6">
-          <h3 className="text-xl font-semibold text-white">Recent Transactions</h3>
-          {transactions.length > 5 && (
-            <button
-              onClick={() => setShowAllTransactions(!showAllTransactions)}
-              className="text-white/60 hover:text-white text-sm font-medium transition-colors"
-            >
-              {showAllTransactions ? 'Show Less' : `View All (${transactions.length})`}
-            </button>
-          )}
-        </div>
-
-        {loading ? (
-          <div className="space-y-4">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="animate-pulse flex items-center justify-between p-4 bg-white/5 rounded-xl">
-                <div className="flex items-center space-x-4 flex-1">
-                  <div className="w-12 h-12 bg-white/10 rounded-full"></div>
-                  <div className="flex-1">
-                    <div className="h-4 bg-white/10 rounded w-32 mb-2"></div>
-                    <div className="h-3 bg-white/10 rounded w-24"></div>
-                  </div>
-                </div>
-                <div className="h-4 bg-white/10 rounded w-20"></div>
               </div>
-            ))}
-          </div>
-        ) : transactions.length === 0 ? (
-          <div className="text-center py-12">
-            <div className="w-16 h-16 bg-white/10 rounded-full flex items-center justify-center mx-auto mb-4">
-              <svg className="w-8 h-8 text-white/40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-              </svg>
-            </div>
-            <h4 className="text-lg font-semibold text-white mb-2">No Transactions Yet</h4>
-            <p className="text-white/60 mb-6">Start tipping creators to see your transaction history here</p>
-            <button
-              onClick={() => navigate('/explore')}
-              className="bg-white hover:bg-white/90 text-black px-6 py-3 rounded-xl font-medium transition-colors"
-            >
-              Explore Posts
-            </button>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {displayedTransactions.map((tx) => (
-              <div
-                key={tx.id}
-                className="flex items-center justify-between p-4 bg-white/5 border border-white/10 rounded-xl hover:bg-white/10 transition-colors cursor-pointer"
-                onClick={() => tx.transactionHash && window.open(getEtherscanLink(tx.transactionHash, 'tx'), '_blank')}
-              >
-                <div className="flex items-center space-x-4 flex-1 min-w-0">
-                  <div
-                    className={`w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 ${
-                      tx.type === "received"
-                        ? "bg-green-500/20"
-                        : "bg-red-500/20"
-                    }`}
-                  >
-                    {tx.type === "received" ? (
-                      <svg className="w-6 h-6 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-                      </svg>
-                    ) : (
-                      <svg className="w-6 h-6 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 10l7-7m0 0l7 7m-7-7v18" />
-                      </svg>
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="font-medium text-white flex items-center space-x-2">
-                      <span>{tx.type === "received" ? "Tip Received" : "Tip Sent"}</span>
-                      {tx.postId && (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate(`/post/${tx.postId}/${tx.type === 'received' ? tx.fromAddress : tx.toAddress}`);
-                          }}
-                          className="text-xs text-white/60 hover:text-white transition-colors"
-                        >
-                          View Post →
-                        </button>
-                      )}
-                    </div>
-                    <div className="text-sm text-white/60 truncate">
-                      {tx.type === "received" ? (
-                        <>From: {tx.fromName || formatAddress(tx.fromAddress)}</>
-                      ) : (
-                        <>To: {tx.toName || formatAddress(tx.toAddress)}</>
-                      )}
-                    </div>
-                    {tx.message && (
-                      <div className="text-xs text-white/40 truncate mt-1">
-                        "{tx.message}"
+            ) : (
+              <div className="space-y-3">
+                {sparksTransactions.map((tx, idx) => {
+                  const isPositive = (tx.sparksAmount > 0 && tx.type !== 'withdrawal') || tx.toAddress?.toLowerCase() === account?.toLowerCase();
+                  return (
+                    <div
+                      key={tx.txnid || idx}
+                      className="flex items-center justify-between p-4 bg-white/5 border border-white/5 rounded-2xl hover:bg-white/10 transition-colors"
+                    >
+                      <div className="flex items-center space-x-3.5 min-w-0">
+                        <div className={`w-11 h-11 rounded-2xl flex items-center justify-center text-lg flex-shrink-0 ${
+                          tx.type === 'payu_purchase' ? 'bg-amber-500/20 text-amber-300' :
+                          tx.type === 'welcome_gift' ? 'bg-yellow-500/20 text-yellow-300' :
+                          tx.type === 'withdrawal' ? 'bg-blue-500/20 text-blue-300' :
+                          isPositive ? 'bg-green-500/20 text-green-300' : 'bg-red-500/20 text-red-300'
+                        }`}>
+                          {tx.type === 'payu_purchase' ? '💳' :
+                           tx.type === 'welcome_gift' ? '🎁' :
+                           tx.type === 'withdrawal' ? '💸' :
+                           isPositive ? '📥' : '📤'}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="font-semibold text-white text-sm truncate">
+                            {tx.description || (
+                              tx.type === 'payu_purchase' ? 'Purchased Sparks (PayU UPI)' :
+                              tx.type === 'welcome_gift' ? 'Welcome Sparks Gift' :
+                              tx.type === 'withdrawal' ? 'UPI Withdrawal' :
+                              isPositive ? `Received Tip from ${tx.fromName || 'Fan'}` :
+                              `Sent Tip to ${tx.toName || 'Creator'}`
+                            )}
+                          </div>
+                          <div className="text-xs text-gray-400 font-mono mt-0.5">
+                            {tx.timestamp ? formatRelativeTime(Math.floor(Number(tx.timestamp) / 1000)) : 'Recent'}
+                            {tx.status && (
+                              <span className={`ml-2 px-2 py-0.5 rounded-full text-[10px] ${
+                                tx.status === 'success' ? 'bg-green-500/10 text-green-400' : 'bg-amber-500/10 text-amber-400'
+                              }`}>
+                                {tx.status}
+                              </span>
+                            )}
+                          </div>
+                        </div>
                       </div>
-                    )}
-                  </div>
-                </div>
-                <div className="text-right flex-shrink-0 ml-4">
-                  <div
-                    className={`font-semibold text-lg ${
-                      tx.type === "received" ? "text-green-400" : "text-red-400"
-                    }`}
-                  >
-                    {tx.type === "received" ? "+" : "-"}
-                    {parseFloat(tx.amount).toFixed(4)} POL
-                  </div>
-                  <div className="text-sm text-white/60">
-                    {formatRelativeTime(tx.timestamp)}
-                  </div>
-                </div>
+
+                      <div className="text-right flex-shrink-0 ml-3">
+                        <div className={`font-mono font-bold text-sm ${
+                          isPositive ? 'text-green-400' : 'text-amber-400'
+                        }`}>
+                          {isPositive ? '+' : ''}{tx.sparksAmount} ⚡
+                        </div>
+                        {tx.inrAmount ? (
+                          <div className="text-[11px] text-gray-400">
+                            ₹{tx.inrAmount} INR
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            ))}
+            )}
           </div>
         )}
 
-        {transactions.length > 0 && (
-          <div className="text-center mt-6">
-            <button
-              onClick={() => window.open(getEtherscanLink(account), '_blank')}
-              className="bg-white/10 hover:bg-white/20 border border-white/20 px-6 py-3 rounded-xl font-medium transition-colors text-white flex items-center justify-center space-x-2 mx-auto"
-            >
-              <span>View All on Explorer</span>
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-              </svg>
-            </button>
+        {/* ─── POL ON-CHAIN TRANSACTIONS TAB ─── */}
+        {activityTab === 'pol' && (
+          <div>
+            {transactions.length === 0 ? (
+              <div className="text-center py-12">
+                <div className="w-14 h-14 bg-white/5 rounded-full flex items-center justify-center mx-auto mb-3">
+                  <svg className="w-6 h-6 text-white/40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                  </svg>
+                </div>
+                <h4 className="text-base font-bold text-white mb-1">No On-Chain POL Tipping Yet</h4>
+                <p className="text-xs text-gray-400 mb-4">Start tipping creators with POL on Polygon Amoy to see transactions here</p>
+                <button
+                  onClick={() => navigate('/explore')}
+                  className="bg-white hover:bg-white/90 text-black px-5 py-2.5 rounded-xl text-xs font-bold transition-colors"
+                >
+                  Explore Posts
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {displayedTransactions.map((tx) => (
+                  <div
+                    key={tx.id}
+                    className="flex items-center justify-between p-4 bg-white/5 border border-white/5 rounded-2xl hover:bg-white/10 transition-colors cursor-pointer"
+                    onClick={() => tx.transactionHash && window.open(getEtherscanLink(tx.transactionHash, 'tx'), '_blank')}
+                  >
+                    <div className="flex items-center space-x-3.5 flex-1 min-w-0">
+                      <div
+                        className={`w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0 ${
+                          tx.type === "received"
+                            ? "bg-green-500/20 text-green-400"
+                            : "bg-purple-500/20 text-purple-400"
+                        }`}
+                      >
+                        {tx.type === "received" ? (
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+                          </svg>
+                        ) : (
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 10l7-7m0 0l7 7m-7-7v18" />
+                          </svg>
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="font-semibold text-white text-sm flex items-center space-x-2">
+                          <span>{tx.type === "received" ? "Tip Received" : "Tip Sent"}</span>
+                        </div>
+                        <div className="text-xs text-gray-400 truncate">
+                          {tx.type === "received" ? (
+                            <>From: {tx.fromName || formatAddress(tx.fromAddress)}</>
+                          ) : (
+                            <>To: {tx.toName || formatAddress(tx.toAddress)}</>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-right flex-shrink-0 ml-4">
+                      <div
+                        className={`font-semibold text-sm ${
+                          tx.type === "received" ? "text-green-400" : "text-purple-400"
+                        }`}
+                      >
+                        {tx.type === "received" ? "+" : "-"}
+                        {parseFloat(tx.amount).toFixed(4)} POL
+                      </div>
+                      <div className="text-xs text-gray-400">
+                        {formatRelativeTime(tx.timestamp)}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+
+                {transactions.length > 5 && (
+                  <div className="text-center pt-2">
+                    <button
+                      onClick={() => setShowAllTransactions(!showAllTransactions)}
+                      className="text-xs text-purple-400 hover:text-purple-300 font-bold"
+                    >
+                      {showAllTransactions ? 'Show Less' : `View All (${transactions.length})`}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>
+
+      {/* Sparks Modal (PayU UPI Buy Flow) */}
+      <SparksModal
+        isOpen={isSparksModalOpen}
+        onClose={() => setIsSparksModalOpen(false)}
+        userAddress={account}
+        onSuccess={fetchSparks}
+      />
+
+      {/* UPI QR Modal (Scan & Tip) */}
+      <UpiQrModal
+        isOpen={isQrModalOpen}
+        onClose={() => setIsQrModalOpen(false)}
+        creatorAddress={account}
+        creatorName={formatAddress(account)}
+      />
+
+      {/* Creator UPI Withdrawal Modal */}
+      <WithdrawModal
+        isOpen={isWithdrawModalOpen}
+        onClose={() => setIsWithdrawModalOpen(false)}
+        userAddress={account}
+        currentSparks={sparksData.balance}
+        onSuccess={fetchSparks}
+      />
     </div>
   );
 };
 
 export default Wallet;
+

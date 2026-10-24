@@ -9,12 +9,14 @@ import EditProfileModal from '../components/EditProfileModal';
 import TipModal from '../components/TipModal';
 import TipNotifications from '../components/TipNotifications';
 import FollowButton from '../components/FollowButton';
+import UpiQrModal from '../components/UpiQrModal';
 import { getUserProfile, getDisplayName } from '../services/profileService';
 import { getIPFSUrl, fetchPostMetadata } from '../config/pinata';
 import { createUserMapping } from '../services/userMappingService';
 import { useLikedPosts } from '../hooks/useLikedPosts';
 import { useSavedPosts } from '../hooks/useSavedPosts';
 import { createOrGetChat } from '../services/firebaseService';
+import { fetchSparksBalance } from '../services/sparksService';
 import UserListModal from '../components/UserListModal';
 import ConnectWalletButton from '../components/ConnectWalletButton';
 import { 
@@ -35,6 +37,8 @@ const Profile = () => {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isTipModalOpen, setIsTipModalOpen] = useState(false);
   const [isTipNotificationsOpen, setIsTipNotificationsOpen] = useState(false);
+  const [isQrModalOpen, setIsQrModalOpen] = useState(false);
+  const [sparksStats, setSparksStats] = useState({ balance: 0, totalEarned: 0 });
   const [userProfile, setUserProfile] = useState(null);
   const [profileLoading, setProfileLoading] = useState(true);
   const [tipStats, setTipStats] = useState({ totalReceived: '0', totalSent: '0', tipCount: 0, sentCount: 0 });
@@ -88,6 +92,9 @@ const Profile = () => {
       setProfileLoading(true);
       const profile = await getUserProfile(provider, profileAddress);
       setUserProfile(profile);
+
+      // Fetch Sparks stats for creator
+      fetchSparksBalance(profileAddress).then(setSparksStats).catch(() => {});
 
       // Self-healing: Proactively verify and sync to Firestore in background
       if (profile && profile.exists) {
@@ -418,7 +425,13 @@ const Profile = () => {
                   {(parseFloat(tipStats.totalReceived) + posts.reduce((total, post) => total + post.tips, 0)).toFixed(3)}
                   <span className="text-sm text-white/60 ml-1">ETH</span>
                 </div>
-                <div className="text-sm text-white/60">Tips Earned</div>
+                <div className="text-sm text-white/60">POL Earned</div>
+              </div>
+              <div className="text-center p-3 bg-white/5 rounded-xl md:bg-transparent md:p-0">
+                <div className="text-xl md:text-2xl font-bold text-amber-400 font-mono">
+                  ⚡ {sparksStats.totalEarned || 0}
+                </div>
+                <div className="text-sm text-white/60">Sparks Earned</div>
               </div>
             </div>
 
@@ -475,6 +488,14 @@ const Profile = () => {
                     <span>Edit Profile</span>
                   </button>
                   <button
+                    onClick={() => setIsQrModalOpen(true)}
+                    className="bg-amber-500/10 border border-amber-500/20 hover:bg-amber-500/20 text-amber-300 px-4 py-3 rounded-xl font-medium transition-all duration-200 flex items-center justify-center space-x-2"
+                    title="View My Socio3 Pay QR"
+                  >
+                    <span className="text-base">📱</span>
+                    <span>Pay QR</span>
+                  </button>
+                  <button
                     onClick={() => setIsTipNotificationsOpen(true)}
                     className="bg-white/5 border border-white/10 px-4 py-3 rounded-xl font-medium hover:bg-white/10 transition-all duration-200 flex items-center justify-center space-x-2 text-white"
                     title="View tip messages"
@@ -524,10 +545,18 @@ const Profile = () => {
                     }}
                     className="bg-white/5 border border-white/10 px-6 py-3 rounded-xl font-medium hover:bg-white/10 transition-all duration-200 flex items-center justify-center space-x-2 text-white"
                   >
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1" />
                     </svg>
                     <span>Tip</span>
+                  </button>
+                  <button
+                    onClick={() => setIsQrModalOpen(true)}
+                    className="bg-amber-500/10 border border-amber-500/20 hover:bg-amber-500/20 text-amber-300 px-4 py-3 rounded-xl font-medium transition-all duration-200 flex items-center justify-center space-x-2"
+                    title="Pay or Tip via UPI QR"
+                  >
+                    <span className="text-base">📱</span>
+                    <span>UPI QR</span>
                   </button>
                   <button
                     onClick={async () => {
@@ -824,6 +853,15 @@ const Profile = () => {
         title="Following"
         users={followingList}
         loading={listLoading}
+      />
+
+      {/* Socio3 Pay UPI QR Modal */}
+      <UpiQrModal
+        isOpen={isQrModalOpen}
+        onClose={() => setIsQrModalOpen(false)}
+        creatorAddress={profileAddress}
+        creatorName={getDisplayName(userProfile, profileAddress)}
+        creatorAvatar={userProfile?.profileImage ? getIPFSUrl(userProfile.profileImage, 120) : null}
       />
     </div>
   );
