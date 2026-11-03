@@ -38,7 +38,12 @@ const allowedOrigins = [
   'https://socio3.vercel.app',
   'http://localhost:5173',                // Vite dev server
   'http://localhost:3000',
+  'https://test.payu.in',
+  'https://secure.payu.in',
 ].filter(Boolean);
+
+// Explicitly permit payment gateway callback before generic CORS
+app.use('/api/payu/callback', cors({ origin: true, credentials: true }));
 
 app.use(cors({
   origin: (origin, callback) => {
@@ -48,13 +53,15 @@ app.use(cors({
     // Check if origin is in explicit list or is a Socio3 domain/preview deployment
     const isAllowed = allowedOrigins.includes(origin) || 
                      origin.endsWith('.socio3.app') || 
+                     origin.endsWith('.payu.in') || 
+                     origin.endsWith('.payu.com') || 
                      /^https:\/\/socio3(-[a-zA-Z0-9_-]+)?\.vercel\.app$/.test(origin);
 
     if (isAllowed) {
       callback(null, true);
     } else {
       console.warn(`[CORS] Request blocked from origin: ${origin}`);
-      callback(new Error(`CORS: origin ${origin} not allowed`));
+      callback(null, false);
     }
   },
   methods: ['GET', 'POST', 'OPTIONS'],

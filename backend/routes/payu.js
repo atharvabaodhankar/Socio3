@@ -2,10 +2,14 @@
 // PayU Payment Gateway Integration for Socio3 Sparks
 
 import express from 'express';
+import cors from 'cors';
 import { generatePayuHash, verifyPayuReverseHash, getPayuConfig } from '../services/payu.js';
 import { creditSparks } from '../services/sparksService.js';
 
 const router = express.Router();
+
+// Explicitly allow PayU payment callbacks from any gateway origin
+router.use('/callback', cors({ origin: true, credentials: true }));
 
 /**
  * Dynamically resolves the public backend base URL.
@@ -158,7 +162,8 @@ router.post('/callback', async (req, res) => {
     const verification = verifyPayuReverseHash(req.body);
     const isSuccess = status === 'success';
 
-    if (isSuccess && (verification.isValid || process.env.PAYU_MODE === 'test')) {
+    const isTestMode = (process.env.PAYU_MODE || 'test').toLowerCase() === 'test';
+    if (isSuccess && (verification.isValid || isTestMode)) {
       console.log(`[PayU Callback] Payment verified! Crediting ${sparksCount} Sparks to ${userAddress}`);
       
       await creditSparks({
