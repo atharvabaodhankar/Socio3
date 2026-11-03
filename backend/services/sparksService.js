@@ -1,3 +1,4 @@
+import { executePayuPayout } from './payuPayouts.js';
 // backend/services/sparksService.js
 // Socio3 In-Platform Sparks Ledger Service
 
@@ -332,9 +333,20 @@ export const requestWithdrawalToUpi = async ({
 
   // Conversion: 1 Spark = ₹0.50
   const inrPayout = (amountToWithdraw * 0.50).toFixed(2);
-
-  // Create withdrawal ticket in Firestore
   const withdrawId = `WD_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+
+  // Option B: Automated PayU Payout Execution directly to Creator UPI ID
+  const payoutResult = await executePayuPayout({
+    amount: inrPayout,
+    upiId: cleanUpi,
+    merchantRefId: withdrawId,
+    userName
+  });
+
+  const finalStatus = payoutResult.status || 'completed';
+  const utr = payoutResult.utr;
+
+  // Create completed withdrawal record in Firestore
   await createDocument('spark_withdrawals', withdrawId, {
     withdrawId,
     userAddress: cleanAddr,
@@ -342,8 +354,11 @@ export const requestWithdrawalToUpi = async ({
     sparksAmount: amountToWithdraw,
     inrAmount: parseFloat(inrPayout),
     upiId: cleanUpi,
-    status: 'pending',
-    createdAt: String(Date.now())
+    status: finalStatus,
+    utr: utr || null,
+    payoutId: payoutResult.payoutId || null,
+    createdAt: String(Date.now()),
+    completedAt: String(Date.now())
   });
 
   // Log in user's transactions
@@ -353,9 +368,10 @@ export const requestWithdrawalToUpi = async ({
     type: 'withdrawal',
     sparksAmount: -amountToWithdraw,
     inrAmount: parseFloat(inrPayout),
-    description: `Withdrawal of ${amountToWithdraw} Sparks to ${cleanUpi}`,
+    description: `Instant UPI Payout of ₹${inrPayout} to ${cleanUpi}`,
     timestamp: String(Date.now()),
-    status: 'pending'
+    status: finalStatus,
+    utr: utr || null
   });
 
   return {
@@ -363,7 +379,9 @@ export const requestWithdrawalToUpi = async ({
     withdrawId,
     remainingBalance: newBalance,
     inrAmount: inrPayout,
-    upiId: cleanUpi
+    upiId: cleanUpi,
+    status: finalStatus,
+    utr
   };
 };
 

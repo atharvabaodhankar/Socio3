@@ -2,9 +2,7 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { 
   Zap, 
-  Sparkles, 
   ShieldCheck, 
-  CreditCard, 
   Check, 
   X, 
   Loader2, 
@@ -19,7 +17,7 @@ const SPARK_PACKS = [
     sparks: 100,
     priceInr: 49,
     bonus: 0,
-    label: 'Starter Pack',
+    label: 'Starter',
     perSpark: '₹0.49',
     badge: null
   },
@@ -28,16 +26,16 @@ const SPARK_PACKS = [
     sparks: 500,
     priceInr: 199,
     bonus: 50,
-    label: 'Popular Pack',
+    label: 'Popular',
     perSpark: '₹0.36',
-    badge: 'Popular'
+    badge: 'Most Popular'
   },
   {
     id: 'creator',
     sparks: 1500,
     priceInr: 499,
     bonus: 200,
-    label: 'Creator Value',
+    label: 'Creator',
     perSpark: '₹0.29',
     badge: 'Best Value'
   },
@@ -46,9 +44,9 @@ const SPARK_PACKS = [
     sparks: 3500,
     priceInr: 999,
     bonus: 500,
-    label: 'Patron Pro',
+    label: 'Pro Patron',
     perSpark: '₹0.25',
-    badge: 'Max Tier'
+    badge: 'Top Tier'
   }
 ];
 
@@ -59,6 +57,7 @@ const SparksModal = ({ isOpen, onClose, userAddress, currentSparks = 0, onSparks
   const [successMsg, setSuccessMsg] = useState('');
 
   if (!isOpen) return null;
+  if (typeof document === 'undefined') return null;
 
   const handlePayUPayment = async () => {
     if (!userAddress) {
@@ -125,14 +124,14 @@ const SparksModal = ({ isOpen, onClose, userAddress, currentSparks = 0, onSparks
         inrAmount: selectedPack.priceInr
       });
 
-      setSuccessMsg(`Credited ${totalSparks} Sparks to your account (Sandbox Simulation)`);
+      setSuccessMsg(`Credited ${totalSparks.toLocaleString()} Sparks to your balance`);
       if (onSparksUpdated) {
         onSparksUpdated(res.newBalance);
       }
       setTimeout(() => {
         setSuccessMsg('');
         onClose();
-      }, 1800);
+      }, 1500);
     } catch (err) {
       setError(err.message || 'Simulation failed');
     } finally {
@@ -140,151 +139,139 @@ const SparksModal = ({ isOpen, onClose, userAddress, currentSparks = 0, onSparks
     }
   };
 
+  const selectedTotal = selectedPack.sparks + selectedPack.bonus;
+
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xl">
       <div 
-        className="relative w-full max-w-lg bg-zinc-950 border border-zinc-800 rounded-3xl p-6 sm:p-7 shadow-2xl overflow-hidden"
+        className="relative w-full max-w-[420px] bg-[#0c0c0e] border border-white/10 border-t-white/20 rounded-2xl p-6 shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Modal Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-zinc-800 mb-5">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
-              <Zap className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-white tracking-tight">Buy Sparks</h3>
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700/60">
-                  Instant UPI
-                </span>
-              </div>
-              <p className="text-xs text-zinc-400">
-                In-app micro-tipping credits with 0 gas fees
-              </p>
-            </div>
+        {/* Header */}
+        <div className="flex items-start justify-between pb-4 border-b border-white/5 mb-4">
+          <div>
+            <h3 className="text-base font-semibold text-white tracking-tight">
+              Get Sparks
+            </h3>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              Instant off-chain tipping credits with zero gas fees
+            </p>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors"
+            className="w-7 h-7 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-zinc-400 hover:text-white transition-colors cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        {/* Balance Status */}
-        <div className="flex items-center justify-between px-4 py-2.5 rounded-2xl bg-zinc-900/60 border border-zinc-800 mb-5 text-xs">
-          <span className="text-zinc-400 font-medium">Current Balance</span>
-          <span className="font-mono font-bold text-amber-400 flex items-center gap-1.5">
-            <Zap className="w-3.5 h-3.5" />
+        {/* Current Balance Bar */}
+        <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-white/[0.02] border border-white/[0.06] mb-4 text-xs">
+          <span className="text-zinc-400 font-medium">Your Balance</span>
+          <span className="font-semibold text-white flex items-center gap-1.5">
+            <Zap className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
             <span>{currentSparks.toLocaleString()} Sparks</span>
           </span>
         </div>
 
-        {/* Notifications */}
+        {/* Status Alerts */}
         {error && (
-          <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs">
+          <div className="mb-3.5 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs">
             {error}
           </div>
         )}
         {successMsg && (
-          <div className="mb-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs flex items-center gap-2 font-medium">
+          <div className="mb-3.5 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs flex items-center gap-2 font-medium">
             <Check className="w-4 h-4" />
             <span>{successMsg}</span>
           </div>
         )}
 
-        {/* Pack Selection Grid */}
-        <div className="grid grid-cols-2 gap-3 mb-6">
+        {/* Vertical Tiers List */}
+        <div className="space-y-2 mb-5">
           {SPARK_PACKS.map((pack) => {
             const isSelected = selectedPack.id === pack.id;
             const total = pack.sparks + pack.bonus;
             return (
-              <button
+              <div
                 key={pack.id}
-                type="button"
                 onClick={() => setSelectedPack(pack)}
-                className={`relative flex flex-col p-4 rounded-2xl text-left transition-all border cursor-pointer ${
+                className={`group flex items-center justify-between p-3.5 rounded-xl border transition-all cursor-pointer ${
                   isSelected
-                    ? 'bg-zinc-900 border-amber-500/80 shadow-md ring-1 ring-amber-500/50'
-                    : 'bg-zinc-900/40 border-zinc-800/80 hover:border-zinc-700'
+                    ? 'bg-white/[0.08] border-white/30 text-white shadow-sm ring-1 ring-white/15'
+                    : 'bg-white/[0.02] border-white/[0.06] hover:bg-white/[0.04] hover:border-white/15 text-zinc-300'
                 }`}
               >
-                {pack.badge && (
-                  <span className="absolute -top-2.5 right-3 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-amber-500 text-black">
-                    {pack.badge}
-                  </span>
-                )}
-
-                <div className="text-xs font-semibold text-zinc-400 mb-1">{pack.label}</div>
-                <div className="text-xl font-bold text-white tracking-tight font-mono flex items-baseline gap-1.5">
-                  <span>{total.toLocaleString()}</span>
-                  <span className="text-xs font-normal text-amber-400">Sparks</span>
-                </div>
-
-                {pack.bonus > 0 ? (
-                  <div className="text-[10px] text-amber-400/90 font-medium mt-0.5">
-                    +{pack.bonus} Bonus Included
-                  </div>
-                ) : (
-                  <div className="text-[10px] text-zinc-500 font-medium mt-0.5">
-                    Standard Pack
-                  </div>
-                )}
-
-                <div className="mt-3 pt-2.5 border-t border-zinc-800/80 flex items-center justify-between text-xs font-semibold text-white">
-                  <span className="font-mono">₹{pack.priceInr}</span>
-                  <span className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                    isSelected ? 'border-amber-400 bg-amber-400 text-black' : 'border-zinc-700'
+                {/* Radio indicator + Sparks & Bonus */}
+                <div className="flex items-center gap-3">
+                  <div className={`w-4 h-4 rounded-full border flex items-center justify-center transition-colors ${
+                    isSelected ? 'border-white bg-white text-black' : 'border-zinc-700'
                   }`}>
                     {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                  </span>
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-sm text-white">
+                        {total.toLocaleString()} Sparks
+                      </span>
+                      {pack.badge && (
+                        <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-400/10 text-amber-300 border border-amber-400/20">
+                          {pack.badge}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-zinc-400">
+                      {pack.bonus > 0 ? `Includes +${pack.bonus} bonus` : `${pack.label} Pack`}
+                    </div>
+                  </div>
                 </div>
-              </button>
+
+                {/* Pricing info */}
+                <div className="text-right">
+                  <div className="font-semibold text-sm text-white">₹{pack.priceInr}</div>
+                  <div className="text-[10px] text-zinc-500 font-mono">{pack.perSpark}/spark</div>
+                </div>
+              </div>
             );
           })}
         </div>
 
-        {/* Action Controls */}
-        <div className="space-y-2.5">
-          <button
-            onClick={handlePayUPayment}
-            disabled={loading}
-            className="w-full py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs tracking-wide transition-all disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer"
-          >
-            {loading ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Redirecting to PayU UPI...</span>
-              </>
-            ) : (
-              <>
-                <span>Pay ₹{selectedPack.priceInr} with UPI</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </>
-            )}
-          </button>
+        {/* Primary CTA */}
+        <button
+          onClick={handlePayUPayment}
+          disabled={loading}
+          className="w-full py-3 px-4 rounded-xl bg-white hover:bg-zinc-200 text-black font-semibold text-xs tracking-wide transition-all disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer shadow-sm active:scale-[0.99]"
+        >
+          {loading ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Redirecting to PayU UPI...</span>
+            </>
+          ) : (
+            <>
+              <span>Pay ₹{selectedPack.priceInr} with UPI</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </>
+          )}
+        </button>
 
-          {/* Sandbox direct simulator for local developer testing */}
+        {/* Secondary Developer Simulation Helper */}
+        <div className="mt-3 text-center">
           <button
             onClick={handleSandboxSimulate}
             disabled={loading}
-            className="w-full py-2.5 px-3 rounded-xl bg-zinc-900/80 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 text-xs border border-zinc-800 transition-colors flex items-center justify-center gap-2 cursor-pointer"
+            className="text-[11px] text-zinc-500 hover:text-zinc-300 transition-colors inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <TestTube2 className="w-3.5 h-3.5 text-zinc-500" />
-            <span>Sandbox Mode: Instant Test Credit ({selectedPack.sparks + selectedPack.bonus} Sparks)</span>
+            <TestTube2 className="w-3 h-3 text-zinc-500" />
+            <span>Developer Test: Instant credit {selectedTotal.toLocaleString()} Sparks</span>
           </button>
         </div>
 
         {/* Footer Security Badges */}
-        <div className="mt-4 pt-3 border-t border-zinc-900 flex items-center justify-between text-[11px] text-zinc-500">
+        <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-center gap-3 text-[11px] text-zinc-500">
           <span className="flex items-center gap-1.5">
             <ShieldCheck className="w-3.5 h-3.5 text-zinc-400" />
-            <span>256-Bit SSL Encrypted</span>
-          </span>
-          <span className="flex items-center gap-1.5">
-            <CreditCard className="w-3.5 h-3.5 text-zinc-400" />
-            <span>PayU Payments Gateway</span>
+            <span>PayU Payments • 256-Bit SSL • Instant UPI</span>
           </span>
         </div>
       </div>

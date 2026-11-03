@@ -296,37 +296,37 @@ const TipModal = ({
       {/* Modal Card */}
       <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4">
         <div
-          className="bg-zinc-950 border border-zinc-800 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl transition-all"
+          className="bg-[#0c0c0e] border border-white/10 border-t-white/20 rounded-2xl w-full max-w-[420px] overflow-hidden shadow-2xl transition-all"
           onClick={(e) => e.stopPropagation()}
         >
           {success ? (
             /* Success State */
-            <div className="p-8 text-center space-y-4">
-              <div className="w-14 h-14 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl flex items-center justify-center mx-auto text-emerald-400">
-                <Check className="w-7 h-7" strokeWidth={2.5} />
+            <div className="p-7 text-center space-y-4">
+              <div className="w-12 h-12 bg-emerald-500/10 border border-emerald-500/20 rounded-full flex items-center justify-center mx-auto text-emerald-400">
+                <Check className="w-6 h-6" strokeWidth={2.5} />
               </div>
               <div>
-                <h3 className="text-xl font-bold text-white tracking-tight">Tip Sent Successfully</h3>
-                <p className="text-zinc-400 text-xs mt-1">
+                <h3 className="text-lg font-semibold text-white tracking-tight">Tip Sent Successfully</h3>
+                <p className="text-zinc-400 text-xs mt-0.5">
                   Sent {successDetails?.amount} to {successDetails?.recipient}
                 </p>
               </div>
 
-              <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 text-xs text-left space-y-2 font-mono">
-                <div className="flex justify-between">
+              <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.06] text-xs text-left space-y-2">
+                <div className="flex justify-between items-center">
                   <span className="text-zinc-500">Method</span>
-                  <span className="text-zinc-200">{successDetails?.mode}</span>
+                  <span className="text-zinc-200 font-medium">{successDetails?.mode}</span>
                 </div>
                 {successDetails?.fiat && (
-                  <div className="flex justify-between">
+                  <div className="flex justify-between items-center">
                     <span className="text-zinc-500">Valuation</span>
-                    <span className="text-amber-400 font-semibold">{successDetails?.fiat} INR</span>
+                    <span className="text-amber-400 font-medium">{successDetails?.fiat} INR</span>
                   </div>
                 )}
                 {successDetails?.txId && (
                   <div className="flex justify-between items-center gap-2">
                     <span className="text-zinc-500">Reference</span>
-                    <span className="text-zinc-300 truncate max-w-[180px]">{successDetails?.txId}</span>
+                    <span className="text-zinc-300 font-mono text-[11px] truncate max-w-[180px]">{successDetails?.txId}</span>
                   </div>
                 )}
               </div>
@@ -334,62 +334,57 @@ const TipModal = ({
           ) : (
             <>
               {/* Header */}
-              <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-800 bg-zinc-900/40">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
-                    <Zap className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h2 className="text-sm font-bold text-white tracking-tight">Support Creator</h2>
-                    <p className="text-[11px] text-zinc-400">Send an instant tip to support their work</p>
-                  </div>
+              <div className="flex items-center justify-between px-6 py-4 border-b border-white/5">
+                <div>
+                  <h2 className="text-base font-semibold text-white tracking-tight">Support Creator</h2>
+                  <p className="text-xs text-zinc-400 mt-0.5">Instant micro-tip with 0 gas fees</p>
                 </div>
                 <button
                   onClick={handleClose}
-                  className="p-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-xl transition-colors"
+                  className="w-7 h-7 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-zinc-400 hover:text-white transition-colors cursor-pointer"
                   disabled={loading}
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-3.5 h-3.5" />
                 </button>
               </div>
 
               {/* Segmented Mode Switcher */}
-              <div className="p-4 pb-2 bg-zinc-900/20 border-b border-zinc-900">
-                <div className="grid grid-cols-2 gap-1.5 bg-zinc-900/80 p-1 rounded-xl border border-zinc-800/80">
+              <div className="px-6 pt-3 pb-1">
+                <div className="grid grid-cols-2 gap-1 bg-white/[0.02] p-1 rounded-xl border border-white/[0.06]">
                   <button
                     type="button"
                     onClick={() => { setTipMode('sparks'); setError(''); }}
-                    className={`flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-semibold transition-all ${
+                    className={`flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                       tipMode === 'sparks'
-                        ? 'bg-zinc-800 text-amber-400 shadow-sm border border-zinc-700/60'
-                        : 'text-zinc-400 hover:text-zinc-200'
+                        ? 'bg-white/[0.1] text-white shadow-sm border border-white/15'
+                        : 'text-zinc-400 hover:text-white'
                     }`}
                   >
-                    <Zap className="w-3.5 h-3.5" />
+                    <Zap className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
                     <span>Sparks (UPI • 0 Gas)</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => { setTipMode('pol'); setError(''); }}
-                    className={`flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-semibold transition-all ${
+                    className={`flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                       tipMode === 'pol'
-                        ? 'bg-zinc-800 text-purple-400 shadow-sm border border-zinc-700/60'
-                        : 'text-zinc-400 hover:text-zinc-200'
+                        ? 'bg-white/[0.1] text-white shadow-sm border border-white/15'
+                        : 'text-zinc-400 hover:text-white'
                     }`}
                   >
-                    <Coins className="w-3.5 h-3.5" />
+                    <Coins className="w-3.5 h-3.5 text-purple-400" />
                     <span>POL (Polygon)</span>
                   </button>
                 </div>
               </div>
 
               {/* Modal Body */}
-              <div className="p-6 space-y-4">
+              <div className="p-6 pt-3 space-y-4">
                 {/* Recipient Identity Card */}
-                <div className="flex items-center justify-between p-3 rounded-2xl bg-zinc-900/50 border border-zinc-800/80">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center text-xs font-bold text-zinc-200">
+                <div className="flex items-center justify-between p-3 rounded-xl bg-white/[0.02] border border-white/[0.06]">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-xs font-bold text-white">
                       {recipientName?.slice(0, 2).toUpperCase() || 'CR'}
                     </div>
                     <div className="min-w-0">
@@ -401,7 +396,7 @@ const TipModal = ({
                       </div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-800 text-[10px] text-zinc-400 border border-zinc-700/60 font-medium">
+                  <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/5 text-[10px] text-zinc-400 border border-white/10 font-medium">
                     <ShieldCheck className="w-3 h-3 text-emerald-400" />
                     <span>Verified</span>
                   </div>
@@ -419,11 +414,12 @@ const TipModal = ({
                 {tipMode === 'sparks' ? (
                   <div className="space-y-4">
                     {/* Sparks Balance Bar */}
-                    <div className="flex items-center justify-between p-3 rounded-2xl bg-zinc-900/70 border border-zinc-800">
+                    <div className="flex items-center justify-between p-3 rounded-xl bg-white/[0.02] border border-white/[0.06] text-xs">
                       <div>
-                        <div className="text-[11px] text-zinc-400">Available Sparks</div>
-                        <div className="text-sm font-bold text-white flex items-center gap-1.5 font-mono">
-                          <span>{sparksData.balance} Sparks</span>
+                        <div className="text-[11px] text-zinc-400 font-medium">Available Balance</div>
+                        <div className="text-sm font-semibold text-white flex items-center gap-1.5 mt-0.5">
+                          <Zap className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
+                          <span>{sparksData.balance.toLocaleString()} Sparks</span>
                           <span className="text-[11px] text-zinc-500 font-normal">
                             (≈ ₹{(sparksData.balance * 0.5).toFixed(1)})
                           </span>
@@ -432,7 +428,7 @@ const TipModal = ({
                       <button
                         type="button"
                         onClick={() => setIsSparksModalOpen(true)}
-                        className="px-2.5 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-400 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1"
+                        className="px-2.5 py-1.5 bg-white/5 hover:bg-white/10 border border-white/10 text-white text-xs font-semibold rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Add Sparks</span>
@@ -441,7 +437,7 @@ const TipModal = ({
 
                     {/* Preset Chips */}
                     <div>
-                      <div className="text-xs font-semibold text-zinc-400 mb-2">Select Amount</div>
+                      <div className="text-xs font-medium text-zinc-400 mb-2">Select Amount</div>
                       <div className="grid grid-cols-3 gap-2">
                         {PREDEFINED_SPARKS.map((preset) => {
                           const isSelected = sparkAmount === preset.value;
@@ -450,13 +446,13 @@ const TipModal = ({
                               key={preset.value}
                               type="button"
                               onClick={() => setSparkAmount(preset.value)}
-                              className={`p-2.5 rounded-xl border text-center transition-all ${
+                              className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
                                 isSelected
-                                  ? 'bg-amber-500/15 border-amber-500/60 text-amber-300'
-                                  : 'bg-zinc-900/60 border-zinc-800 text-zinc-300 hover:border-zinc-700'
+                                  ? 'bg-white/[0.1] border-white/30 text-white shadow-sm ring-1 ring-white/15'
+                                  : 'bg-white/[0.02] border-white/[0.06] text-zinc-300 hover:border-white/15'
                               }`}
                             >
-                              <div className="text-xs font-bold font-mono">{preset.value} Sparks</div>
+                              <div className="text-xs font-semibold">{preset.value} Sparks</div>
                               <div className="text-[10px] text-zinc-500 font-medium">₹{preset.inr}</div>
                             </button>
                           );
@@ -474,10 +470,10 @@ const TipModal = ({
                           value={sparkAmount}
                           onChange={(e) => setSparkAmount(e.target.value)}
                           placeholder="Or enter custom amount..."
-                          className="w-full bg-zinc-900/80 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500/60 font-mono pr-24"
+                          className="w-full bg-white/[0.03] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-white/30 font-medium pr-24 transition-colors"
                           disabled={loading}
                         />
-                        <div className="absolute right-3 top-2.5 text-xs text-zinc-500 font-mono">
+                        <div className="absolute right-3.5 top-2.5 text-xs text-zinc-400 font-medium">
                           ≈ ₹{currentSparkInr} INR
                         </div>
                       </div>
@@ -491,7 +487,7 @@ const TipModal = ({
                         value={message}
                         onChange={(e) => setMessage(e.target.value)}
                         placeholder="Add a kind note (optional)..."
-                        className="w-full bg-zinc-900/80 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-700"
+                        className="w-full bg-white/[0.03] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-white/30 transition-colors"
                         disabled={loading}
                       />
                     </div>
@@ -501,11 +497,11 @@ const TipModal = ({
                       type="button"
                       onClick={hasEnoughSparks ? handleSparksTip : () => setIsSparksModalOpen(true)}
                       disabled={loading || currentSparkInt <= 0}
-                      className={`w-full py-3 rounded-xl font-bold text-xs tracking-wide transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                        loading ? 'bg-amber-500/50 text-black cursor-wait' :
+                      className={`w-full py-3 rounded-xl font-semibold text-xs tracking-wide transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm active:scale-[0.99] ${
+                        loading ? 'bg-white/40 text-black cursor-wait' :
                         !hasEnoughSparks
-                          ? 'bg-zinc-800 hover:bg-zinc-700 text-amber-400 border border-amber-500/30'
-                          : 'bg-amber-500 hover:bg-amber-400 text-black shadow-sm'
+                          ? 'bg-white/[0.06] hover:bg-white/[0.1] text-white border border-white/20'
+                          : 'bg-white hover:bg-zinc-200 text-black'
                       }`}
                     >
                       {loading ? (
@@ -521,7 +517,7 @@ const TipModal = ({
                       ) : (
                         <>
                           <span>Send {currentSparkInt} Sparks (₹{currentSparkInr})</span>
-                          <ArrowRight className="w-4 h-4" />
+                          <ArrowRight className="w-3.5 h-3.5" />
                         </>
                       )}
                     </button>
@@ -530,10 +526,10 @@ const TipModal = ({
                   /* ─── TAB 2: POL ─── */
                   <div className="space-y-4">
                     {/* POL Balance Bar */}
-                    <div className="flex items-center justify-between p-3 rounded-2xl bg-zinc-900/70 border border-zinc-800">
+                    <div className="flex items-center justify-between p-3 rounded-xl bg-white/[0.02] border border-white/[0.06]">
                       <div>
-                        <div className="text-[11px] text-zinc-400">Smart Account Balance</div>
-                        <div className="text-sm font-bold text-white font-mono">
+                        <div className="text-[11px] text-zinc-400 font-medium">Smart Account Balance</div>
+                        <div className="text-sm font-semibold text-white">
                           {parseFloat(balance).toFixed(4)} POL
                         </div>
                       </div>
@@ -542,7 +538,7 @@ const TipModal = ({
 
                     {/* Presets */}
                     <div>
-                      <div className="text-xs font-semibold text-zinc-400 mb-2">Select Amount</div>
+                      <div className="text-xs font-medium text-zinc-400 mb-2">Select Amount</div>
                       <div className="grid grid-cols-5 gap-1.5">
                         {PREDEFINED_POL.map((amt) => {
                           const isSelected = amount === amt;
@@ -551,10 +547,10 @@ const TipModal = ({
                               key={amt}
                               type="button"
                               onClick={() => setAmount(amt)}
-                              className={`py-2 rounded-xl border text-center text-xs font-mono font-medium transition-all ${
+                              className={`py-2 rounded-xl border text-center text-xs font-mono font-medium transition-all cursor-pointer ${
                                 isSelected
-                                  ? 'bg-purple-500/20 border-purple-500/60 text-purple-300'
-                                  : 'bg-zinc-900/60 border-zinc-800 text-zinc-300 hover:border-zinc-700'
+                                  ? 'bg-white/[0.1] border-white/30 text-white shadow-sm ring-1 ring-white/15'
+                                  : 'bg-white/[0.02] border-white/[0.06] text-zinc-300 hover:border-white/15'
                               }`}
                             >
                               {amt}
@@ -573,7 +569,7 @@ const TipModal = ({
                         value={amount}
                         onChange={(e) => setAmount(e.target.value)}
                         placeholder="Custom POL amount..."
-                        className="w-full bg-zinc-900/80 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500/60 font-mono"
+                        className="w-full bg-white/[0.03] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-white/30 font-mono transition-colors"
                         disabled={loading}
                       />
                     </div>
@@ -586,7 +582,7 @@ const TipModal = ({
                         value={message}
                         onChange={(e) => setMessage(e.target.value)}
                         placeholder="Add a kind note (optional)..."
-                        className="w-full bg-zinc-900/80 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-700"
+                        className="w-full bg-white/[0.03] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-white/30 transition-colors"
                         disabled={loading}
                       />
                     </div>
@@ -596,7 +592,7 @@ const TipModal = ({
                       type="button"
                       onClick={handlePolTip}
                       disabled={loading || !amount || parseFloat(amount) <= 0 || parseFloat(amount) > parseFloat(balance)}
-                      className="w-full py-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs tracking-wide transition-all disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer"
+                      className="w-full py-3 rounded-xl bg-white hover:bg-zinc-200 text-black font-semibold text-xs tracking-wide transition-all disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer shadow-sm active:scale-[0.99]"
                     >
                       {loading ? (
                         <>
@@ -606,7 +602,7 @@ const TipModal = ({
                       ) : (
                         <>
                           <span>Send {amount || '0'} POL Tip</span>
-                          <ArrowRight className="w-4 h-4" />
+                          <ArrowRight className="w-3.5 h-3.5" />
                         </>
                       )}
                     </button>
