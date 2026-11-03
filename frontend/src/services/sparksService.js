@@ -228,7 +228,8 @@ export const initiatePayuPayment = async ({
       firstname,
       email,
       phone,
-      origin: clientOrigin
+      origin: clientOrigin,
+      backendUrl: SERVER_URL
     })
   });
 

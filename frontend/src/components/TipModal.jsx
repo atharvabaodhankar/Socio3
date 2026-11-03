@@ -279,6 +279,7 @@ const TipModal = ({
   };
 
   if (!isOpen) return null;
+  if (typeof document === 'undefined') return null;
 
   const currentSparkInt = parseInt(sparkAmount, 10) || 0;
   const hasEnoughSparks = sparksData.balance >= currentSparkInt && currentSparkInt > 0;
@@ -627,7 +628,8 @@ const TipModal = ({
           setSparksData(prev => ({ ...prev, balance: newBal }));
         }}
       />
-    </>
+    </>,
+    document.body
   );
 };
 

@@ -7,8 +7,61 @@ import { creditSparks } from '../services/sparksService.js';
 
 const router = express.Router();
 
-const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || 'http://localhost:5173';
-const BACKEND_BASE_URL = process.env.BACKEND_BASE_URL || `http://localhost:${process.env.PORT || 3001}`;
+/**
+ * Dynamically resolves the public backend base URL.
+ * Priority:
+ * 1. BACKEND_BASE_URL from environment variable (if explicitly configured)
+ * 2. Client-provided backendUrl from request body (e.g. from VITE_SERVER_URL)
+ * 3. Reverse-proxy headers (x-forwarded-host, x-forwarded-proto on Render, Vercel, Railway, Ngrok)
+ * 4. Request host header
+ * 5. Fallback: http://localhost:${PORT || 3001}
+ */
+export const resolveBackendUrl = (req) => {
+  if (process.env.BACKEND_BASE_URL && process.env.BACKEND_BASE_URL.trim()) {
+    return process.env.BACKEND_BASE_URL.trim().replace(/\/$/, '');
+  }
+
+  if (req?.body?.backendUrl && typeof req.body.backendUrl === 'string') {
+    const clientUrl = req.body.backendUrl.trim().replace(/\/$/, '');
+    if (clientUrl.startsWith('http://') || clientUrl.startsWith('https://')) {
+      return clientUrl;
+    }
+  }
+
+  const forwardedHost = req?.headers?.['x-forwarded-host'];
+  const host = forwardedHost || req?.headers?.host;
+  const forwardedProto = req?.headers?.['x-forwarded-proto'];
+  const proto = forwardedProto || (req?.secure ? 'https' : 'http');
+
+  if (host) {
+    return `${proto}://${host}`;
+  }
+
+  return `http://localhost:${process.env.PORT || 3001}`;
+};
+
+/**
+ * Dynamically resolves the client frontend origin.
+ */
+export const resolveFrontendOrigin = (req) => {
+  if (req?.body?.origin && typeof req.body.origin === 'string') {
+    const clean = req.body.origin.trim().replace(/\/$/, '');
+    if (clean.startsWith('http://') || clean.startsWith('https://')) {
+      return clean;
+    }
+  }
+
+  if (req?.headers?.origin) {
+    return req.headers.origin.replace(/\/$/, '');
+  }
+
+  if (process.env.FRONTEND_ORIGIN && process.env.FRONTEND_ORIGIN.trim()) {
+    const origins = process.env.FRONTEND_ORIGIN.split(',').map(o => o.trim()).filter(Boolean);
+    if (origins.length > 0) return origins[0];
+  }
+
+  return 'http://localhost:5173';
+};
 
 /**
  * POST /api/payu/initiate
@@ -30,13 +83,16 @@ router.post('/initiate', async (req, res) => {
     }
 
     const txnid = `S3_${Date.now()}_${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
-    const clientOrigin = req.body.origin || req.headers.origin || FRONTEND_ORIGIN;
+    const clientOrigin = resolveFrontendOrigin(req);
+    const backendBaseUrl = resolveBackendUrl(req);
     const productinfo = `Socio3 ${sparksCount} Sparks Pack`;
     const config = getPayuConfig();
 
     // Callbacks target backend callback handler
-    const surl = `${BACKEND_BASE_URL}/api/payu/callback`;
-    const furl = `${BACKEND_BASE_URL}/api/payu/callback`;
+    const surl = `${backendBaseUrl}/api/payu/callback`;
+    const furl = `${backendBaseUrl}/api/payu/callback`;
+
+    console.log(`[PayU Route] Initiating transaction ${txnid} for ${userAddress}: surl=${surl}, origin=${clientOrigin}`);
 
     // PayU UDF fields:
     // udf1 = userAddress
@@ -96,7 +152,7 @@ router.post('/callback', async (req, res) => {
       error_Message
     } = req.body;
 
-    const targetOrigin = clientOrigin || FRONTEND_ORIGIN;
+    const targetOrigin = clientOrigin || resolveFrontendOrigin(req);
 
     // Verify reverse hash from PayU
     const verification = verifyPayuReverseHash(req.body);
@@ -123,9 +179,18 @@ router.post('/callback', async (req, res) => {
     }
   } catch (err) {
     console.error('[PayU Callback] Error handling callback:', err);
-    const fallbackOrigin = req.body?.udf3 || FRONTEND_ORIGIN;
+    const fallbackOrigin = req.body?.udf3 || resolveFrontendOrigin(req);
     return res.redirect(`${fallbackOrigin}/wallet?payment=error&msg=${encodeURIComponent(err.message)}`);
   }
+});
+
+/**
+ * GET /api/payu/callback
+ * Fallback in case browser navigates via GET
+ */
+router.get('/callback', (req, res) => {
+  const targetOrigin = resolveFrontendOrigin(req);
+  return res.redirect(`${targetOrigin}/wallet`);
 });
 
 /**
