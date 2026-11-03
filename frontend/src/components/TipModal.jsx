@@ -71,12 +71,18 @@ const TipModal = ({
   const [successDetails, setSuccessDetails] = useState(null);
   const [error, setError] = useState('');
 
-  // Update initial amount if passed
+  // Update initial amount & mode if passed
   useEffect(() => {
     if (initialAmount) {
       setSparkAmount(String(initialAmount));
     }
   }, [initialAmount]);
+
+  useEffect(() => {
+    if (isOpen && defaultMode) {
+      setTipMode(defaultMode);
+    }
+  }, [isOpen, defaultMode]);
 
   // Load balances and subscribe
   useEffect(() => {
@@ -492,9 +498,14 @@ const TipModal = ({
                     {/* Action Button */}
                     <button
                       type="button"
-                      onClick={handleSparksTip}
-                      disabled={loading || !hasEnoughSparks}
-                      className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs tracking-wide transition-all disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer"
+                      onClick={hasEnoughSparks ? handleSparksTip : () => setIsSparksModalOpen(true)}
+                      disabled={loading || currentSparkInt <= 0}
+                      className={`w-full py-3 rounded-xl font-bold text-xs tracking-wide transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                        loading ? 'bg-amber-500/50 text-black cursor-wait' :
+                        !hasEnoughSparks
+                          ? 'bg-zinc-800 hover:bg-zinc-700 text-amber-400 border border-amber-500/30'
+                          : 'bg-amber-500 hover:bg-amber-400 text-black shadow-sm'
+                      }`}
                     >
                       {loading ? (
                         <>
@@ -502,7 +513,10 @@ const TipModal = ({
                           <span>Sending Tip...</span>
                         </>
                       ) : !hasEnoughSparks ? (
-                        <span>Insufficient Sparks (Click Add Sparks)</span>
+                        <>
+                          <Plus className="w-4 h-4" />
+                          <span>Add Sparks to Send Tip (Need {Math.max(1, currentSparkInt - sparksData.balance)} more)</span>
+                        </>
                       ) : (
                         <>
                           <span>Send {currentSparkInt} Sparks (₹{currentSparkInr})</span>

@@ -17,6 +17,7 @@ import { useSearch } from '../hooks/useSearch';
 import { searchPosts } from '../services/postSearchService';
 import { getPostById } from '../services/graphService';
 import { getIPFSUrl } from '../config/pinata';
+import { Coins } from 'lucide-react';
 
 const Explore = () => {
   const navigate = useNavigate();
@@ -473,7 +474,7 @@ const Explore = () => {
                           </div>
                           {post.tips > 0 && (
                             <div className="flex items-center space-x-1">
-                              <span>💰</span>
+                              <Coins className="w-3 h-3 text-purple-400" />
                               <span>{post.tips.toFixed(3)}</span>
                             </div>
                           )}

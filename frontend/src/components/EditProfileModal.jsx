@@ -14,6 +14,7 @@ import { checkUserNeedsPOL } from '../services/faucetService';
 import LoadingModal from './LoadingModal';
 import SuccessModal from './SuccessModal';
 import ErrorModal from './ErrorModal';
+import { Check, X } from 'lucide-react';
 
 const EditProfileModal = ({ isOpen, onClose, onProfileUpdate }) => {
   const { account, formatAddress, provider, signer, smartAccountClient, isSmartAccountUser, isSmartAccountReady, privyUserAddress } = useWeb3();
@@ -158,7 +159,7 @@ const EditProfileModal = ({ isOpen, onClose, onProfileUpdate }) => {
         console.log('[GetPOL] POL sent successfully:', result);
         await markUserAsWelcomed(account, result);
         setNeedsPOL(false);
-        setSuccessMessage(`🎉 Great! We've sent you ${result.amount} POL. You can now create your profile!`);
+        setSuccessMessage(`Great! We've sent you ${result.amount} POL. You can now create your profile!`);
         setShowSuccessModal(true);
       } else {
         console.error('[GetPOL] Failed to send POL:', result.error);
@@ -322,7 +323,7 @@ const EditProfileModal = ({ isOpen, onClose, onProfileUpdate }) => {
       // Create success message
       const message = profileData.exists 
         ? 'Your profile has been updated successfully on the blockchain!' 
-        : '🎉 Welcome to Socio3! Your profile has been created successfully on the blockchain!';
+        : 'Welcome to Socio3! Your profile has been created successfully on the blockchain!';
       
       setSuccessMessage(message);
       setShowLoadingModal(false);
@@ -533,9 +534,15 @@ const EditProfileModal = ({ isOpen, onClose, onProfileUpdate }) => {
                   {checkingUsername ? (
                     <span className="text-white/60">Checking availability...</span>
                   ) : usernameAvailable === true ? (
-                    <span className="text-white/80">✓ Username available</span>
+                    <span className="text-emerald-400 flex items-center gap-1.5 font-medium">
+                      <Check className="w-4 h-4" />
+                      <span>Username available</span>
+                    </span>
                   ) : usernameAvailable === false ? (
-                    <span className="text-white/60">✗ Username not available</span>
+                    <span className="text-red-400 flex items-center gap-1.5 font-medium">
+                      <X className="w-4 h-4" />
+                      <span>Username not available</span>
+                    </span>
                   ) : null}
                 </div>
               )}

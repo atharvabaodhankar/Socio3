@@ -684,7 +684,33 @@ const Wallet = () => {
             ) : (
               <div className="space-y-2">
                 {sparksTransactions.map((tx, idx) => {
-                  const isPositive = (tx.sparksAmount > 0 && tx.type !== 'withdrawal') || tx.toAddress?.toLowerCase() === account?.toLowerCase();
+                  const isTip = tx.type === 'tip';
+                  const isWithdrawal = tx.type === 'withdrawal';
+                  const isPositive = isTip
+                    ? (tx.toAddress?.toLowerCase() === account?.toLowerCase())
+                    : isWithdrawal
+                      ? false
+                      : (Number(tx.sparksAmount) > 0);
+                  const displaySparks = Math.abs(Number(tx.sparksAmount) || 0);
+
+                  const defaultDescription = () => {
+                    if (tx.type === 'payu_purchase' || tx.type === 'payu_upi' || tx.type === 'payu_sandbox_simulation') {
+                      return 'Purchased Sparks (PayU UPI)';
+                    }
+                    if (tx.type === 'welcome_gift') {
+                      return 'Welcome Sparks Gift';
+                    }
+                    if (isWithdrawal) {
+                      return `UPI Withdrawal (${tx.upiId || 'Bank'})`;
+                    }
+                    if (isTip) {
+                      return isPositive
+                        ? `Received Tip from ${tx.fromName || 'Fan'}`
+                        : `Sent Tip to ${tx.toName || 'Creator'}`;
+                    }
+                    return 'Sparks Transaction';
+                  };
+
                   return (
                     <div
                       key={tx.txnid || idx}
@@ -692,27 +718,21 @@ const Wallet = () => {
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-xs shrink-0 ${
-                          tx.type === 'payu_purchase' || tx.type === 'payu_upi' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' :
+                          tx.type === 'payu_purchase' || tx.type === 'payu_upi' || tx.type === 'payu_sandbox_simulation' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' :
                           tx.type === 'welcome_gift' ? 'bg-amber-500/10 text-amber-300 border border-amber-500/20' :
-                          tx.type === 'withdrawal' ? 'bg-blue-500/10 text-blue-400 border border-blue-500/20' :
+                          isWithdrawal ? 'bg-blue-500/10 text-blue-400 border border-blue-500/20' :
                           isPositive ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 
-                          'bg-zinc-800 text-zinc-300'
+                          'bg-zinc-800 text-zinc-300 border border-zinc-700/60'
                         }`}>
-                          {tx.type === 'payu_purchase' || tx.type === 'payu_upi' ? <CreditCard className="w-4 h-4" /> :
+                          {tx.type === 'payu_purchase' || tx.type === 'payu_upi' || tx.type === 'payu_sandbox_simulation' ? <CreditCard className="w-4 h-4" /> :
                            tx.type === 'welcome_gift' ? <Sparkles className="w-4 h-4" /> :
-                           tx.type === 'withdrawal' ? <ArrowDownToLine className="w-4 h-4" /> :
+                           isWithdrawal ? <ArrowDownToLine className="w-4 h-4" /> :
                            isPositive ? <ArrowDownLeft className="w-4 h-4" /> : 
                            <ArrowUpRight className="w-4 h-4" />}
                         </div>
                         <div className="min-w-0">
                           <div className="font-semibold text-white text-xs truncate">
-                            {tx.description || (
-                              tx.type === 'payu_purchase' || tx.type === 'payu_upi' ? 'Purchased Sparks (PayU UPI)' :
-                              tx.type === 'welcome_gift' ? 'Welcome Sparks Gift' :
-                              tx.type === 'withdrawal' ? 'UPI Withdrawal' :
-                              isPositive ? `Received Tip from ${tx.fromName || 'Fan'}` :
-                              `Sent Tip to ${tx.toName || 'Creator'}`
-                            )}
+                            {tx.description || defaultDescription()}
                           </div>
                           <div className="text-[11px] text-zinc-500 font-mono mt-0.5">
                             {tx.timestamp ? formatRelativeTime(Math.floor(Number(tx.timestamp) / 1000)) : 'Recent'}
@@ -731,11 +751,11 @@ const Wallet = () => {
                         <div className={`font-bold text-xs ${
                           isPositive ? 'text-emerald-400' : 'text-zinc-300'
                         }`}>
-                          {isPositive ? '+' : ''}{tx.sparksAmount} Sparks
+                          {isPositive ? '+' : '-'}{displaySparks} Sparks
                         </div>
                         {tx.inrAmount ? (
                           <div className="text-[10px] text-zinc-500">
-                            ₹{tx.inrAmount} INR
+                            ₹{Math.abs(Number(tx.inrAmount))} INR
                           </div>
                         ) : null}
                       </div>

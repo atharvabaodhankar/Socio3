@@ -9,7 +9,8 @@ import {
   X, 
   Zap, 
   ShieldCheck,
-  User
+  User,
+  Download
 } from 'lucide-react';
 
 const PRESET_SPARKS = [0, 25, 50, 100, 250, 500];
@@ -61,6 +62,27 @@ const UpiQrModal = ({
     } else {
       handleCopy();
     }
+  };
+
+  const handleDownloadQr = () => {
+    const svg = qrRef.current?.querySelector('svg');
+    if (!svg) return;
+    const svgData = new XMLSerializer().serializeToString(svg);
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    const img = new Image();
+    img.onload = () => {
+      canvas.width = 400;
+      canvas.height = 400;
+      ctx.fillStyle = '#f4f4f5';
+      ctx.fillRect(0, 0, 400, 400);
+      ctx.drawImage(img, 20, 20, 360, 360);
+      const a = document.createElement('a');
+      a.download = `Socio3_PayQR_${creatorName.replace(/\s+/g, '_')}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    };
+    img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgData)));
   };
 
   return createPortal(
@@ -180,10 +202,10 @@ const UpiQrModal = ({
         </div>
 
         {/* Action Buttons */}
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-3 gap-2">
           <button
             onClick={handleCopy}
-            className="py-2.5 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-xs border border-zinc-800 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+            className="py-2.5 px-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-xs border border-zinc-800 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
           >
             {copied ? (
               <>
@@ -193,17 +215,25 @@ const UpiQrModal = ({
             ) : (
               <>
                 <Copy className="w-3.5 h-3.5" />
-                <span>Copy Link</span>
+                <span>Copy</span>
               </>
             )}
           </button>
 
           <button
+            onClick={handleDownloadQr}
+            className="py-2.5 px-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-xs border border-zinc-800 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5 text-zinc-300" />
+            <span>Save QR</span>
+          </button>
+
+          <button
             onClick={handleShare}
-            className="py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+            className="py-2.5 px-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Share2 className="w-3.5 h-3.5" />
-            <span>Share Card</span>
+            <span>Share</span>
           </button>
         </div>
       </div>

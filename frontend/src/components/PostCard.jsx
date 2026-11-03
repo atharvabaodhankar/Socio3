@@ -140,7 +140,7 @@ const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
             ? `${post.caption.slice(0, 100)}${
                 post.caption.length > 100 ? "..." : ""
               }`
-            : "Loved your post! 💖",
+            : "Loved your post!",
           transactionHash: tx.hash || tx.transactionHash || "unknown",
           fromName: senderName,
           toName: recipientName,
@@ -154,9 +154,9 @@ const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
       }
 
       setSuccessMessage(
-        `Successfully sent ${tipAmount} ETH to ${getDisplayName(
+        `Successfully sent ${tipAmount} POL to ${getDisplayName(
           post.author
-        )}! 🎉`
+        )}!`
       );
       setSuccessType("tip");
       setShowSuccessModal(true);
@@ -216,7 +216,7 @@ const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
       await navigator.clipboard.writeText(`${shareText}\n\n${postUrl}`);
 
       // Show success feedback
-      setSuccessMessage("Post link copied to clipboard! 📋");
+      setSuccessMessage("Post link copied to clipboard");
       setShowSuccessModal(true);
     } catch (clipboardError) {
       console.error("Clipboard error:", clipboardError);
@@ -758,21 +758,21 @@ const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
             </h3>
             <p className="text-gray-300 mb-6">{successMessage}</p>
             {successType === "tip" ? (
-              <div className="text-sm text-gray-400 mb-6">
-                <p>💰 The tip has been sent directly to the creator's wallet</p>
-                <p>🔗 Transaction confirmed on the blockchain</p>
+              <div className="text-sm text-gray-400 mb-6 space-y-1">
+                <p>The tip has been sent directly to the creator's wallet</p>
+                <p>Transaction confirmed on the blockchain</p>
               </div>
             ) : (
-              <div className="text-sm text-gray-400 mb-6">
-                <p>🛡️ Your report helps keep the community safe</p>
-                <p>✅ Our moderation team will review this post</p>
+              <div className="text-sm text-gray-400 mb-6 space-y-1">
+                <p>Your report helps keep the community safe</p>
+                <p>Our moderation team will review this post</p>
               </div>
             )}
             <button
               onClick={() => setShowSuccessModal(false)}
               className="btn-primary px-6 py-3 rounded-xl w-full"
             >
-              {successType === "report" ? "Done" : "Awesome! 🎉"}
+              Done
             </button>
           </div>
         </div>,
@@ -869,7 +869,7 @@ const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
                   const postUrl = `${window.location.origin}/post/${post.id}/${post.author}`;
                   try {
                     await navigator.clipboard.writeText(postUrl);
-                    setSuccessMessage("Link copied to clipboard! 📋");
+                    setSuccessMessage("Link copied to clipboard");
                     setShowShareModal(false);
                     setShowSuccessModal(true);
                   } catch (error) {

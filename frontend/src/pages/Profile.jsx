@@ -31,7 +31,12 @@ import PostGridSkeleton from '../components/skeletons/PostGridSkeleton';
 const Profile = () => {
   const { address } = useParams();
   const navigate = useNavigate();
-  const { account, formatAddress, isConnected, provider, disconnectWallet, createWallet, isCreatingWallet } = useWeb3();
+  const { account, formatAddress, isConnected, provider, disconnectWallet, createWallet, isCreatingWallet, connectWallet } = useWeb3();
+  
+  // Determine if this is the current user's profile - must be initialized before hooks and effects
+  const isOwnProfile = !address || address.toLowerCase() === account?.toLowerCase();
+  const profileAddress = address || account;
+
   const [activeTab, setActiveTab] = useState('posts');
   const [selectedPostIndex, setSelectedPostIndex] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -73,10 +78,6 @@ const Profile = () => {
   const [followingList, setFollowingList] = useState([]);
   const [followingCount, setFollowingCount] = useState(0);
   const [listLoading, setListLoading] = useState(false);
-
-  // Determine if this is the current user's profile
-  const isOwnProfile = !address || address.toLowerCase() === account?.toLowerCase();
-  const profileAddress = address || account;
 
   // Hooks for liked and saved posts
   const { likedPosts, loading: likedLoading, refreshLikedPosts } = useLikedPosts(profileAddress);
@@ -562,7 +563,7 @@ const Profile = () => {
                   <button
                     onClick={() => {
                       if (!isConnected) {
-                        alert('Please connect your wallet to send tips');
+                        connectWallet();
                         return;
                       }
                       setIsTipModalOpen(true);
@@ -583,7 +584,7 @@ const Profile = () => {
                   <button
                     onClick={async () => {
                       if (!isConnected) {
-                        alert('Please connect your wallet to send messages');
+                        connectWallet();
                         return;
                       }
                       try {
@@ -591,7 +592,6 @@ const Profile = () => {
                         navigate('/messages');
                       } catch (error) {
                         console.error('Error creating chat:', error);
-                        alert('Failed to create chat. Please try again.');
                       }
                     }}
                     className="bg-white/5 border border-white/10 px-6 py-3 rounded-xl font-medium hover:bg-white/10 transition-all duration-200 flex items-center justify-center space-x-2 text-white"
@@ -841,14 +841,6 @@ const Profile = () => {
         isOpen={isEditModalOpen}
         onClose={() => setIsEditModalOpen(false)}
         onProfileUpdate={handleProfileUpdate}
-      />
-
-      {/* Tip Modal */}
-      <TipModal
-        isOpen={isTipModalOpen}
-        onClose={() => setIsTipModalOpen(false)}
-        recipientAddress={profileAddress}
-        recipientName={getDisplayName(userProfile, profileAddress)}
       />
 
       {/* Tip Notifications Modal */}

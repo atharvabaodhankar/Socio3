@@ -1,5 +1,5 @@
 // backend/services/sparksService.js
-// Socio3 In-Platform Sparks (⚡) Ledger Service
+// Socio3 In-Platform Sparks Ledger Service
 
 const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || 'socio3-3c5a3';
 const FIRESTORE_BASE_URL = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents`;
@@ -260,6 +260,7 @@ export const tipCreatorWithSparks = async ({
     toAddress: receiverAddr,
     sparksAmount: tipAmount,
     type: 'tip',
+    description: `Tip of ${tipAmount} Sparks to ${toName || receiverAddr.substring(0, 8)}`,
     postId: postId ? String(postId) : '',
     message: message || '',
     fromName: fromName || '',

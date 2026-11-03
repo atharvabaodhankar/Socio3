@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Sparkles, ExternalLink, X } from 'lucide-react';
 
 const GiftNotification = ({ show, onClose, giftData }) => {
   useEffect(() => {
@@ -16,25 +17,24 @@ const GiftNotification = ({ show, onClose, giftData }) => {
     <AnimatePresence>
       {show && (
         <motion.div
-          initial={{ opacity: 0, y: -100, scale: 0.9 }}
+          initial={{ opacity: 0, y: -20, scale: 0.95 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -100, scale: 0.9 }}
-          className="fixed top-4 right-4 z-50 max-w-sm"
+          exit={{ opacity: 0, y: -20, scale: 0.95 }}
+          transition={{ duration: 0.2 }}
+          className="fixed top-4 right-4 z-50 max-w-sm w-full p-2"
         >
-          <div className="bg-gradient-to-r from-green-600 to-emerald-600 rounded-lg shadow-lg p-4 border border-green-500/30">
-            <div className="flex items-start">
-              <div className="flex-shrink-0">
-                <div className="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center">
-                  <span className="text-lg">🎁</span>
-                </div>
+          <div className="bg-zinc-950/95 backdrop-blur-xl border border-emerald-500/30 rounded-2xl p-4 shadow-2xl">
+            <div className="flex items-start gap-3">
+              <div className="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
+                <Sparkles className="w-4 h-4" />
               </div>
               
-              <div className="ml-3 flex-1">
-                <h3 className="text-sm font-semibold text-white">
-                  Welcome Gift Received!
+              <div className="flex-1 min-w-0">
+                <h3 className="text-xs font-bold text-white tracking-tight">
+                  Welcome POL Received
                 </h3>
-                <p className="text-xs text-green-100 mt-1">
-                  {giftData?.amount} ETH has been sent to your wallet
+                <p className="text-xs text-zinc-400 mt-0.5">
+                  {giftData?.amount || '0.005'} POL has been credited to your Smart Account
                 </p>
                 
                 {giftData?.explorerUrl && (
@@ -42,20 +42,19 @@ const GiftNotification = ({ show, onClose, giftData }) => {
                     href={giftData.explorerUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-xs text-green-200 hover:text-white underline mt-1 inline-block"
+                    className="text-[11px] text-emerald-400 hover:underline flex items-center gap-1 mt-1 font-mono"
                   >
-                    View Transaction ↗
+                    <span>View Transaction</span>
+                    <ExternalLink className="w-3 h-3" />
                   </a>
                 )}
               </div>
               
               <button
                 onClick={onClose}
-                className="flex-shrink-0 ml-2 text-green-200 hover:text-white"
+                className="text-zinc-400 hover:text-white p-1 rounded-lg hover:bg-zinc-800 transition-colors shrink-0"
               >
-                <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
-                </svg>
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>

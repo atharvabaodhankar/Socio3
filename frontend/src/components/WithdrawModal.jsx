@@ -161,6 +161,13 @@ const WithdrawModal = ({
               </span>
             </div>
 
+            {currentSparks < 100 && (
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 text-amber-400" />
+                <span>Minimum withdrawal threshold is 100 Sparks (₹50). Earn more Sparks through fan tips to cash out.</span>
+              </div>
+            )}
+
             {error && (
               <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
@@ -244,7 +251,7 @@ const WithdrawModal = ({
             {/* Submit Payout Request */}
             <button
               type="submit"
-              disabled={loading || parsedAmount < 100 || parsedAmount > maxSparks}
+              disabled={loading || parsedAmount < 100 || parsedAmount > maxSparks || currentSparks < 100}
               className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs tracking-wide transition-all disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer"
             >
               {loading ? (
@@ -252,6 +259,8 @@ const WithdrawModal = ({
                   <Loader2 className="w-4 h-4 animate-spin" />
                   <span>Submitting Payout Request...</span>
                 </>
+              ) : currentSparks < 100 ? (
+                <span>Minimum 100 Sparks Required</span>
               ) : (
                 <span>Request ₹{inrValue} UPI Payout</span>
               )}

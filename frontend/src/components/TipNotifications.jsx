@@ -257,7 +257,7 @@ const TipNotifications = ({ isOpen, onClose }) => {
                             {tip.tipType === 'post' && tip.message.includes('Tipped your post:') 
                               ? (() => {
                                   const cleaned = tip.message.replace(/^Tipped your post:\s*"?([^"]*)"?$/, '$1').trim();
-                                  return cleaned === 'Post' || cleaned === '' ? 'Loved your post! 💖' : `"${cleaned}"`;
+                                  return cleaned === 'Post' || cleaned === '' ? 'Loved your post!' : `"${cleaned}"`;
                                 })()
                               : tip.tipType === 'profile' 
                                 ? `"${tip.message}"`
