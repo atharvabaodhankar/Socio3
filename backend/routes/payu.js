@@ -30,7 +30,8 @@ router.post('/initiate', async (req, res) => {
     }
 
     const txnid = `S3_${Date.now()}_${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
-    const productinfo = `Socio3 ⚡ ${sparksCount} Sparks Pack`;
+    const clientOrigin = req.body.origin || req.headers.origin || FRONTEND_ORIGIN;
+    const productinfo = `Socio3 ${sparksCount} Sparks Pack`;
     const config = getPayuConfig();
 
     // Callbacks target backend callback handler
@@ -40,6 +41,7 @@ router.post('/initiate', async (req, res) => {
     // PayU UDF fields:
     // udf1 = userAddress
     // udf2 = sparksCount
+    // udf3 = clientOrigin
     const { hash, formattedAmount, key } = generatePayuHash({
       txnid,
       amount: inrAmount,
@@ -47,7 +49,8 @@ router.post('/initiate', async (req, res) => {
       firstname,
       email,
       udf1: userAddress.toLowerCase(),
-      udf2: String(sparksCount)
+      udf2: String(sparksCount),
+      udf3: clientOrigin
     });
 
     res.status(200).json({
@@ -66,7 +69,8 @@ router.post('/initiate', async (req, res) => {
         furl,
         hash,
         udf1: userAddress.toLowerCase(),
-        udf2: String(sparksCount)
+        udf2: String(sparksCount),
+        udf3: clientOrigin
       }
     });
   } catch (err) {
@@ -88,15 +92,18 @@ router.post('/callback', async (req, res) => {
       amount,
       udf1: userAddress,
       udf2: sparksCount,
+      udf3: clientOrigin,
       error_Message
     } = req.body;
+
+    const targetOrigin = clientOrigin || FRONTEND_ORIGIN;
 
     // Verify reverse hash from PayU
     const verification = verifyPayuReverseHash(req.body);
     const isSuccess = status === 'success';
 
     if (isSuccess && (verification.isValid || process.env.PAYU_MODE === 'test')) {
-      console.log(`[PayU Callback] Payment verified! Crediting ⚡ ${sparksCount} to ${userAddress}`);
+      console.log(`[PayU Callback] Payment verified! Crediting ${sparksCount} Sparks to ${userAddress}`);
       
       await creditSparks({
         userAddress,
@@ -104,19 +111,20 @@ router.post('/callback', async (req, res) => {
         inrAmount: parseFloat(amount),
         txnid,
         source: 'payu_upi',
-        description: `Purchased ⚡ ${sparksCount} Sparks via PayU UPI`
+        description: `Purchased ${sparksCount} Sparks via PayU UPI`
       });
 
       // Redirect to frontend wallet with success query params
-      return res.redirect(`${FRONTEND_ORIGIN}/wallet?payment=success&sparks=${sparksCount}&txnid=${txnid}`);
+      return res.redirect(`${targetOrigin}/wallet?payment=success&sparks=${sparksCount}&txnid=${txnid}`);
     } else {
       console.warn(`[PayU Callback] Payment failed or unverified (status: ${status}, validHash: ${verification.isValid})`);
       const reason = encodeURIComponent(error_Message || 'Payment failed or cancelled');
-      return res.redirect(`${FRONTEND_ORIGIN}/wallet?payment=failed&txnid=${txnid}&msg=${reason}`);
+      return res.redirect(`${targetOrigin}/wallet?payment=failed&txnid=${txnid}&msg=${reason}`);
     }
   } catch (err) {
     console.error('[PayU Callback] Error handling callback:', err);
-    return res.redirect(`${FRONTEND_ORIGIN}/wallet?payment=error&msg=${encodeURIComponent(err.message)}`);
+    const fallbackOrigin = req.body?.udf3 || FRONTEND_ORIGIN;
+    return res.redirect(`${fallbackOrigin}/wallet?payment=error&msg=${encodeURIComponent(err.message)}`);
   }
 });
 
@@ -138,12 +146,12 @@ router.post('/simulate-success', async (req, res) => {
       inrAmount: parseFloat(inrAmount || 0),
       txnid,
       source: 'payu_sandbox_simulation',
-      description: `Test Sandbox: ⚡ ${sparksCount} Sparks via UPI`
+      description: `Test Sandbox: ${sparksCount} Sparks credited`
     });
 
     res.status(200).json({
       success: true,
-      message: `Successfully credited ⚡ ${sparksCount} Sparks (Sandbox Mode)`,
+      message: `Successfully credited ${sparksCount} Sparks (Sandbox Mode)`,
       newBalance: result.newBalance,
       txnid
     });

@@ -16,6 +16,7 @@ import LoadingModal from './LoadingModal';
 import SuccessModal from './SuccessModal';
 import ErrorModal from './ErrorModal';
 import TipModal from './TipModal';
+import { Zap } from 'lucide-react';
 
 const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) => {
   const navigate = useNavigate();
@@ -767,9 +768,9 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
                     }
                     setIsTipModalOpen(true);
                   }}
-                  className="bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-black px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-1.5 shadow-md shadow-amber-500/20 transition-all cursor-pointer"
+                  className="bg-amber-500 hover:bg-amber-400 text-black px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
-                  <span>⚡</span>
+                  <Zap className="w-3.5 h-3.5 fill-black" />
                   <span>Tip</span>
                 </button>
               </div>

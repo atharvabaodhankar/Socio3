@@ -1,5 +1,16 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
+import { 
+  ArrowDownToLine, 
+  Building2, 
+  CreditCard, 
+  AlertCircle, 
+  Check, 
+  X, 
+  Loader2, 
+  Zap,
+  ShieldCheck
+} from 'lucide-react';
 import { requestWithdrawalToUpi } from '../services/sparksService';
 
 const WithdrawModal = ({
@@ -27,11 +38,11 @@ const WithdrawModal = ({
     setError('');
 
     if (parsedAmount < 100) {
-      setError('Minimum withdrawal is ⚡ 100 Sparks (₹50)');
+      setError('Minimum withdrawal is 100 Sparks (₹50)');
       return;
     }
     if (parsedAmount > maxSparks) {
-      setError(`Insufficient balance. Maximum available is ⚡ ${maxSparks}`);
+      setError(`Insufficient balance. Maximum available is ${maxSparks} Sparks`);
       return;
     }
     const cleanUpi = upiId.trim();
@@ -61,95 +72,99 @@ const WithdrawModal = ({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
       <div 
-        className="relative w-full max-w-md bg-zinc-950 border border-white/10 rounded-3xl p-6 sm:p-7 shadow-2xl overflow-hidden"
+        className="relative w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-3xl p-6 sm:p-7 shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Glow Accent */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-64 h-28 bg-emerald-500/15 blur-3xl pointer-events-none rounded-full" />
-
         {/* Modal Header */}
-        <div className="flex items-center justify-between pb-3.5 border-b border-white/10 mb-5 relative">
+        <div className="flex items-center justify-between pb-3.5 border-b border-zinc-800 mb-5">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-xl shadow-[0_0_15px_rgba(16,185,129,0.3)]">
-              💸
+            <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+              <ArrowDownToLine className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-lg font-bold text-white tracking-tight flex items-center gap-2">
-                Withdraw to UPI
+              <h3 className="text-base font-bold text-white tracking-tight">
+                Withdraw to Bank (UPI)
               </h3>
               <p className="text-xs text-zinc-400">
-                Instant creator payout directly to your bank account
+                Direct creator payout to your Indian bank account
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center transition-colors"
+            className="p-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors"
           >
-            ✕
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {successData ? (
-          /* Success Screen */
-          <div className="text-center py-4 space-y-4">
-            <div className="w-16 h-16 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center mx-auto text-3xl shadow-[0_0_20px_rgba(16,185,129,0.3)]">
-              ✓
+          /* Payout Receipt Confirmation Screen */
+          <div className="text-center py-3 space-y-4">
+            <div className="w-14 h-14 rounded-2xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center mx-auto">
+              <Check className="w-7 h-7" strokeWidth={2.5} />
             </div>
             <div>
-              <h4 className="text-xl font-bold text-white mb-1">
-                Withdrawal Initiated!
+              <h4 className="text-lg font-bold text-white tracking-tight">
+                Withdrawal Ticket Created
               </h4>
-              <p className="text-sm text-zinc-400">
+              <p className="text-xs text-zinc-400 mt-1">
                 ₹{successData.inrAmount} will be transferred to your UPI ID
               </p>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white/5 border border-white/10 text-left text-xs space-y-2 font-mono">
+            <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 text-left text-xs space-y-2.5 font-mono">
               <div className="flex justify-between">
-                <span className="text-zinc-500">Ticket ID:</span>
-                <span className="text-white">{successData.withdrawId}</span>
+                <span className="text-zinc-500">Ticket Ref</span>
+                <span className="text-zinc-200">{successData.withdrawId}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-zinc-500">Destination:</span>
-                <span className="text-emerald-400">{successData.upiId}</span>
+                <span className="text-zinc-500">Destination VPA</span>
+                <span className="text-emerald-400 font-semibold">{successData.upiId}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-zinc-500">Sparks Deducted:</span>
-                <span className="text-amber-400">⚡ {parsedAmount}</span>
+                <span className="text-zinc-500">Sparks Deducted</span>
+                <span className="text-amber-400 font-bold">{parsedAmount} Sparks</span>
+              </div>
+              <div className="flex justify-between pt-1 border-t border-zinc-800">
+                <span className="text-zinc-500">Payout Amount</span>
+                <span className="text-white font-bold">₹{successData.inrAmount} INR</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-zinc-500">Payout Amount:</span>
-                <span className="text-white font-bold">₹{successData.inrAmount}</span>
+                <span className="text-zinc-500">Status</span>
+                <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 text-[10px] uppercase font-bold border border-amber-500/20">
+                  Pending Payout
+                </span>
               </div>
             </div>
 
             <button
               onClick={onClose}
-              className="w-full py-3 rounded-2xl bg-white text-black font-bold text-sm hover:bg-white/90 transition-colors"
+              className="w-full py-3 rounded-xl bg-zinc-100 hover:bg-white text-zinc-950 font-bold text-xs transition-colors cursor-pointer"
             >
-              Done
+              Close
             </button>
           </div>
         ) : (
-          /* Input Form */
+          /* Withdrawal Input Form */
           <form onSubmit={handleWithdraw} className="space-y-4">
-            {/* Balance Card */}
-            <div className="flex items-center justify-between p-3.5 rounded-2xl bg-white/5 border border-white/5 text-sm">
-              <span className="text-zinc-400">Available Balance</span>
-              <span className="font-bold text-white flex items-center gap-1.5">
-                <span className="text-amber-400">⚡ {currentSparks.toLocaleString()}</span>
-                <span className="text-xs text-zinc-500 font-normal">
+            {/* Balance Overview Card */}
+            <div className="flex items-center justify-between p-3.5 rounded-2xl bg-zinc-900/60 border border-zinc-800 text-xs">
+              <span className="text-zinc-400 font-medium">Available Balance</span>
+              <span className="font-bold text-white flex items-center gap-1.5 font-mono">
+                <span className="text-amber-400">{currentSparks.toLocaleString()} Sparks</span>
+                <span className="text-zinc-500 font-normal">
                   (≈ ₹{(currentSparks * 0.5).toFixed(2)})
                 </span>
               </span>
             </div>
 
             {error && (
-              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs">
-                {error}
+              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
               </div>
             )}
 
@@ -157,7 +172,7 @@ const WithdrawModal = ({
             <div>
               <div className="flex justify-between text-xs font-semibold text-zinc-400 mb-1.5">
                 <span>Sparks to Cashout</span>
-                <span>Rate: 100 Sparks = ₹50</span>
+                <span className="text-[11px] text-zinc-500 font-normal">Rate: 100 Sparks = ₹50</span>
               </div>
               <div className="relative">
                 <input
@@ -167,24 +182,24 @@ const WithdrawModal = ({
                   value={sparksAmount}
                   onChange={(e) => setSparksAmount(e.target.value)}
                   placeholder="e.g. 500"
-                  className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-3 text-white font-bold text-base focus:outline-none focus:border-emerald-500/50 pl-10"
+                  className="w-full bg-zinc-900/80 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-white font-mono font-bold text-sm focus:outline-none focus:border-emerald-500/60 pr-24"
+                  required
                 />
-                <span className="absolute left-3.5 top-3.5 text-amber-400">⚡</span>
-                <div className="absolute right-3.5 top-3 text-xs font-bold text-emerald-400">
-                  = ₹{inrValue}
+                <div className="absolute right-3.5 top-2.5 text-xs font-bold text-emerald-400 font-mono">
+                  = ₹{inrValue} INR
                 </div>
               </div>
 
-              {/* Quick Select Buttons */}
-              <div className="flex gap-2 mt-2">
+              {/* Quick Preset Buttons */}
+              <div className="grid grid-cols-4 gap-1.5 mt-2">
                 {[100, 250, 500, maxSparks].filter((v, i, a) => a.indexOf(v) === i && v > 0).map((amt) => (
                   <button
                     key={amt}
                     type="button"
                     onClick={() => setSparksAmount(String(amt))}
-                    className="flex-1 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 text-[11px] font-semibold text-zinc-300 transition-colors"
+                    className="py-1.5 rounded-lg bg-zinc-900/60 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-mono text-zinc-300 transition-colors cursor-pointer"
                   >
-                    {amt === maxSparks ? 'MAX' : `⚡${amt}`}
+                    {amt === maxSparks ? 'MAX' : amt}
                   </button>
                 ))}
               </div>
@@ -200,43 +215,42 @@ const WithdrawModal = ({
                   type="text"
                   value={upiId}
                   onChange={(e) => setUpiId(e.target.value)}
-                  placeholder="e.g. yourname@okhdfcbank"
-                  className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-3 text-white text-sm focus:outline-none focus:border-emerald-500/50 pl-10"
+                  placeholder="name@oksbi or phone@paytm"
+                  className="w-full bg-zinc-900/80 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-white text-xs focus:outline-none focus:border-emerald-500/60 font-mono"
                   required
                 />
-                <span className="absolute left-3.5 top-3.5 text-zinc-500 text-sm">@</span>
               </div>
               <p className="text-[11px] text-zinc-500 mt-1">
-                Works with Google Pay, PhonePe, Paytm, or BHIM UPI
+                Supports Google Pay, PhonePe, Paytm, or BHIM UPI
               </p>
             </div>
 
-            {/* Fee Breakdown */}
-            <div className="p-3 rounded-2xl bg-white/[0.02] border border-white/5 text-xs space-y-1.5 text-zinc-400">
+            {/* Transparent Financial Breakdown */}
+            <div className="p-3 rounded-2xl bg-zinc-900/40 border border-zinc-800/80 text-xs space-y-1.5 text-zinc-400">
               <div className="flex justify-between">
-                <span>Gross Value:</span>
-                <span className="text-white font-medium">₹{inrValue}</span>
+                <span>Gross Value</span>
+                <span className="text-white font-mono font-medium">₹{inrValue}</span>
               </div>
               <div className="flex justify-between">
-                <span>Platform Payout Fee:</span>
+                <span>Platform Payout Fee</span>
                 <span className="text-emerald-400 font-medium">₹0.00 (Zero Fee)</span>
               </div>
-              <div className="flex justify-between pt-1 border-t border-white/5 font-semibold text-white">
-                <span>You will receive:</span>
-                <span className="text-emerald-400">₹{inrValue}</span>
+              <div className="flex justify-between pt-1 border-t border-zinc-800/80 font-semibold text-white">
+                <span>Net Transfer Amount</span>
+                <span className="text-emerald-400 font-mono">₹{inrValue} INR</span>
               </div>
             </div>
 
-            {/* Submit Action */}
+            {/* Submit Payout Request */}
             <button
               type="submit"
               disabled={loading || parsedAmount < 100 || parsedAmount > maxSparks}
-              className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-black font-bold text-sm tracking-wide transition-all shadow-[0_0_20px_rgba(16,185,129,0.3)] disabled:opacity-50 flex items-center justify-center gap-2"
+              className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs tracking-wide transition-all disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer"
             >
               {loading ? (
                 <>
-                  <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
-                  <span>Processing Payout...</span>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Submitting Payout Request...</span>
                 </>
               ) : (
                 <span>Request ₹{inrValue} UPI Payout</span>

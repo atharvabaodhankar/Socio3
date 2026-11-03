@@ -1,10 +1,20 @@
 // frontend/src/services/sparksService.js
-// Client service for Socio3 Sparks (⚡) and PayU UPI integration
+// Client service for Socio3 Sparks in-app economy and PayU UPI integration
 
 import { db } from '../config/firebase';
 import { doc, onSnapshot } from 'firebase/firestore';
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:3001';
+
+/**
+ * Global event dispatcher to keep all open components (Navbar, Wallet, TipModal, Profile)
+ * instantly synchronized when Sparks balance changes anywhere in the app.
+ */
+export const notifySparksUpdated = (data = {}) => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('socio3:sparks_updated', { detail: data }));
+  }
+};
 
 /**
  * Fetch user's Sparks balance and metadata from backend
@@ -14,7 +24,14 @@ export const fetchSparksBalance = async (userAddress) => {
   try {
     const res = await fetch(`${SERVER_URL}/api/sparks/balance/${userAddress.toLowerCase()}`);
     if (!res.ok) throw new Error(`HTTP error ${res.status}`);
-    return await res.json();
+    const data = await res.json();
+    return {
+      address: userAddress.toLowerCase(),
+      balance: Number(data.balance || 0),
+      totalEarned: Number(data.totalEarned || 0),
+      totalSpent: Number(data.totalSpent || 0),
+      welcomeClaimed: Boolean(data.welcomeClaimed)
+    };
   } catch (err) {
     console.warn('[SparksService] fetchSparksBalance error:', err.message);
     return { balance: 0, totalEarned: 0, totalSpent: 0, welcomeClaimed: false };
@@ -22,31 +39,83 @@ export const fetchSparksBalance = async (userAddress) => {
 };
 
 /**
- * Subscribe to real-time updates for a user's Sparks balance via Firestore
+ * Resilient multi-tier subscription to a user's Sparks balance:
+ * 1. Immediate fetch from backend REST endpoint.
+ * 2. Instant client-side custom event listener ('socio3:sparks_updated').
+ * 3. Firestore onSnapshot real-time listener (when available).
+ * 4. Periodic polling (every 15s when tab is active) to catch background payments.
  */
 export const subscribeToSparks = (userAddress, onUpdate) => {
   if (!userAddress) return () => {};
+
+  const cleanAddr = userAddress.toLowerCase().trim();
+  let isMounted = true;
+
+  // 1. Immediate fetch
+  fetchSparksBalance(cleanAddr).then((data) => {
+    if (isMounted) onUpdate(data);
+  }).catch(() => {});
+
+  // 2. Custom event listener for instant local sync
+  const handleCustomEvent = (e) => {
+    fetchSparksBalance(cleanAddr).then((data) => {
+      if (isMounted) onUpdate(data);
+    }).catch(() => {});
+  };
+  window.addEventListener('socio3:sparks_updated', handleCustomEvent);
+
+  // 3. Tab visibility listener
+  const handleVisibilityChange = () => {
+    if (document.visibilityState === 'visible') {
+      fetchSparksBalance(cleanAddr).then((data) => {
+        if (isMounted) onUpdate(data);
+      }).catch(() => {});
+    }
+  };
+  document.addEventListener('visibilitychange', handleVisibilityChange);
+
+  // 4. Polling fallback every 15s
+  const pollInterval = setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      fetchSparksBalance(cleanAddr).then((data) => {
+        if (isMounted) onUpdate(data);
+      }).catch(() => {});
+    }
+  }, 15000);
+
+  // 5. Firestore real-time listener if available
+  let unsubscribeFirestore = () => {};
   try {
-    const userDocRef = doc(db, 'users_sparks', userAddress.toLowerCase());
-    return onSnapshot(userDocRef, (snap) => {
+    const userDocRef = doc(db, 'users_sparks', cleanAddr);
+    unsubscribeFirestore = onSnapshot(userDocRef, (snap) => {
+      if (!isMounted) return;
       if (snap.exists()) {
         const data = snap.data();
         onUpdate({
-          balance: data.balance || 0,
-          totalEarned: data.totalEarned || 0,
-          totalSpent: data.totalSpent || 0,
-          welcomeClaimed: !!data.welcomeClaimed
+          address: cleanAddr,
+          balance: Number(data.balance || 0),
+          totalEarned: Number(data.totalEarned || 0),
+          totalSpent: Number(data.totalSpent || 0),
+          welcomeClaimed: Boolean(data.welcomeClaimed)
         });
-      } else {
-        onUpdate({ balance: 0, totalEarned: 0, totalSpent: 0, welcomeClaimed: false });
       }
     }, (error) => {
-      console.warn('[SparksService] onSnapshot error:', error.message);
+      // Non-fatal permission/offline error; REST poll continues
     });
   } catch (err) {
-    console.warn('[SparksService] subscribeToSparks setup failed:', err.message);
-    return () => {};
+    // Non-fatal
   }
+
+  // Cleanup
+  return () => {
+    isMounted = false;
+    window.removeEventListener('socio3:sparks_updated', handleCustomEvent);
+    document.removeEventListener('visibilitychange', handleVisibilityChange);
+    clearInterval(pollInterval);
+    if (typeof unsubscribeFirestore === 'function') {
+      unsubscribeFirestore();
+    }
+  };
 };
 
 /**
@@ -64,6 +133,8 @@ export const claimWelcomeSparks = async (userAddress) => {
   if (!res.ok) {
     throw new Error(data.error || 'Failed to claim welcome sparks');
   }
+
+  notifySparksUpdated({ address: userAddress, newBalance: data.balance });
   return data;
 };
 
@@ -101,6 +172,8 @@ export const tipWithSparks = async ({
   if (!res.ok) {
     throw new Error(data.error || 'Failed to tip with Sparks');
   }
+
+  notifySparksUpdated({ fromAddress, toAddress, newBalance: data.senderBalance });
   return data;
 };
 
@@ -128,6 +201,8 @@ export const requestWithdrawalToUpi = async ({
   if (!res.ok) {
     throw new Error(data.error || 'Withdrawal request failed');
   }
+
+  notifySparksUpdated({ address: userAddress, newBalance: data.remainingBalance });
   return data;
 };
 
@@ -142,6 +217,7 @@ export const initiatePayuPayment = async ({
   email = 'user@socio3.app',
   phone = '9999999999'
 }) => {
+  const clientOrigin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173';
   const res = await fetch(`${SERVER_URL}/api/payu/initiate`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -151,7 +227,8 @@ export const initiatePayuPayment = async ({
       inrAmount,
       firstname,
       email,
-      phone
+      phone,
+      origin: clientOrigin
     })
   });
 
@@ -180,6 +257,8 @@ export const simulatePayuSuccess = async ({ userAddress, sparksCount, inrAmount 
   if (!res.ok) {
     throw new Error(data.error || 'Simulation failed');
   }
+
+  notifySparksUpdated({ address: userAddress, newBalance: data.newBalance });
   return data;
 };
 
@@ -197,4 +276,3 @@ export const fetchSparksTransactions = async (userAddress) => {
     return [];
   }
 };
-

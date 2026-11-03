@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { QrCode, Zap, Coins } from 'lucide-react';
 import { useWeb3 } from '../context/Web3Context';
 import { usePosts } from '../hooks/usePosts';
 import { useContracts } from '../hooks/useContracts';
@@ -16,7 +17,7 @@ import { createUserMapping } from '../services/userMappingService';
 import { useLikedPosts } from '../hooks/useLikedPosts';
 import { useSavedPosts } from '../hooks/useSavedPosts';
 import { createOrGetChat } from '../services/firebaseService';
-import { fetchSparksBalance } from '../services/sparksService';
+import { fetchSparksBalance, subscribeToSparks } from '../services/sparksService';
 import UserListModal from '../components/UserListModal';
 import ConnectWalletButton from '../components/ConnectWalletButton';
 import { 
@@ -39,6 +40,28 @@ const Profile = () => {
   const [isTipNotificationsOpen, setIsTipNotificationsOpen] = useState(false);
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
   const [sparksStats, setSparksStats] = useState({ balance: 0, totalEarned: 0 });
+  const [searchParams] = useSearchParams();
+  const [initialTipAmount, setInitialTipAmount] = useState(null);
+
+  // Auto-open TipModal if accessed via QR / universal deep-link (?tip=sparks&amount=...)
+  useEffect(() => {
+    if (searchParams.get('tip') === 'sparks') {
+      const amt = searchParams.get('amount');
+      if (amt) setInitialTipAmount(amt);
+      setIsTipModalOpen(true);
+    }
+  }, [searchParams]);
+
+  // Real-time Sparks sync for profileAddress
+  useEffect(() => {
+    if (profileAddress) {
+      const unsub = subscribeToSparks(profileAddress, (data) => {
+        setSparksStats({ balance: data.balance, totalEarned: data.totalEarned });
+      });
+      return () => unsub();
+    }
+  }, [profileAddress]);
+
   const [userProfile, setUserProfile] = useState(null);
   const [profileLoading, setProfileLoading] = useState(true);
   const [tipStats, setTipStats] = useState({ totalReceived: '0', totalSent: '0', tipCount: 0, sentCount: 0 });
@@ -421,17 +444,18 @@ const Profile = () => {
                 <div className="text-sm text-white/60">Following</div>
               </div>
               <div className="text-center p-3 bg-white/5 rounded-xl md:bg-transparent md:p-0">
-                <div className="text-xl md:text-2xl font-bold text-white bg-gradient-to-r from-yellow-400 to-yellow-600 bg-clip-text text-transparent">
+                <div className="text-xl md:text-2xl font-bold text-white font-mono">
                   {(parseFloat(tipStats.totalReceived) + posts.reduce((total, post) => total + post.tips, 0)).toFixed(3)}
-                  <span className="text-sm text-white/60 ml-1">ETH</span>
+                  <span className="text-xs text-zinc-400 ml-1">POL</span>
                 </div>
-                <div className="text-sm text-white/60">POL Earned</div>
+                <div className="text-xs text-zinc-400 mt-0.5">POL Earned</div>
               </div>
               <div className="text-center p-3 bg-white/5 rounded-xl md:bg-transparent md:p-0">
-                <div className="text-xl md:text-2xl font-bold text-amber-400 font-mono">
-                  ⚡ {sparksStats.totalEarned || 0}
+                <div className="text-xl md:text-2xl font-bold text-amber-400 font-mono flex items-center justify-center gap-1.5">
+                  <Zap className="w-4 h-4 fill-amber-400" />
+                  <span>{sparksStats.totalEarned || 0}</span>
                 </div>
-                <div className="text-sm text-white/60">Sparks Earned</div>
+                <div className="text-xs text-zinc-400 mt-0.5">Sparks Earned</div>
               </div>
             </div>
 
@@ -492,7 +516,7 @@ const Profile = () => {
                     className="bg-amber-500/10 border border-amber-500/20 hover:bg-amber-500/20 text-amber-300 px-4 py-3 rounded-xl font-medium transition-all duration-200 flex items-center justify-center space-x-2"
                     title="View My Socio3 Pay QR"
                   >
-                    <span className="text-base">📱</span>
+                    <QrCode className="w-4 h-4 text-amber-400" />
                     <span>Pay QR</span>
                   </button>
                   <button
@@ -545,9 +569,7 @@ const Profile = () => {
                     }}
                     className="bg-white/5 border border-white/10 px-6 py-3 rounded-xl font-medium hover:bg-white/10 transition-all duration-200 flex items-center justify-center space-x-2 text-white"
                   >
-                    <svg className="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1" />
-                    </svg>
+                    <Zap className="w-4 h-4 text-amber-400" />
                     <span>Tip</span>
                   </button>
                   <button
@@ -555,7 +577,7 @@ const Profile = () => {
                     className="bg-amber-500/10 border border-amber-500/20 hover:bg-amber-500/20 text-amber-300 px-4 py-3 rounded-xl font-medium transition-all duration-200 flex items-center justify-center space-x-2"
                     title="Pay or Tip via UPI QR"
                   >
-                    <span className="text-base">📱</span>
+                    <QrCode className="w-4 h-4 text-amber-400" />
                     <span>UPI QR</span>
                   </button>
                   <button
@@ -862,6 +884,16 @@ const Profile = () => {
         creatorAddress={profileAddress}
         creatorName={getDisplayName(userProfile, profileAddress)}
         creatorAvatar={userProfile?.profileImage ? getIPFSUrl(userProfile.profileImage, 120) : null}
+      />
+
+      {/* Creator Tip Modal */}
+      <TipModal
+        isOpen={isTipModalOpen}
+        onClose={() => setIsTipModalOpen(false)}
+        recipientAddress={profileAddress}
+        recipientName={getDisplayName(userProfile, profileAddress)}
+        initialAmount={initialTipAmount}
+        defaultMode="sparks"
       />
     </div>
   );

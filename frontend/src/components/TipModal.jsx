@@ -1,6 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import { 
+  Zap, 
+  Coins, 
+  Check, 
+  X, 
+  ExternalLink, 
+  ShieldCheck, 
+  AlertCircle, 
+  ArrowRight,
+  Plus,
+  Loader2
+} from 'lucide-react';
 import { useWeb3 } from '../context/Web3Context';
 import { ethers } from 'ethers';
 import { saveTipMessage } from '../services/tipService';
@@ -8,7 +20,26 @@ import { getUserProfile, getDisplayName } from '../services/profileService';
 import { fetchSparksBalance, tipWithSparks, subscribeToSparks } from '../services/sparksService';
 import SparksModal from './SparksModal';
 
-const TipModal = ({ isOpen, onClose, recipientAddress, recipientName, postId = null }) => {
+const PREDEFINED_SPARKS = [
+  { value: '10', inr: '5' },
+  { value: '25', inr: '12.5' },
+  { value: '50', inr: '25' },
+  { value: '100', inr: '50' },
+  { value: '250', inr: '125' },
+  { value: '500', inr: '250' },
+];
+
+const PREDEFINED_POL = ['0.005', '0.01', '0.05', '0.1', '0.5'];
+
+const TipModal = ({ 
+  isOpen, 
+  onClose, 
+  recipientAddress, 
+  recipientName, 
+  postId = null,
+  initialAmount = null,
+  defaultMode = 'sparks'
+}) => {
   const navigate = useNavigate();
   const {
     account,
@@ -16,16 +47,15 @@ const TipModal = ({ isOpen, onClose, recipientAddress, recipientName, postId = n
     signer,
     isConnected,
     smartAccountClient,
-    smartAccountAddress,
     privyUserAddress,
     isSmartAccountUser,
   } = useWeb3();
 
   // Mode: 'sparks' | 'pol'
-  const [tipMode, setTipMode] = useState('sparks');
+  const [tipMode, setTipMode] = useState(defaultMode || 'sparks');
 
   // Sparks state
-  const [sparkAmount, setSparkAmount] = useState('25');
+  const [sparkAmount, setSparkAmount] = useState(initialAmount ? String(initialAmount) : '25');
   const [sparksData, setSparksData] = useState({ balance: 0, totalEarned: 0, totalSpent: 0 });
   const [isSparksModalOpen, setIsSparksModalOpen] = useState(false);
 
@@ -38,23 +68,20 @@ const TipModal = ({ isOpen, onClose, recipientAddress, recipientName, postId = n
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
-  const [successMessage, setSuccessMessage] = useState('');
+  const [successDetails, setSuccessDetails] = useState(null);
   const [error, setError] = useState('');
 
-  const predefinedPolAmounts = ['0.001', '0.005', '0.01', '0.05', '0.1'];
-  const predefinedSparks = [
-    { value: '10', label: '10', emoji: '👏' },
-    { value: '25', label: '25', emoji: '🙌' },
-    { value: '50', label: '50', emoji: '🔥' },
-    { value: '100', label: '100', emoji: '🚀' },
-    { value: '500', label: '500', emoji: '💎' },
-  ];
+  // Update initial amount if passed
+  useEffect(() => {
+    if (initialAmount) {
+      setSparkAmount(String(initialAmount));
+    }
+  }, [initialAmount]);
 
-  // Load balances when modal opens
+  // Load balances and subscribe
   useEffect(() => {
     if (isOpen && account) {
       loadBalances();
-      // Real-time listener for Sparks
       const unsub = subscribeToSparks(account, (data) => {
         setSparksData(data);
       });
@@ -64,13 +91,11 @@ const TipModal = ({ isOpen, onClose, recipientAddress, recipientName, postId = n
 
   const loadBalances = async () => {
     try {
-      // 1. Fetch Sparks Balance
       if (account) {
         const sData = await fetchSparksBalance(account);
         setSparksData(sData);
       }
 
-      // 2. Fetch POL Balances if provider is available
       if (isConnected && provider && account) {
         const bal = await provider.getBalance(account);
         setBalance(parseFloat(ethers.formatEther(bal)).toFixed(4));
@@ -81,11 +106,11 @@ const TipModal = ({ isOpen, onClose, recipientAddress, recipientName, postId = n
         }
       }
     } catch (err) {
-      console.error('Error loading balances:', err);
+      console.warn('Error loading balances:', err);
     }
   };
 
-  // ─── Sparks Tip Handler (Instant Off-Chain, 0 Gas) ─────────────────
+  // Sparks tip handler
   const handleSparksTip = async () => {
     if (!recipientAddress || !account) return;
 
@@ -96,7 +121,7 @@ const TipModal = ({ isOpen, onClose, recipientAddress, recipientName, postId = n
     }
 
     if (sparksData.balance < tipCount) {
-      setError(`Insufficient Sparks. You have ⚡ ${sparksData.balance}, but need ⚡ ${tipCount}.`);
+      setError(`Insufficient Sparks. You have ${sparksData.balance} Sparks, but need ${tipCount} Sparks.`);
       return;
     }
 
@@ -112,7 +137,7 @@ const TipModal = ({ isOpen, onClose, recipientAddress, recipientName, postId = n
         }
       } catch (_) {}
 
-      await tipWithSparks({
+      const res = await tipWithSparks({
         fromAddress: account,
         toAddress: recipientAddress,
         amount: tipCount,
@@ -122,14 +147,19 @@ const TipModal = ({ isOpen, onClose, recipientAddress, recipientName, postId = n
         toName: recipientName || 'Creator'
       });
 
-      // Update local Sparks count
       setSparksData(prev => ({ ...prev, balance: Math.max(0, prev.balance - tipCount) }));
-      setSuccessMessage(`⚡ ${tipCount} Sparks sent to ${recipientName || 'creator'}!`);
+      setSuccessDetails({
+        amount: `${tipCount} Sparks`,
+        fiat: `₹${(tipCount * 0.5).toFixed(1)}`,
+        recipient: recipientName || recipientAddress.substring(0, 8),
+        mode: 'Sparks',
+        txId: res.txId
+      });
       setSuccess(true);
 
       setTimeout(() => {
         handleClose();
-      }, 2400);
+      }, 2200);
     } catch (err) {
       console.error('[TipModal] Sparks tip error:', err);
       setError(err.message || 'Failed to send Sparks tip');
@@ -138,19 +168,19 @@ const TipModal = ({ isOpen, onClose, recipientAddress, recipientName, postId = n
     }
   };
 
-  // ─── On-Chain POL Tip Handler (Contract/Viem/Ethers) ───────────────
+  // POL tip handler
   const handlePolTip = async () => {
     if (!amount || !recipientAddress) return;
 
     const amountNum = parseFloat(amount);
     if (amountNum <= 0) {
-      setError('Please enter a valid amount');
+      setError('Please enter a valid POL amount');
       return;
     }
 
     const spendableBalance = parseFloat(balance);
     if (amountNum > spendableBalance) {
-      setError('Insufficient POL balance');
+      setError('Insufficient POL balance in your Smart Account');
       return;
     }
 
@@ -161,7 +191,6 @@ const TipModal = ({ isOpen, onClose, recipientAddress, recipientName, postId = n
       let txHash;
 
       if (smartAccountClient) {
-        console.log('[TipModal] Tipping via Smart Account sendTransaction (gasless)');
         const { parseEther } = await import('viem');
         const { waitForTransactionReceipt } = await import('viem/actions');
         const { createPublicClient, http } = await import('viem');
@@ -179,8 +208,6 @@ const TipModal = ({ isOpen, onClose, recipientAddress, recipientName, postId = n
         txHash = hash;
       } else {
         if (!signer) throw new Error('No signer available');
-        console.log('[TipModal] Tipping via EOA signer (MetaMask)');
-
         const tx = await signer.sendTransaction({
           to: recipientAddress,
           value: ethers.parseEther(amount),
@@ -189,7 +216,6 @@ const TipModal = ({ isOpen, onClose, recipientAddress, recipientName, postId = n
         txHash = receipt.hash;
       }
 
-      // Save tip notification to Firebase
       try {
         let senderName = account;
         try {
@@ -200,30 +226,35 @@ const TipModal = ({ isOpen, onClose, recipientAddress, recipientName, postId = n
         } catch (_) {}
 
         await saveTipMessage({
-          fromAddress: account,
-          toAddress: recipientAddress,
+          senderAddress: account,
+          senderName,
+          recipientAddress,
+          recipientName: recipientName || 'Creator',
           amount,
           message: message.trim(),
-          transactionHash: txHash || 'unknown',
-          fromName: senderName,
-          toName: recipientName,
+          txHash,
+          postId: postId ? String(postId) : null,
+          token: 'POL'
         });
-      } catch (firebaseErr) {
-        console.error('Error saving tip to Firebase (non-fatal):', firebaseErr);
+      } catch (saveErr) {
+        console.warn('Tip notification save error:', saveErr);
       }
 
-      setSuccessMessage(`${amount} POL sent successfully to ${recipientName}!`);
+      setSuccessDetails({
+        amount: `${amount} POL`,
+        recipient: recipientName || recipientAddress.substring(0, 8),
+        mode: 'POL On-Chain',
+        txId: txHash
+      });
       setSuccess(true);
+      loadBalances();
+
       setTimeout(() => {
         handleClose();
-      }, 2500);
+      }, 2200);
     } catch (err) {
-      console.error('Tip error:', err);
-      if (err?.message?.includes('UserOperation reverted') || err?.message?.includes('0x')) {
-        setError('Transaction failed. Make sure your Smart Account has enough POL to cover the tip amount.');
-      } else {
-        setError(err.message || 'Failed to send tip');
-      }
+      console.error('[TipModal] POL tip error:', err);
+      setError(err.message || 'Failed to process on-chain POL tip');
     } finally {
       setLoading(false);
     }
@@ -237,443 +268,334 @@ const TipModal = ({ isOpen, onClose, recipientAddress, recipientName, postId = n
       setMessage('');
       setError('');
       setSuccess(false);
-      setSuccessMessage('');
+      setSuccessDetails(null);
     }
   };
 
-  const smartAccountBalance = parseFloat(balance);
-  const eoaHasFunds = parseFloat(eoaBalance) > 0.005;
-  const showBridgeBanner = isSmartAccountUser && smartAccountBalance === 0 && eoaHasFunds;
-  const showEmptyBanner = isSmartAccountUser && smartAccountBalance === 0 && !eoaHasFunds;
+  if (!isOpen) return null;
 
   const currentSparkInt = parseInt(sparkAmount, 10) || 0;
   const hasEnoughSparks = sparksData.balance >= currentSparkInt && currentSparkInt > 0;
-
-  if (!isOpen) return null;
+  const currentSparkInr = (currentSparkInt * 0.5).toFixed(1);
 
   return createPortal(
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[999] transition-opacity"
+        className="fixed inset-0 bg-black/80 backdrop-blur-md z-[999] transition-opacity duration-200"
         onClick={handleClose}
       />
 
-      {/* Modal */}
+      {/* Modal Card */}
       <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4">
         <div
-          className="bg-gray-950 border border-white/10 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200"
+          className="bg-zinc-950 border border-zinc-800 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl transition-all"
           onClick={(e) => e.stopPropagation()}
         >
           {success ? (
-            <div className="p-8 text-center">
-              <div className="w-20 h-20 bg-gradient-to-tr from-amber-500/20 to-yellow-500/30 border border-amber-500/30 rounded-full flex items-center justify-center mx-auto mb-4 animate-bounce">
-                <span className="text-4xl">{tipMode === 'sparks' ? '⚡' : '💎'}</span>
+            /* Success State */
+            <div className="p-8 text-center space-y-4">
+              <div className="w-14 h-14 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl flex items-center justify-center mx-auto text-emerald-400">
+                <Check className="w-7 h-7" strokeWidth={2.5} />
               </div>
-              <h3 className="text-2xl font-bold text-white mb-2">Tip Sent! 🎉</h3>
-              <p className="text-gray-300 text-sm leading-relaxed max-w-xs mx-auto">
-                {successMessage || `Your tip has been sent successfully.`}
-              </p>
-              {tipMode === 'sparks' && (
-                <div className="mt-4 inline-flex items-center gap-1.5 px-3 py-1 bg-amber-500/10 border border-amber-500/20 rounded-full text-xs text-amber-300 font-medium">
-                  <span>⚡ Off-Chain Instant • 0 Gas Fees</span>
+              <div>
+                <h3 className="text-xl font-bold text-white tracking-tight">Tip Sent Successfully</h3>
+                <p className="text-zinc-400 text-xs mt-1">
+                  Sent {successDetails?.amount} to {successDetails?.recipient}
+                </p>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 text-xs text-left space-y-2 font-mono">
+                <div className="flex justify-between">
+                  <span className="text-zinc-500">Method</span>
+                  <span className="text-zinc-200">{successDetails?.mode}</span>
                 </div>
-              )}
+                {successDetails?.fiat && (
+                  <div className="flex justify-between">
+                    <span className="text-zinc-500">Valuation</span>
+                    <span className="text-amber-400 font-semibold">{successDetails?.fiat} INR</span>
+                  </div>
+                )}
+                {successDetails?.txId && (
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="text-zinc-500">Reference</span>
+                    <span className="text-zinc-300 truncate max-w-[180px]">{successDetails?.txId}</span>
+                  </div>
+                )}
+              </div>
             </div>
           ) : (
             <>
               {/* Header */}
-              <div className="flex items-center justify-between px-6 py-5 border-b border-white/10 bg-white/[0.02]">
-                <div className="flex items-center space-x-2">
-                  <div className="w-8 h-8 rounded-xl bg-amber-500/20 flex items-center justify-center text-amber-400 font-bold">
-                    ⚡
+              <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-800 bg-zinc-900/40">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
+                    <Zap className="w-4 h-4" />
                   </div>
                   <div>
-                    <h2 className="text-lg font-bold text-white">Tip Creator</h2>
-                    <p className="text-xs text-gray-400">Support your favorite creators</p>
+                    <h2 className="text-sm font-bold text-white tracking-tight">Support Creator</h2>
+                    <p className="text-[11px] text-zinc-400">Send an instant tip to support their work</p>
                   </div>
                 </div>
                 <button
                   onClick={handleClose}
-                  className="p-2 text-gray-400 hover:text-white hover:bg-white/10 rounded-full transition-colors"
+                  className="p-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-xl transition-colors"
                   disabled={loading}
                 >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
+                  <X className="w-4 h-4" />
                 </button>
               </div>
 
-              {/* Mode Selector Tabs */}
-              <div className="p-4 bg-white/[0.01] border-b border-white/5">
-                <div className="grid grid-cols-2 gap-2 bg-black/40 p-1.5 rounded-2xl border border-white/5">
+              {/* Segmented Mode Switcher */}
+              <div className="p-4 pb-2 bg-zinc-900/20 border-b border-zinc-900">
+                <div className="grid grid-cols-2 gap-1.5 bg-zinc-900/80 p-1 rounded-xl border border-zinc-800/80">
                   <button
                     type="button"
                     onClick={() => { setTipMode('sparks'); setError(''); }}
-                    className={`flex items-center justify-center space-x-2 py-2.5 rounded-xl font-semibold text-xs transition-all duration-200 ${
+                    className={`flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-semibold transition-all ${
                       tipMode === 'sparks'
-                        ? 'bg-gradient-to-r from-amber-500 to-yellow-500 text-black shadow-lg shadow-amber-500/20'
-                        : 'text-gray-400 hover:text-white hover:bg-white/5'
+                        ? 'bg-zinc-800 text-amber-400 shadow-sm border border-zinc-700/60'
+                        : 'text-zinc-400 hover:text-zinc-200'
                     }`}
                   >
-                    <span>⚡ Sparks</span>
-                    <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-mono ${
-                      tipMode === 'sparks' ? 'bg-black/20 text-black' : 'bg-white/10 text-amber-400'
-                    }`}>
-                      UPI • 0 Gas
-                    </span>
+                    <Zap className="w-3.5 h-3.5" />
+                    <span>Sparks (UPI • 0 Gas)</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => { setTipMode('pol'); setError(''); }}
-                    className={`flex items-center justify-center space-x-2 py-2.5 rounded-xl font-semibold text-xs transition-all duration-200 ${
+                    className={`flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-semibold transition-all ${
                       tipMode === 'pol'
-                        ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-lg shadow-purple-500/20'
-                        : 'text-gray-400 hover:text-white hover:bg-white/5'
+                        ? 'bg-zinc-800 text-purple-400 shadow-sm border border-zinc-700/60'
+                        : 'text-zinc-400 hover:text-zinc-200'
                     }`}
                   >
-                    <span>💎 POL Token</span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-md font-mono bg-white/10 text-purple-300">
-                      On-Chain
-                    </span>
+                    <Coins className="w-3.5 h-3.5" />
+                    <span>POL (Polygon)</span>
                   </button>
                 </div>
               </div>
 
-              {/* Content */}
-              <div className="p-6">
-                {!isConnected ? (
-                  <div className="text-center py-6">
-                    <div className="w-12 h-12 bg-white/5 rounded-2xl flex items-center justify-center mx-auto mb-3">
-                      <svg className="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                      </svg>
+              {/* Modal Body */}
+              <div className="p-6 space-y-4">
+                {/* Recipient Identity Card */}
+                <div className="flex items-center justify-between p-3 rounded-2xl bg-zinc-900/50 border border-zinc-800/80">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center text-xs font-bold text-zinc-200">
+                      {recipientName?.slice(0, 2).toUpperCase() || 'CR'}
                     </div>
-                    <h3 className="text-lg font-bold text-white mb-1">Wallet Not Connected</h3>
-                    <p className="text-gray-400 text-xs mb-4">Please connect your wallet or sign in with Privy to tip.</p>
-                    <button onClick={handleClose} className="px-5 py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-semibold transition-colors">
-                      Close
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-white truncate">
+                        {recipientName || 'Creator'}
+                      </div>
+                      <div className="text-[11px] text-zinc-500 font-mono truncate">
+                        {recipientAddress?.slice(0, 6)}...{recipientAddress?.slice(-4)}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-800 text-[10px] text-zinc-400 border border-zinc-700/60 font-medium">
+                    <ShieldCheck className="w-3 h-3 text-emerald-400" />
+                    <span>Verified</span>
+                  </div>
+                </div>
+
+                {/* Error Banner */}
+                {error && (
+                  <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{error}</span>
+                  </div>
+                )}
+
+                {/* ─── TAB 1: SPARKS ─── */}
+                {tipMode === 'sparks' ? (
+                  <div className="space-y-4">
+                    {/* Sparks Balance Bar */}
+                    <div className="flex items-center justify-between p-3 rounded-2xl bg-zinc-900/70 border border-zinc-800">
+                      <div>
+                        <div className="text-[11px] text-zinc-400">Available Sparks</div>
+                        <div className="text-sm font-bold text-white flex items-center gap-1.5 font-mono">
+                          <span>{sparksData.balance} Sparks</span>
+                          <span className="text-[11px] text-zinc-500 font-normal">
+                            (≈ ₹{(sparksData.balance * 0.5).toFixed(1)})
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setIsSparksModalOpen(true)}
+                        className="px-2.5 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-400 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add Sparks</span>
+                      </button>
+                    </div>
+
+                    {/* Preset Chips */}
+                    <div>
+                      <div className="text-xs font-semibold text-zinc-400 mb-2">Select Amount</div>
+                      <div className="grid grid-cols-3 gap-2">
+                        {PREDEFINED_SPARKS.map((preset) => {
+                          const isSelected = sparkAmount === preset.value;
+                          return (
+                            <button
+                              key={preset.value}
+                              type="button"
+                              onClick={() => setSparkAmount(preset.value)}
+                              className={`p-2.5 rounded-xl border text-center transition-all ${
+                                isSelected
+                                  ? 'bg-amber-500/15 border-amber-500/60 text-amber-300'
+                                  : 'bg-zinc-900/60 border-zinc-800 text-zinc-300 hover:border-zinc-700'
+                              }`}
+                            >
+                              <div className="text-xs font-bold font-mono">{preset.value} Sparks</div>
+                              <div className="text-[10px] text-zinc-500 font-medium">₹{preset.inr}</div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Custom Input */}
+                    <div>
+                      <div className="relative">
+                        <input
+                          type="number"
+                          min="1"
+                          step="1"
+                          value={sparkAmount}
+                          onChange={(e) => setSparkAmount(e.target.value)}
+                          placeholder="Or enter custom amount..."
+                          className="w-full bg-zinc-900/80 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500/60 font-mono pr-24"
+                          disabled={loading}
+                        />
+                        <div className="absolute right-3 top-2.5 text-xs text-zinc-500 font-mono">
+                          ≈ ₹{currentSparkInr} INR
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Optional Message */}
+                    <div>
+                      <input
+                        type="text"
+                        maxLength={140}
+                        value={message}
+                        onChange={(e) => setMessage(e.target.value)}
+                        placeholder="Add a kind note (optional)..."
+                        className="w-full bg-zinc-900/80 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-700"
+                        disabled={loading}
+                      />
+                    </div>
+
+                    {/* Action Button */}
+                    <button
+                      type="button"
+                      onClick={handleSparksTip}
+                      disabled={loading || !hasEnoughSparks}
+                      className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs tracking-wide transition-all disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      {loading ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Sending Tip...</span>
+                        </>
+                      ) : !hasEnoughSparks ? (
+                        <span>Insufficient Sparks (Click Add Sparks)</span>
+                      ) : (
+                        <>
+                          <span>Send {currentSparkInt} Sparks (₹{currentSparkInr})</span>
+                          <ArrowRight className="w-4 h-4" />
+                        </>
+                      )}
                     </button>
                   </div>
                 ) : (
-                  <>
-                    {/* Recipient Info Card */}
-                    <div className="flex items-center justify-between p-3.5 bg-white/5 border border-white/10 rounded-2xl mb-5">
-                      <div className="flex items-center space-x-3 min-w-0">
-                        <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-purple-500 to-amber-500 flex items-center justify-center text-white font-bold text-sm shadow-md">
-                          {recipientName?.slice(0, 2).toUpperCase() || 'CR'}
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-white text-sm font-semibold truncate">{recipientName || 'Creator'}</p>
-                          <p className="text-gray-400 text-xs font-mono truncate">
-                            {recipientAddress?.slice(0, 6)}...{recipientAddress?.slice(-4)}
-                          </p>
+                  /* ─── TAB 2: POL ─── */
+                  <div className="space-y-4">
+                    {/* POL Balance Bar */}
+                    <div className="flex items-center justify-between p-3 rounded-2xl bg-zinc-900/70 border border-zinc-800">
+                      <div>
+                        <div className="text-[11px] text-zinc-400">Smart Account Balance</div>
+                        <div className="text-sm font-bold text-white font-mono">
+                          {parseFloat(balance).toFixed(4)} POL
                         </div>
                       </div>
-                      <span className="text-[11px] font-medium text-amber-400 bg-amber-400/10 px-2.5 py-1 rounded-full border border-amber-400/20">
-                        Verified Creator
-                      </span>
+                      <span className="text-[11px] text-zinc-500 font-mono">Polygon Amoy</span>
                     </div>
 
-                    {/* ══════════════════════════════════════════════════
-                        SPARKS TAB CONTENT
-                       ══════════════════════════════════════════════════ */}
-                    {tipMode === 'sparks' && (
-                      <div>
-                        {/* Sparks Balance Bar */}
-                        <div className="flex items-center justify-between p-3 bg-gradient-to-r from-amber-500/10 via-yellow-500/5 to-transparent border border-amber-500/20 rounded-2xl mb-5">
-                          <div className="flex items-center space-x-2">
-                            <span className="text-lg">⚡</span>
-                            <div>
-                              <div className="text-[11px] text-gray-400 uppercase font-medium">Your Sparks Balance</div>
-                              <div className="text-base font-bold text-white flex items-center gap-1.5">
-                                <span>{sparksData.balance} Sparks</span>
-                                <span className="text-xs text-gray-400 font-normal">
-                                  (≈ ₹{(sparksData.balance * 0.5).toFixed(1)})
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setIsSparksModalOpen(true)}
-                            className="px-3 py-1.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-black text-xs font-bold rounded-xl transition-all shadow-md shadow-amber-500/20 flex items-center gap-1"
-                          >
-                            <span>+ Buy Sparks</span>
-                          </button>
-                        </div>
-
-                        {/* Preset Chips */}
-                        <div className="mb-4">
-                          <label className="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-2">
-                            Choose Tip Amount
-                          </label>
-                          <div className="grid grid-cols-5 gap-2">
-                            {predefinedSparks.map((preset) => {
-                              const isSelected = sparkAmount === preset.value;
-                              return (
-                                <button
-                                  key={preset.value}
-                                  type="button"
-                                  onClick={() => setSparkAmount(preset.value)}
-                                  className={`p-2.5 rounded-2xl border text-center transition-all duration-150 flex flex-col items-center justify-center ${
-                                    isSelected
-                                      ? 'bg-amber-500/20 border-amber-400 text-amber-300 shadow-lg shadow-amber-500/10 scale-105'
-                                      : 'bg-white/5 border-white/10 text-gray-300 hover:bg-white/10 hover:border-white/20'
-                                  }`}
-                                >
-                                  <span className="text-base mb-0.5">{preset.emoji}</span>
-                                  <span className="text-xs font-bold font-mono">⚡{preset.label}</span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-
-                        {/* Custom Sparks Input */}
-                        <div className="mb-4">
-                          <div className="relative">
-                            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-amber-400 font-bold text-sm">
-                              ⚡
-                            </div>
-                            <input
-                              type="number"
-                              min="1"
-                              step="1"
-                              placeholder="Or enter custom Sparks..."
-                              value={sparkAmount}
-                              onChange={(e) => setSparkAmount(e.target.value)}
-                              className="w-full bg-white/5 border border-white/10 rounded-2xl pl-9 pr-14 py-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-amber-400/80 focus:ring-1 focus:ring-amber-400/80 font-mono"
-                              disabled={loading}
-                            />
-                            <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-xs text-gray-400">
-                              Sparks
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Optional Message */}
-                        <div className="mb-5">
-                          <label className="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-2">
-                            Tip Message <span className="text-gray-500 font-normal lowercase">(optional)</span>
-                          </label>
-                          <textarea
-                            placeholder="Write an encouraging note..."
-                            value={message}
-                            onChange={(e) => setMessage(e.target.value)}
-                            rows={2}
-                            maxLength={160}
-                            className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-2.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-amber-400/80 focus:ring-1 focus:ring-amber-400/80 resize-none"
-                            disabled={loading}
-                          />
-                        </div>
-
-                        {/* Error Message */}
-                        {error && (
-                          <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-2xl">
-                            <p className="text-red-400 text-xs font-medium">{error}</p>
-                            {!hasEnoughSparks && (
-                              <button
-                                type="button"
-                                onClick={() => setIsSparksModalOpen(true)}
-                                className="mt-2 text-xs text-amber-400 hover:text-amber-300 font-bold flex items-center gap-1"
-                              >
-                                <span>⚡ Top up Sparks via UPI instantly →</span>
-                              </button>
-                            )}
-                          </div>
-                        )}
-
-                        {/* Bottom Actions */}
-                        <div className="flex space-x-3">
-                          <button
-                            type="button"
-                            onClick={handleClose}
-                            className="flex-1 px-4 py-3 bg-white/5 hover:bg-white/10 border border-white/10 text-white rounded-2xl text-xs font-semibold transition-colors"
-                            disabled={loading}
-                          >
-                            Cancel
-                          </button>
-
-                          {hasEnoughSparks ? (
+                    {/* Presets */}
+                    <div>
+                      <div className="text-xs font-semibold text-zinc-400 mb-2">Select Amount</div>
+                      <div className="grid grid-cols-5 gap-1.5">
+                        {PREDEFINED_POL.map((amt) => {
+                          const isSelected = amount === amt;
+                          return (
                             <button
+                              key={amt}
                               type="button"
-                              onClick={handleSparksTip}
-                              disabled={loading || !currentSparkInt}
-                              className="flex-[2] px-4 py-3 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-black rounded-2xl text-xs font-bold transition-all shadow-lg shadow-amber-500/20 disabled:opacity-50 flex items-center justify-center space-x-2 cursor-pointer"
+                              onClick={() => setAmount(amt)}
+                              className={`py-2 rounded-xl border text-center text-xs font-mono font-medium transition-all ${
+                                isSelected
+                                  ? 'bg-purple-500/20 border-purple-500/60 text-purple-300'
+                                  : 'bg-zinc-900/60 border-zinc-800 text-zinc-300 hover:border-zinc-700'
+                              }`}
                             >
-                              {loading ? (
-                                <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
-                              ) : (
-                                <span>Send ⚡ {currentSparkInt} Sparks (Instant)</span>
-                              )}
+                              {amt}
                             </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setIsSparksModalOpen(true)}
-                              className="flex-[2] px-4 py-3 bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-black rounded-2xl text-xs font-bold transition-all shadow-lg shadow-amber-500/20 flex items-center justify-center space-x-1.5 cursor-pointer"
-                            >
-                              <span>⚡ Buy Sparks to Tip (₹49)</span>
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="mt-3 text-center text-[11px] text-gray-500 flex items-center justify-center gap-1">
-                          <svg className="w-3.5 h-3.5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                          </svg>
-                          <span>Powered by PayU UPI • Zero gas fee micro-tipping</span>
-                        </div>
+                          );
+                        })}
                       </div>
-                    )}
+                    </div>
 
-                    {/* ══════════════════════════════════════════════════
-                        POL TOKEN TAB CONTENT (PRESERVED WEB3)
-                       ══════════════════════════════════════════════════ */}
-                    {tipMode === 'pol' && (
-                      <div>
-                        {/* Bridge banner: EOA has funds but Smart Account is empty */}
-                        {showBridgeBanner && (
-                          <div className="mb-4 p-3 bg-amber-500/10 border border-amber-500/30 rounded-2xl">
-                            <p className="text-amber-400 text-xs font-bold mb-1">⚡ Fund Your Tipping Wallet</p>
-                            <p className="text-amber-300/80 text-xs mb-2">
-                              Your Smart Account has no POL, but your Privy owner wallet has <strong>{eoaBalance} POL</strong>.
-                            </p>
-                            <button
-                              onClick={() => { handleClose(); navigate('/wallet'); }}
-                              className="text-xs bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 px-3 py-1.5 rounded-xl transition-colors font-semibold"
-                            >
-                              Go to Wallet → Bridge POL
-                            </button>
-                          </div>
-                        )}
+                    {/* Custom POL Input */}
+                    <div>
+                      <input
+                        type="number"
+                        step="0.001"
+                        min="0.001"
+                        value={amount}
+                        onChange={(e) => setAmount(e.target.value)}
+                        placeholder="Custom POL amount..."
+                        className="w-full bg-zinc-900/80 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500/60 font-mono"
+                        disabled={loading}
+                      />
+                    </div>
 
-                        {/* Empty wallet banner: both EOA and Smart Account are empty */}
-                        {showEmptyBanner && (
-                          <div className="mb-4 p-3 bg-blue-500/10 border border-blue-500/30 rounded-2xl">
-                            <p className="text-blue-400 text-xs font-bold mb-1">🪙 Get Test POL</p>
-                            <p className="text-blue-300/80 text-xs mb-2">
-                              You need test POL to send on-chain tips.
-                            </p>
-                            <button
-                              onClick={() => { handleClose(); navigate('/wallet'); }}
-                              className="text-xs bg-blue-500/20 hover:bg-blue-500/30 text-blue-400 px-3 py-1.5 rounded-xl transition-colors font-semibold"
-                            >
-                              Get Test POL from Faucet
-                            </button>
-                          </div>
-                        )}
+                    {/* Optional Note */}
+                    <div>
+                      <input
+                        type="text"
+                        maxLength={140}
+                        value={message}
+                        onChange={(e) => setMessage(e.target.value)}
+                        placeholder="Add a kind note (optional)..."
+                        className="w-full bg-zinc-900/80 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-700"
+                        disabled={loading}
+                      />
+                    </div>
 
-                        {/* Amount Selection */}
-                        <div className="mb-4">
-                          <div className="flex items-center justify-between mb-2">
-                            <label className="block text-xs font-semibold text-gray-300 uppercase tracking-wider">
-                              Amount (POL)
-                            </label>
-                            <div className="text-right text-xs">
-                              <span className="text-gray-400">Balance: </span>
-                              <span className={smartAccountBalance === 0 ? 'text-red-400 font-bold' : 'text-green-400 font-bold'}>
-                                {balance} POL
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* Predefined amounts */}
-                          <div className="grid grid-cols-5 gap-2 mb-3">
-                            {predefinedPolAmounts.map((preAmount) => (
-                              <button
-                                key={preAmount}
-                                type="button"
-                                onClick={() => setAmount(preAmount)}
-                                className={`p-2 rounded-xl text-xs font-mono font-bold transition-all ${
-                                  amount === preAmount
-                                    ? 'bg-purple-600 text-white shadow-md shadow-purple-600/30 scale-105'
-                                    : 'bg-white/5 border border-white/10 text-gray-300 hover:bg-white/10'
-                                }`}
-                                disabled={loading}
-                              >
-                                {preAmount}
-                              </button>
-                            ))}
-                          </div>
-
-                          {/* Custom amount input */}
-                          <input
-                            type="number"
-                            step="0.001"
-                            min="0"
-                            placeholder="Custom POL amount"
-                            value={amount}
-                            onChange={(e) => setAmount(e.target.value)}
-                            className="w-full bg-white/5 border border-white/10 text-white placeholder-gray-500 px-4 py-2.5 rounded-2xl text-xs focus:outline-none focus:ring-1 focus:ring-purple-500 focus:border-purple-500 font-mono"
-                            disabled={loading}
-                          />
-                        </div>
-
-                        {/* Message */}
-                        <div className="mb-4">
-                          <label className="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-2">
-                            Message (optional)
-                          </label>
-                          <textarea
-                            placeholder="Add a message with your tip..."
-                            value={message}
-                            onChange={(e) => setMessage(e.target.value)}
-                            rows={2}
-                            maxLength={160}
-                            className="w-full bg-white/5 border border-white/10 text-white placeholder-gray-500 px-4 py-2.5 rounded-2xl text-xs focus:outline-none focus:ring-1 focus:ring-purple-500 focus:border-purple-500 resize-none"
-                            disabled={loading}
-                          />
-                        </div>
-
-                        {/* Error */}
-                        {error && (
-                          <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-2xl">
-                            <p className="text-red-400 text-xs font-medium">{error}</p>
-                            {(error.toLowerCase().includes('insufficient') || error.toLowerCase().includes('smart account')) && (
-                              <p className="text-[11px] text-gray-400 mt-1">
-                                💡 Go to the{' '}
-                                <button
-                                  type="button"
-                                  onClick={() => { handleClose(); navigate('/wallet'); }}
-                                  className="text-purple-400 hover:underline font-bold"
-                                >
-                                  Wallet page
-                                </button>{' '}
-                                to bridge POL.
-                              </p>
-                            )}
-                          </div>
-                        )}
-
-                        {/* Actions */}
-                        <div className="flex space-x-3">
-                          <button
-                            type="button"
-                            onClick={handleClose}
-                            className="flex-1 px-4 py-3 bg-white/5 hover:bg-white/10 border border-white/10 text-white rounded-2xl text-xs font-semibold transition-colors"
-                            disabled={loading}
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="button"
-                            onClick={handlePolTip}
-                            disabled={!amount || loading || !recipientAddress || smartAccountBalance === 0}
-                            className="flex-[2] px-4 py-3 bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white rounded-2xl text-xs font-bold transition-all shadow-lg shadow-purple-500/20 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center cursor-pointer"
-                          >
-                            {loading ? (
-                              <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                            ) : (
-                              `Send ${amount || '0'} POL`
-                            )}
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </>
+                    {/* Action Button */}
+                    <button
+                      type="button"
+                      onClick={handlePolTip}
+                      disabled={loading || !amount || parseFloat(amount) <= 0 || parseFloat(amount) > parseFloat(balance)}
+                      className="w-full py-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs tracking-wide transition-all disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      {loading ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Sending Transaction...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Send {amount || '0'} POL Tip</span>
+                          <ArrowRight className="w-4 h-4" />
+                        </>
+                      )}
+                    </button>
+                  </div>
                 )}
               </div>
             </>
@@ -681,20 +603,17 @@ const TipModal = ({ isOpen, onClose, recipientAddress, recipientName, postId = n
         </div>
       </div>
 
-      {/* Embedded SparksModal to buy Sparks via UPI on demand */}
+      {/* Nested Sparks Purchase Modal */}
       <SparksModal
         isOpen={isSparksModalOpen}
         onClose={() => setIsSparksModalOpen(false)}
         userAddress={account}
-        onSuccess={() => {
-          // Refresh user balance when bought
-          if (account) {
-            fetchSparksBalance(account).then(setSparksData);
-          }
+        currentSparks={sparksData.balance}
+        onSparksUpdated={(newBal) => {
+          setSparksData(prev => ({ ...prev, balance: newBal }));
         }}
       />
-    </>,
-    document.body
+    </>
   );
 };
 

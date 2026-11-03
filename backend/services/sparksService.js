@@ -198,7 +198,7 @@ export const claimWelcomeSparks = async (userAddress) => {
     type: 'welcome_gift',
     sparksAmount: welcomeAmount,
     inrAmount: 0,
-    description: 'Welcome Gift: 50 Free Sparks ⚡',
+    description: 'Welcome Gift: 50 Free Sparks',
     timestamp: String(Date.now()),
     status: 'success'
   });
@@ -231,7 +231,7 @@ export const tipCreatorWithSparks = async ({
 
   const senderSparks = await getUserSparks(senderAddr);
   if (senderSparks.balance < tipAmount) {
-    throw new Error(`Insufficient Sparks. You have ⚡ ${senderSparks.balance}, needed ⚡ ${tipAmount}`);
+    throw new Error(`Insufficient Sparks. You have ${senderSparks.balance} Sparks, but need ${tipAmount} Sparks.`);
   }
 
   const receiverSparks = await getUserSparks(receiverAddr);
@@ -274,8 +274,8 @@ export const tipCreatorWithSparks = async ({
     await createDocument('notifications', notifId, {
       userId: receiverAddr,
       type: 'tip',
-      title: 'Received Sparks! ⚡',
-      message: `${fromName || senderAddr.substring(0, 6)} tipped you ⚡ ${tipAmount} Sparks! ${message ? `"${message}"` : ''}`,
+      title: 'Received Sparks Tip',
+      message: `${fromName || senderAddr.substring(0, 6)} tipped you ${tipAmount} Sparks! ${message ? `"${message}"` : ''}`,
       fromAddress: senderAddr,
       sparksAmount: tipAmount,
       postId: postId ? String(postId) : '',
@@ -309,7 +309,7 @@ export const requestWithdrawalToUpi = async ({
   const amountToWithdraw = parseInt(sparksAmount, 10);
 
   if (amountToWithdraw < 100) {
-    throw new Error('Minimum withdrawal amount is ⚡ 100 Sparks (₹50)');
+    throw new Error('Minimum withdrawal amount is 100 Sparks (₹50)');
   }
 
   const cleanUpi = upiId.trim();
@@ -319,7 +319,7 @@ export const requestWithdrawalToUpi = async ({
 
   const user = await getUserSparks(cleanAddr);
   if (user.balance < amountToWithdraw) {
-    throw new Error(`Insufficient Sparks. You have ⚡ ${user.balance}, requested ⚡ ${amountToWithdraw}`);
+    throw new Error(`Insufficient Sparks. You have ${user.balance} Sparks, but requested ${amountToWithdraw} Sparks.`);
   }
 
   // Deduct Sparks from creator balance
@@ -352,7 +352,7 @@ export const requestWithdrawalToUpi = async ({
     type: 'withdrawal',
     sparksAmount: -amountToWithdraw,
     inrAmount: parseFloat(inrPayout),
-    description: `Withdrawal of ⚡ ${amountToWithdraw} to ${cleanUpi}`,
+    description: `Withdrawal of ${amountToWithdraw} Sparks to ${cleanUpi}`,
     timestamp: String(Date.now()),
     status: 'pending'
   });

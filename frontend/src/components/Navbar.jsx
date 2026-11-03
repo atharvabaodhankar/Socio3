@@ -86,6 +86,13 @@ const Navbar = () => {
       )
     },
     {
+      path: '/wallet', label: 'Wallet', icon: (
+        <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+        </svg>
+      )
+    },
+    {
       path: '/profile', label: 'Profile', icon: (
         <svg className="w-7 h-7" fill="currentColor" viewBox="0 0 20 20">
           <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
@@ -193,7 +200,7 @@ const Navbar = () => {
         <div className="md:hidden fixed bottom-0 left-0 right-0 border-t border-white/10 bg-black/95 backdrop-blur-xl z-50 pb-safe">
           <div className="flex justify-between items-center px-6 py-3">
             {navItems
-              .filter(item => ['/', '/explore', '/upload', '/messages', '/profile'].includes(item.path))
+              .filter(item => ['/', '/explore', '/upload', '/wallet', '/profile'].includes(item.path))
               .map((item) => (
               <Link
                 key={item.path}
