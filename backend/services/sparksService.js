@@ -371,7 +371,8 @@ export const requestWithdrawalToUpi = async ({
     description: `Instant UPI Payout of ₹${inrPayout} to ${cleanUpi}`,
     timestamp: String(Date.now()),
     status: finalStatus,
-    utr: utr || null
+    utr: utr || null,
+    upiId: cleanUpi
   });
 
   return {
@@ -464,4 +465,124 @@ export const getUserSparksTransactions = async (address) => {
     return [];
   }
 };
+
+/**
+ * Fetch top supporters / patrons for a creator based on tips received in Sparks.
+ * Queries Firestore spark_transactions where toAddress == creatorAddress,
+ * aggregates total Sparks per supporter address, and returns top 3 to 5 supporters with rank (Gold, Silver, Bronze).
+ */
+export const getTopSupporters = async (creatorAddress) => {
+  if (!creatorAddress) return [];
+  const cleanAddr = creatorAddress.toLowerCase().trim();
+
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents:runQuery`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: 'spark_transactions' }],
+          where: {
+            fieldFilter: {
+              field: { fieldPath: 'toAddress' },
+              op: 'EQUAL',
+              value: { stringValue: cleanAddr }
+            }
+          },
+          limit: 100
+        }
+      })
+    });
+
+    let transactions = [];
+    if (res.ok) {
+      const json = await res.json();
+      transactions = (json || [])
+        .map(entry => parseFirestoreDoc(entry?.document))
+        .filter(Boolean);
+    } else {
+      console.warn(`[SparksService] getTopSupporters structuredQuery failed (${res.status}), trying collection fallback...`);
+      const fallbackUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/spark_transactions?pageSize=100`;
+      const fallbackRes = await fetch(fallbackUrl);
+      if (fallbackRes.ok) {
+        const fallbackJson = await fallbackRes.json();
+        const docs = (fallbackJson.documents || []).map(doc => parseFirestoreDoc(doc)).filter(Boolean);
+        transactions = docs.filter(tx => (tx.toAddress || tx.to || '').toLowerCase().trim() === cleanAddr);
+      }
+    }
+
+    // Aggregate by fromAddress for tips received
+    const supporterMap = {};
+    for (const tx of transactions) {
+      // Must not be self-tip
+      const sender = (tx.fromAddress || tx.from || '').toLowerCase().trim();
+      if (!sender || sender === cleanAddr) continue;
+
+      // Filter out non-successful or non-tip transactions
+      if (tx.status && tx.status !== 'success' && tx.status !== 'completed') continue;
+      if (tx.type && tx.type !== 'tip') continue;
+
+      const amount = Math.abs(Number(tx.sparksAmount) || 0);
+      if (amount <= 0) continue;
+
+      if (!supporterMap[sender]) {
+        supporterMap[sender] = {
+          address: sender,
+          name: tx.fromName?.trim() || `${sender.slice(0, 6)}...${sender.slice(-4)}`,
+          totalSparks: 0,
+          tipCount: 0,
+          lastTippedAt: Number(tx.timestamp || 0)
+        };
+      }
+
+      supporterMap[sender].totalSparks += amount;
+      supporterMap[sender].tipCount += 1;
+      const txTime = Number(tx.timestamp || 0);
+      if (txTime > supporterMap[sender].lastTippedAt) {
+        supporterMap[sender].lastTippedAt = txTime;
+      }
+      if (tx.fromName && tx.fromName.trim() && (supporterMap[sender].name.includes('...') || !supporterMap[sender].name)) {
+        supporterMap[sender].name = tx.fromName.trim();
+      }
+    }
+
+    // Sort supporters by totalSparks descending, secondary sort by recency
+    const sorted = Object.values(supporterMap)
+      .sort((a, b) => {
+        if (b.totalSparks !== a.totalSparks) return b.totalSparks - a.totalSparks;
+        return b.lastTippedAt - a.lastTippedAt;
+      })
+      .slice(0, 5);
+
+    // Assign rank and tier: Gold (1), Silver (2), Bronze (3), Patron (4, 5)
+    const ranked = sorted.map((supporter, idx) => {
+      let tier = 'Patron';
+      let rankLabel = `#${idx + 1}`;
+      if (idx === 0) {
+        tier = 'Gold';
+        rankLabel = '1st Gold';
+      } else if (idx === 1) {
+        tier = 'Silver';
+        rankLabel = '2nd Silver';
+      } else if (idx === 2) {
+        tier = 'Bronze';
+        rankLabel = '3rd Bronze';
+      }
+
+      return {
+        ...supporter,
+        rank: idx + 1,
+        tier,
+        rankLabel
+      };
+    });
+
+    return ranked;
+  } catch (err) {
+    console.error('[SparksService] Error fetching top supporters:', err.message);
+    return [];
+  }
+};
+
 

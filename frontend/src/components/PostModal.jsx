@@ -16,7 +16,9 @@ import LoadingModal from './LoadingModal';
 import SuccessModal from './SuccessModal';
 import ErrorModal from './ErrorModal';
 import TipModal from './TipModal';
-import { Zap } from 'lucide-react';
+import SparksModal from './SparksModal';
+import { Zap, Sparkles } from 'lucide-react';
+import { tipWithSparks, subscribeToSparks, fetchSparksBalance } from '../services/sparksService';
 
 const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) => {
   const navigate = useNavigate();
@@ -46,6 +48,10 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
   const { getProfile, getDisplayName } = useProfiles(userAddresses);
   
   const [comment, setComment] = useState('');
+  const [superTipAmount, setSuperTipAmount] = useState(0); // 0 | 10 | 25 | 50 | 100
+  const [userSparks, setUserSparks] = useState(0);
+  const [isBuySparksOpen, setIsBuySparksOpen] = useState(false);
+  const [isPostingComment, setIsPostingComment] = useState(false);
   const [tipAmount, setTipAmount] = useState('');
   const [isTipModalOpen, setIsTipModalOpen] = useState(false);
   const [showTipInput, setShowTipInput] = useState(false);
@@ -63,6 +69,53 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
   const [successType, setSuccessType] = useState(""); // "tip" or "report"
   const [modalMessage, setModalMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+
+  // Subscribe to user Sparks balance
+  useEffect(() => {
+    if (account) {
+      fetchSparksBalance(account).then(d => setUserSparks(d.balance)).catch(() => {});
+      const unsub = subscribeToSparks(account, (d) => {
+        setUserSparks(d.balance);
+      });
+      return () => unsub();
+    }
+  }, [account]);
+
+  // Sort comments so paid Super Comments appear pinned at top with highest tip first
+  const sortedComments = useMemo(() => {
+    if (!comments || comments.length === 0) return [];
+    return [...comments].sort((a, b) => {
+      const tipA = Number(a.sparksTip || 0);
+      const tipB = Number(b.sparksTip || 0);
+      if (tipB !== tipA) {
+        return tipB - tipA; // Highest Sparks tip first
+      }
+      const getMs = (c) => {
+        if (!c?.timestamp) return 0;
+        if (c.timestamp instanceof Date) return c.timestamp.getTime();
+        if (typeof c.timestamp.toMillis === 'function') return c.timestamp.toMillis();
+        if (c.timestamp.seconds) return c.timestamp.seconds * 1000;
+        const num = Number(c.timestamp);
+        if (!isNaN(num) && num > 0) return num;
+        const parsed = Date.parse(c.timestamp);
+        if (!isNaN(parsed)) return parsed;
+        return 0;
+      };
+      return getMs(b) - getMs(a);
+    });
+  }, [comments]);
+
+  const formatCommentDate = (ts) => {
+    if (!ts) return 'Just now';
+    if (ts.toDate) return ts.toDate().toLocaleDateString();
+    if (ts instanceof Date) return ts.toLocaleDateString();
+    if (ts.seconds) return new Date(ts.seconds * 1000).toLocaleDateString();
+    const num = Number(ts);
+    if (!isNaN(num) && num > 0) return new Date(num).toLocaleDateString();
+    const parsed = Date.parse(ts);
+    if (!isNaN(parsed)) return new Date(parsed).toLocaleDateString();
+    return 'Just now';
+  };
 
   const getProfileImageUrl = (profileImage) => {
     if (!profileImage) return null;
@@ -92,15 +145,54 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
       connectWallet();
       return;
     }
-    if (!comment.trim() || !post) return;
+    if (!comment.trim() || !post || isPostingComment) return;
     
+    const tipAmt = Number(superTipAmount || 0);
+
+    if (tipAmt > 0) {
+      if (post.author?.toLowerCase() === account?.toLowerCase()) {
+        setErrorMessage('Cannot tip yourself on your own post.');
+        setShowErrorModal(true);
+        return;
+      }
+      if (userSparks < tipAmt) {
+        setErrorMessage(`Insufficient Sparks. You have ${userSparks} Sparks, but need ${tipAmt} Sparks for this Super Comment.`);
+        setIsBuySparksOpen(true);
+        return;
+      }
+    }
+
+    setIsPostingComment(true);
     try {
-      await postComment(comment);
+      let tipResult = null;
+      if (tipAmt > 0) {
+        const senderName = getDisplayName(account) || `${account.slice(0, 6)}...${account.slice(-4)}`;
+        const receiverName = getDisplayName(post.author) || `${post.author.slice(0, 6)}...${post.author.slice(-4)}`;
+
+        tipResult = await tipWithSparks({
+          fromAddress: account,
+          toAddress: post.author,
+          amount: tipAmt,
+          postId: post.id,
+          message: `Super Comment: "${comment.trim().slice(0, 50)}"`,
+          fromName: senderName,
+          toName: receiverName
+        });
+      }
+
+      await postComment(comment, {
+        sparksTip: tipAmt,
+        sparksTxId: tipResult?.txId || null
+      });
+
       setComment('');
+      setSuperTipAmount(0);
     } catch (error) {
       console.error('Error posting comment:', error);
-      setErrorMessage('Failed to post comment. Please try again.');
+      setErrorMessage(error.message || 'Failed to post comment. Please try again.');
       setShowErrorModal(true);
+    } finally {
+      setIsPostingComment(false);
     }
   };
 
@@ -671,46 +763,101 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
 
             {/* Comments */}
             <div className="space-y-3">
-              {comments.length > 0 ? (
-                comments.map((comment) => (
-                  <div key={comment.id} className="flex items-start space-x-3">
-                    <div 
-                      className="w-8 h-8 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center flex-shrink-0 cursor-pointer hover:scale-105 transition-transform overflow-hidden"
-                      onClick={(e) => handleProfileClick(comment.userAddress, e)}
-                    >
-                      {getProfile(comment.userAddress)?.profileImage && (
-                        <img 
-                          src={getProfileImageUrl(getProfile(comment.userAddress).profileImage)} 
-                          alt="Profile" 
-                          className="w-full h-full object-cover" 
-                          onError={(e) => {
-                            e.target.style.display = 'none';
-                            if (e.target.nextElementSibling) e.target.nextElementSibling.style.display = 'flex';
-                          }}
-                        />
-                      )}
-                      <span className={`text-white font-semibold text-xs ${getProfile(comment.userAddress)?.profileImage ? 'hidden' : ''}`}>
-                        {getDisplayName(comment.userAddress)?.slice(0, 2).toUpperCase()}
-                      </span>
-                    </div>
-                    <div className="flex-1">
-                      <p className="text-white text-sm">
-                        <span 
-                          className="font-semibold mr-2 cursor-pointer hover:text-purple-300 transition-colors"
+              {sortedComments.length > 0 ? (
+                sortedComments.map((comment) => {
+                  const isSuperComment = Number(comment.sparksTip || 0) > 0;
+
+                  if (isSuperComment) {
+                    return (
+                      <div 
+                        key={comment.id} 
+                        className="flex items-start space-x-3 p-3 rounded-2xl bg-gradient-to-r from-amber-500/[0.08] via-amber-500/[0.03] to-transparent border border-amber-500/30 shadow-sm shadow-amber-500/5 relative transition-all"
+                      >
+                        <div 
+                          className="w-8 h-8 rounded-full ring-2 ring-amber-400/60 flex items-center justify-center flex-shrink-0 cursor-pointer hover:scale-105 transition-transform overflow-hidden bg-amber-500/10"
                           onClick={(e) => handleProfileClick(comment.userAddress, e)}
                         >
-                          {getDisplayName(comment.userAddress)}
+                          {getProfile(comment.userAddress)?.profileImage && (
+                            <img 
+                              src={getProfileImageUrl(getProfile(comment.userAddress).profileImage)} 
+                              alt="Profile" 
+                              className="w-full h-full object-cover" 
+                              onError={(e) => {
+                                e.target.style.display = 'none';
+                                if (e.target.nextElementSibling) e.target.nextElementSibling.style.display = 'flex';
+                              }}
+                            />
+                          )}
+                          <span className={`text-amber-300 font-bold text-xs ${getProfile(comment.userAddress)?.profileImage ? 'hidden' : ''}`}>
+                            {getDisplayName(comment.userAddress)?.slice(0, 2).toUpperCase()}
+                          </span>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2 mb-0.5">
+                            <span 
+                              className="font-bold text-white text-sm cursor-pointer hover:text-amber-300 transition-colors truncate"
+                              onClick={(e) => handleProfileClick(comment.userAddress, e)}
+                            >
+                              {getDisplayName(comment.userAddress)}
+                            </span>
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0">
+                              <Zap className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
+                              <span>{comment.sparksTip} Sparks Tip</span>
+                            </span>
+                          </div>
+                          <p className="text-zinc-100 text-sm break-words leading-relaxed">
+                            {comment.comment}
+                          </p>
+                          {comment.timestamp && (
+                            <p className="text-zinc-500 text-[10px] mt-1 font-mono">
+                              {formatCommentDate(comment.timestamp)}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div key={comment.id || comment.comment} className="flex items-start space-x-3 p-1">
+                      <div 
+                        className="w-8 h-8 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center flex-shrink-0 cursor-pointer hover:scale-105 transition-transform overflow-hidden"
+                        onClick={(e) => handleProfileClick(comment.userAddress, e)}
+                      >
+                        {getProfile(comment.userAddress)?.profileImage && (
+                          <img 
+                            src={getProfileImageUrl(getProfile(comment.userAddress).profileImage)} 
+                            alt="Profile" 
+                            className="w-full h-full object-cover" 
+                            onError={(e) => {
+                              e.target.style.display = 'none';
+                              if (e.target.nextElementSibling) e.target.nextElementSibling.style.display = 'flex';
+                            }}
+                          />
+                        )}
+                        <span className={`text-white font-semibold text-xs ${getProfile(comment.userAddress)?.profileImage ? 'hidden' : ''}`}>
+                          {getDisplayName(comment.userAddress)?.slice(0, 2).toUpperCase()}
                         </span>
-                        {comment.comment}
-                      </p>
-                      {comment.timestamp && (
-                        <p className="text-gray-400 text-xs mt-1">
-                          {comment.timestamp.toDate ? comment.timestamp.toDate().toLocaleDateString() : 'Just now'}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-white text-sm">
+                          <span 
+                            className="font-semibold mr-2 cursor-pointer hover:text-purple-300 transition-colors"
+                            onClick={(e) => handleProfileClick(comment.userAddress, e)}
+                          >
+                            {getDisplayName(comment.userAddress)}
+                          </span>
+                          {comment.comment}
                         </p>
-                      )}
+                        {comment.timestamp && (
+                          <p className="text-gray-400 text-xs mt-1">
+                            {formatCommentDate(comment.timestamp)}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))
+                  );
+                })
               ) : (
                 <p className="text-gray-400 text-sm">No comments yet. Be the first to comment!</p>
               )}
@@ -786,45 +933,122 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
 
             {/* Add comment - only show if comments are allowed */}
             {post.allowComments !== false ? (
-              <div className="flex items-center space-x-3">
-                <div className="w-8 h-8 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center flex-shrink-0 overflow-hidden">
-                  {getProfile(account)?.profileImage && (
-                    <img 
-                      src={getProfileImageUrl(getProfile(account).profileImage)} 
-                      alt="Your Profile" 
-                      className="w-full h-full object-cover" 
-                      onError={(e) => {
-                        e.target.style.display = 'none';
-                        if (e.target.nextElementSibling) e.target.nextElementSibling.style.display = 'flex';
-                      }}
-                    />
-                  )}
-                  <span className={`text-white font-semibold text-xs ${getProfile(account)?.profileImage ? 'hidden' : ''}`}>
-                    {getDisplayName(account)?.slice(0, 2).toUpperCase()}
-                  </span>
-                </div>
-                <input
-                  type="text"
-                  placeholder="Add a comment..."
-                  value={comment}
-                  onChange={(e) => setComment(e.target.value)}
-                  onKeyPress={(e) => e.key === 'Enter' && handleComment()}
-                  onClick={() => {
-                    if (!isConnected) {
-                      connectWallet();
-                    }
-                  }}
-                  readOnly={!isConnected}
-                  className="flex-1 bg-transparent text-white placeholder-gray-400 text-sm focus:outline-none"
-                />
-                {comment.trim() && (
-                  <button 
-                    onClick={handleComment}
-                    className="text-blue-400 font-semibold text-sm hover:text-blue-300 transition-colors"
-                  >
-                    Post
-                  </button>
+              <div className="space-y-2">
+                {/* Super Comment Tip Toggle Bar - only for non-authors */}
+                {post.author?.toLowerCase() !== account?.toLowerCase() && (
+                  <div className="flex items-center justify-between gap-2 px-1">
+                    <div className="flex items-center gap-1 overflow-x-auto pb-0.5 scrollbar-none">
+                      <span className="text-[11px] font-semibold text-zinc-400 flex items-center gap-1 shrink-0 mr-0.5">
+                        <Zap className="w-3 h-3 text-amber-400 fill-amber-400" />
+                        <span>Super Comment:</span>
+                      </span>
+                      {[
+                        { label: 'Off', val: 0 },
+                        { label: '+10', val: 10 },
+                        { label: '+25', val: 25 },
+                        { label: '+50', val: 50 },
+                        { label: '+100', val: 100 }
+                      ].map(opt => {
+                        const isActive = superTipAmount === opt.val;
+                        return (
+                          <button
+                            key={opt.val}
+                            type="button"
+                            onClick={() => {
+                              if (!isConnected) {
+                                connectWallet();
+                                return;
+                              }
+                              if (opt.val > 0 && userSparks < opt.val) {
+                                setIsBuySparksOpen(true);
+                              }
+                              setSuperTipAmount(opt.val);
+                            }}
+                            className={`px-2 py-0.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                              isActive
+                                ? 'bg-amber-500 text-black shadow-sm shadow-amber-500/20'
+                                : 'bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 border border-zinc-700/50'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {isConnected && (
+                      <button
+                        type="button"
+                        onClick={() => setIsBuySparksOpen(true)}
+                        className="flex items-center gap-1 text-[11px] font-mono text-zinc-400 hover:text-amber-400 transition-colors cursor-pointer shrink-0"
+                        title="Buy or manage Sparks"
+                      >
+                        <span>{userSparks}</span>
+                        <Zap className="w-3 h-3 text-amber-400 fill-amber-400" />
+                      </button>
+                    )}
+                  </div>
                 )}
+
+                {/* Input row */}
+                <div className={`flex items-center space-x-3 p-2 rounded-2xl transition-all ${
+                  superTipAmount > 0 
+                    ? 'bg-amber-500/[0.06] border border-amber-500/40 shadow-sm shadow-amber-500/10' 
+                    : 'bg-zinc-950/60 border border-zinc-800'
+                }`}>
+                  <div className="w-8 h-8 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center flex-shrink-0 overflow-hidden">
+                    {getProfile(account)?.profileImage && (
+                      <img 
+                        src={getProfileImageUrl(getProfile(account).profileImage)} 
+                        alt="Your Profile" 
+                        className="w-full h-full object-cover" 
+                        onError={(e) => {
+                          e.target.style.display = 'none';
+                          if (e.target.nextElementSibling) e.target.nextElementSibling.style.display = 'flex';
+                        }}
+                      />
+                    )}
+                    <span className={`text-white font-semibold text-xs ${getProfile(account)?.profileImage ? 'hidden' : ''}`}>
+                      {getDisplayName(account)?.slice(0, 2).toUpperCase()}
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    placeholder={superTipAmount > 0 ? `Add a Super Comment (+${superTipAmount} Sparks)...` : "Add a comment..."}
+                    value={comment}
+                    onChange={(e) => setComment(e.target.value)}
+                    onKeyPress={(e) => e.key === 'Enter' && handleComment()}
+                    onClick={() => {
+                      if (!isConnected) {
+                        connectWallet();
+                      }
+                    }}
+                    readOnly={!isConnected}
+                    className="flex-1 bg-transparent text-white placeholder-zinc-500 text-sm focus:outline-none"
+                  />
+                  {comment.trim() && (
+                    <button 
+                      onClick={handleComment}
+                      disabled={isPostingComment}
+                      className={`px-3 py-1 rounded-xl text-xs font-bold transition-all flex items-center gap-1 cursor-pointer disabled:opacity-50 ${
+                        superTipAmount > 0 
+                          ? 'bg-amber-500 hover:bg-amber-400 text-black shadow-sm shadow-amber-500/20' 
+                          : 'bg-blue-500 hover:bg-blue-400 text-white'
+                      }`}
+                    >
+                      {isPostingComment ? (
+                        <span>Posting...</span>
+                      ) : superTipAmount > 0 ? (
+                        <>
+                          <Zap className="w-3 h-3 fill-black text-black" />
+                          <span>Tip {superTipAmount} & Post</span>
+                        </>
+                      ) : (
+                        <span>Post</span>
+                      )}
+                    </button>
+                  )}
+                </div>
               </div>
             ) : (
               <div className="text-center py-4 border-t border-gray-700">
@@ -1001,6 +1225,17 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
         recipientAddress={post?.author}
         recipientName={getDisplayName(post?.author)}
         postId={post?.id}
+      />
+
+      {/* Sparks Purchase / Top-up Modal */}
+      <SparksModal
+        isOpen={isBuySparksOpen}
+        onClose={() => setIsBuySparksOpen(false)}
+        userAddress={account}
+        currentSparks={userSparks}
+        onSparksUpdated={(newBal) => {
+          setUserSparks(newBal);
+        }}
       />
     </div>
   );

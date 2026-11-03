@@ -7,10 +7,35 @@ import {
   claimWelcomeSparks,
   tipCreatorWithSparks,
   requestWithdrawalToUpi,
-  getUserSparksTransactions
+  getUserSparksTransactions,
+  getTopSupporters
 } from '../services/sparksService.js';
 
 const router = express.Router();
+
+/**
+ * GET /api/sparks/top-supporters/:creatorAddress
+ * Query Firestore spark_transactions for tips received by toAddress == creatorAddress
+ * Returns top 3 to 5 supporters with rank (Gold, Silver, Bronze)
+ */
+router.get('/top-supporters/:creatorAddress', async (req, res) => {
+  try {
+    const { creatorAddress } = req.params;
+    if (!creatorAddress) {
+      return res.status(400).json({ error: 'creatorAddress is required' });
+    }
+
+    const supporters = await getTopSupporters(creatorAddress);
+    res.status(200).json({
+      success: true,
+      creatorAddress: creatorAddress.toLowerCase(),
+      supporters
+    });
+  } catch (err) {
+    console.error('[Sparks Route] Error getting top supporters:', err);
+    res.status(500).json({ error: 'Failed to fetch top supporters: ' + err.message });
+  }
+});
 
 /**
  * GET /api/sparks/transactions/:address

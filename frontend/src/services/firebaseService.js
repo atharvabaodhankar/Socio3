@@ -159,7 +159,7 @@ export const getPostLikeCount = async (postId) => {
 };
 
 // Comment functions
-export const addComment = async (postId, userAddress, comment) => {
+export const addComment = async (postId, userAddress, comment, extraData = {}) => {
   if (!isFirebaseConfigured()) {
     console.warn('Firebase not configured, skipping comment');
     return;
@@ -169,11 +169,13 @@ export const addComment = async (postId, userAddress, comment) => {
     // Convert postId to string to ensure Firebase compatibility
     const postIdStr = String(postId);
     
-    await addDoc(collection(db, COMMENTS_COLLECTION), {
+    const docRef = await addDoc(collection(db, COMMENTS_COLLECTION), {
       postId: postIdStr,
       userAddress: userAddress.toLowerCase(),
       comment,
-      timestamp: serverTimestamp()
+      timestamp: serverTimestamp(),
+      sparksTip: Number(extraData?.sparksTip || 0),
+      ...extraData
     });
 
     // Update post stats
@@ -193,6 +195,7 @@ export const addComment = async (postId, userAddress, comment) => {
     }
 
     console.log(`[Firebase] Added comment to post ${postIdStr}`);
+    return docRef.id;
   } catch (error) {
     console.error('Error adding comment:', error);
     throw error;

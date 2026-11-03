@@ -43,6 +43,7 @@ import ConnectWalletButton from "../components/ConnectWalletButton";
 import SparksModal from "../components/SparksModal";
 import UpiQrModal from "../components/UpiQrModal";
 import WithdrawModal from "../components/WithdrawModal";
+import PayoutReceiptModal from "../components/PayoutReceiptModal";
 
 const Wallet = () => {
   const navigate = useNavigate();
@@ -89,6 +90,7 @@ const Wallet = () => {
   const [isSparksModalOpen, setIsSparksModalOpen] = useState(false);
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
   const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
+  const [selectedReceiptTx, setSelectedReceiptTx] = useState(null);
   const [claimingWelcome, setClaimingWelcome] = useState(false);
   const [welcomeMessage, setWelcomeMessage] = useState(null);
   const [activityTab, setActivityTab] = useState('sparks'); // 'sparks' | 'pol'
@@ -685,7 +687,7 @@ const Wallet = () => {
               <div className="space-y-2">
                 {sparksTransactions.map((tx, idx) => {
                   const isTip = tx.type === 'tip';
-                  const isWithdrawal = tx.type === 'withdrawal';
+                  const isWithdrawal = tx.type === 'withdrawal' || tx.type === 'upi_withdrawal' || tx.type === 'withdraw';
                   const isPositive = isTip
                     ? (tx.toAddress?.toLowerCase() === account?.toLowerCase())
                     : isWithdrawal
@@ -713,14 +715,29 @@ const Wallet = () => {
 
                   return (
                     <div
-                      key={tx.txnid || idx}
-                      className="flex items-center justify-between p-3 rounded-2xl bg-zinc-950/60 border border-zinc-800/60 hover:border-zinc-700 transition-colors"
+                      key={tx.txnid || tx.withdrawId || `tx-${idx}`}
+                      role={isWithdrawal ? "button" : undefined}
+                      tabIndex={isWithdrawal ? 0 : undefined}
+                      onKeyDown={(e) => {
+                        if (isWithdrawal && (e.key === 'Enter' || e.key === ' ')) {
+                          e.preventDefault();
+                          setSelectedReceiptTx(tx);
+                        }
+                      }}
+                      onClick={() => {
+                        if (isWithdrawal) {
+                          setSelectedReceiptTx(tx);
+                        }
+                      }}
+                      className={`flex items-center justify-between p-3 rounded-2xl bg-zinc-950/60 border border-zinc-800/60 hover:border-zinc-700 transition-all ${
+                        isWithdrawal ? 'cursor-pointer hover:bg-zinc-900/70 hover:border-blue-500/30 group' : ''
+                      }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-xs shrink-0 ${
                           tx.type === 'payu_purchase' || tx.type === 'payu_upi' || tx.type === 'payu_sandbox_simulation' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' :
                           tx.type === 'welcome_gift' ? 'bg-amber-500/10 text-amber-300 border border-amber-500/20' :
-                          isWithdrawal ? 'bg-blue-500/10 text-blue-400 border border-blue-500/20' :
+                          isWithdrawal ? 'bg-blue-500/10 text-blue-400 border border-blue-500/20 group-hover:bg-blue-500/20' :
                           isPositive ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 
                           'bg-zinc-800 text-zinc-300 border border-zinc-700/60'
                         }`}>
@@ -731,16 +748,22 @@ const Wallet = () => {
                            <ArrowUpRight className="w-4 h-4" />}
                         </div>
                         <div className="min-w-0">
-                          <div className="font-semibold text-white text-xs truncate">
-                            {tx.description || defaultDescription()}
+                          <div className="font-semibold text-white text-xs truncate flex items-center gap-2">
+                            <span>{tx.description || defaultDescription()}</span>
+                            {isWithdrawal && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-sans font-medium px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 group-hover:bg-blue-500/20 transition-colors">
+                                <Receipt className="w-2.5 h-2.5" />
+                                <span>Receipt</span>
+                              </span>
+                            )}
                           </div>
                           <div className="text-[11px] text-zinc-500 font-mono mt-0.5">
                             {tx.timestamp ? formatRelativeTime(Math.floor(Number(tx.timestamp) / 1000)) : 'Recent'}
                             {tx.status && (
                               <span className={`ml-2 px-1.5 py-0.2 rounded text-[10px] uppercase font-bold ${
-                                tx.status === 'success' ? 'text-emerald-400 bg-emerald-500/10' : 'text-amber-400 bg-amber-500/10'
+                                tx.status === 'success' || tx.status === 'completed' ? 'text-emerald-400 bg-emerald-500/10' : 'text-amber-400 bg-amber-500/10'
                               }`}>
-                                {tx.status}
+                                {tx.status === 'completed' ? 'COMPLETED' : tx.status}
                               </span>
                             )}
                           </div>
@@ -856,6 +879,12 @@ const Wallet = () => {
           setSparksData(prev => ({ ...prev, balance: newBal }));
           fetchSparks();
         }}
+      />
+
+      <PayoutReceiptModal
+        isOpen={Boolean(selectedReceiptTx)}
+        onClose={() => setSelectedReceiptTx(null)}
+        transaction={selectedReceiptTx}
       />
     </div>
   );

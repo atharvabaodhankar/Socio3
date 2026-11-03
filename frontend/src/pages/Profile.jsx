@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { QrCode, Zap, Coins } from 'lucide-react';
+import { QrCode, Zap, Coins, Crown, Trophy, Medal, Award, Sparkles, ChevronRight } from 'lucide-react';
 import { useWeb3 } from '../context/Web3Context';
 import { usePosts } from '../hooks/usePosts';
 import { useContracts } from '../hooks/useContracts';
 import { useFollow } from '../hooks/useFollow';
+import { useProfiles } from '../hooks/useProfiles';
 import PostModal from '../components/PostModal';
 import EditProfileModal from '../components/EditProfileModal';
 import TipModal from '../components/TipModal';
@@ -17,7 +18,7 @@ import { createUserMapping } from '../services/userMappingService';
 import { useLikedPosts } from '../hooks/useLikedPosts';
 import { useSavedPosts } from '../hooks/useSavedPosts';
 import { createOrGetChat } from '../services/firebaseService';
-import { fetchSparksBalance, subscribeToSparks } from '../services/sparksService';
+import { fetchSparksBalance, subscribeToSparks, fetchTopSupporters } from '../services/sparksService';
 import UserListModal from '../components/UserListModal';
 import ConnectWalletButton from '../components/ConnectWalletButton';
 import { 
@@ -65,6 +66,37 @@ const Profile = () => {
       });
       return () => unsub();
     }
+  }, [profileAddress]);
+
+  // Top Supporters Leaderboard State
+  const [topSupporters, setTopSupporters] = useState([]);
+  const [supportersLoading, setSupportersLoading] = useState(false);
+
+  const loadTopSupporters = async () => {
+    if (!profileAddress) return;
+    try {
+      setSupportersLoading(true);
+      const supporters = await fetchTopSupporters(profileAddress);
+      setTopSupporters(supporters);
+    } catch (err) {
+      console.warn('[Profile] Error loading top supporters:', err);
+    } finally {
+      setSupportersLoading(false);
+    }
+  };
+
+  // Resolve Web3 display names for top supporters
+  const supporterAddresses = useMemo(() => topSupporters.map(s => s.address), [topSupporters]);
+  const { getDisplayName: getSupporterDisplayName } = useProfiles(supporterAddresses);
+
+  useEffect(() => {
+    if (!profileAddress) return;
+    loadTopSupporters();
+    const handleUpdate = () => {
+      loadTopSupporters();
+    };
+    window.addEventListener('socio3:sparks_updated', handleUpdate);
+    return () => window.removeEventListener('socio3:sparks_updated', handleUpdate);
   }, [profileAddress]);
 
   const [userProfile, setUserProfile] = useState(null);
@@ -498,6 +530,153 @@ const Profile = () => {
                 )}
               </div>
             )}
+
+            {/* Top Patrons / Top Supporters Horizontal Badges Section */}
+            <div className="mb-6 p-4 rounded-2xl bg-[#0c0c0e]/80 border border-white/10 backdrop-blur-sm">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <Crown className="w-4 h-4 text-amber-400" />
+                  <span className="text-xs font-bold uppercase tracking-wider text-zinc-300">
+                    Top Supporters
+                  </span>
+                  {topSupporters.length > 0 && (
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20 font-bold">
+                      {topSupporters.length}
+                    </span>
+                  )}
+                </div>
+                {!isOwnProfile ? (
+                  <button
+                    onClick={() => {
+                      if (!isConnected) {
+                        connectWallet();
+                        return;
+                      }
+                      setIsTipModalOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-400 hover:text-amber-300 transition-colors cursor-pointer"
+                  >
+                    <Zap className="w-3 h-3 fill-amber-400" />
+                    <span>Tip Creator</span>
+                  </button>
+                ) : (
+                  <span className="text-[11px] text-zinc-500 font-medium font-sans">
+                    Sparks Leaderboard
+                  </span>
+                )}
+              </div>
+
+              {supportersLoading ? (
+                <div className="flex items-center gap-2.5 overflow-x-auto pb-1 scrollbar-none">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="h-12 w-44 rounded-xl bg-white/5 border border-white/5 animate-pulse shrink-0" />
+                  ))}
+                </div>
+              ) : topSupporters.length > 0 ? (
+                <div className="flex items-center gap-2.5 overflow-x-auto pb-1 scrollbar-none">
+                  {topSupporters.map((supporter) => {
+                    const isGold = supporter.rank === 1;
+                    const isSilver = supporter.rank === 2;
+                    const isBronze = supporter.rank === 3;
+                    const supporterName = (supporter.name && !supporter.name.includes('...'))
+                      ? supporter.name
+                      : (getSupporterDisplayName(supporter.address) || supporter.name);
+
+                    return (
+                      <div
+                        key={supporter.address}
+                        onClick={() => navigate(`/profile/${supporter.address}`)}
+                        className={`group relative flex items-center gap-2.5 px-3 py-2 rounded-xl transition-all cursor-pointer shrink-0 border ${
+                          isGold
+                            ? 'bg-gradient-to-r from-amber-500/15 via-amber-500/5 to-transparent border-amber-500/30 hover:border-amber-400 shadow-sm shadow-amber-500/5'
+                            : isSilver
+                            ? 'bg-gradient-to-r from-zinc-300/15 via-zinc-400/5 to-transparent border-zinc-400/30 hover:border-zinc-300'
+                            : isBronze
+                            ? 'bg-gradient-to-r from-amber-700/15 via-amber-800/5 to-transparent border-amber-700/30 hover:border-amber-600'
+                            : 'bg-zinc-900/60 border-zinc-800 hover:border-zinc-700'
+                        }`}
+                        title={`Tipped ${supporter.totalSparks} Sparks • Click to view profile`}
+                      >
+                        {/* Rank Badge */}
+                        <div
+                          className={`w-6 h-6 rounded-lg flex items-center justify-center text-[10px] font-black shrink-0 ${
+                            isGold
+                              ? 'bg-amber-400 text-black shadow-sm shadow-amber-400/30'
+                              : isSilver
+                              ? 'bg-zinc-300 text-black'
+                              : isBronze
+                              ? 'bg-amber-700 text-white'
+                              : 'bg-zinc-800 text-zinc-400'
+                          }`}
+                        >
+                          {isGold ? (
+                            <Trophy className="w-3.5 h-3.5" />
+                          ) : isSilver ? (
+                            <Medal className="w-3.5 h-3.5" />
+                          ) : isBronze ? (
+                            <Medal className="w-3.5 h-3.5" />
+                          ) : (
+                            `#${supporter.rank}`
+                          )}
+                        </div>
+
+                        {/* Supporter Details */}
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-bold text-white group-hover:text-amber-300 transition-colors truncate max-w-[95px]">
+                              {supporterName}
+                            </span>
+                            <span
+                              className={`text-[9px] px-1 py-0.2 rounded font-extrabold uppercase tracking-tight ${
+                                isGold
+                                  ? 'text-amber-400 bg-amber-400/10'
+                                  : isSilver
+                                  ? 'text-zinc-300 bg-zinc-400/10'
+                                  : isBronze
+                                  ? 'text-amber-500 bg-amber-700/10'
+                                  : 'text-zinc-500 bg-zinc-800'
+                              }`}
+                            >
+                              {supporter.tier}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1 font-mono text-[11px] font-bold text-amber-400 mt-0.5">
+                            <Zap className="w-2.5 h-2.5 fill-amber-400" />
+                            <span>{supporter.totalSparks} Sparks</span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-xl bg-zinc-950/40 border border-white/5">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-zinc-500 shrink-0" />
+                    <span className="text-xs text-zinc-400">
+                      {isOwnProfile
+                        ? 'No Sparks tips received yet. Create posts and share your profile to earn Sparks from top patrons!'
+                        : 'No Sparks tips yet. Be the first to tip and claim the #1 Gold Patron spot!'}
+                    </span>
+                  </div>
+                  {!isOwnProfile && (
+                    <button
+                      onClick={() => {
+                        if (!isConnected) {
+                          connectWallet();
+                          return;
+                        }
+                        setIsTipModalOpen(true);
+                      }}
+                      className="px-3 py-1 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/20 rounded-lg text-xs font-bold transition-colors shrink-0 cursor-pointer flex items-center gap-1"
+                    >
+                      <Zap className="w-3 h-3 fill-amber-400 text-amber-400" />
+                      <span>Tip Sparks</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
 
             {/* Action Buttons */}
             <div className="grid grid-cols-2 gap-3 md:flex md:justify-start md:space-x-4">

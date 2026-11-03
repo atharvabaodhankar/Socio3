@@ -47,6 +47,26 @@ const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
 
   const { getProfile, getDisplayName } = useProfiles(userAddresses);
 
+  // Sort comments so paid Super Comments appear pinned at top with highest tip first
+  const sortedComments = useMemo(() => {
+    if (!comments || comments.length === 0) return [];
+    return [...comments].sort((a, b) => {
+      const tipA = Number(a.sparksTip || 0);
+      const tipB = Number(b.sparksTip || 0);
+      if (tipB !== tipA) return tipB - tipA;
+      const getMs = (c) => {
+        if (!c?.timestamp) return 0;
+        if (c.timestamp instanceof Date) return c.timestamp.getTime();
+        if (typeof c.timestamp.toMillis === 'function') return c.timestamp.toMillis();
+        if (c.timestamp.seconds) return c.timestamp.seconds * 1000;
+        const num = Number(c.timestamp);
+        if (!isNaN(num) && num > 0) return num;
+        return 0;
+      };
+      return getMs(b) - getMs(a);
+    });
+  }, [comments]);
+
   const [showComments, setShowComments] = useState(false);
   const [comment, setComment] = useState("");
   const [showLikeAnimation, setShowLikeAnimation] = useState(false);
@@ -630,44 +650,66 @@ const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
         {/* Comments section */}
         {showComments && (
           <div className="space-y-2 mb-4">
-            {comments.map((comment) => (
-              <div key={comment.id} className="flex items-start space-x-2">
-                <div
-                  className="w-6 h-6 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center flex-shrink-0 cursor-pointer hover:scale-105 transition-transform overflow-hidden"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    navigate(`/profile/${comment.userAddress}`);
-                  }}
+            {sortedComments.map((comment) => {
+              const isSuper = Number(comment.sparksTip || 0) > 0;
+              return (
+                <div 
+                  key={comment.id || comment.comment} 
+                  className={`flex items-start space-x-2 p-1.5 rounded-xl transition-all ${
+                    isSuper 
+                      ? 'bg-amber-500/[0.08] border border-amber-500/25' 
+                      : ''
+                  }`}
                 >
-                  {getProfile(comment.userAddress)?.profileImage && (
-                    <img 
-                      src={getProfileImageUrl(getProfile(comment.userAddress).profileImage)} 
-                      alt="Profile" 
-                      className="w-full h-full object-cover" 
-                      onError={(e) => {
-                        e.target.style.display = 'none';
-                        if (e.target.nextElementSibling) e.target.nextElementSibling.style.display = 'flex';
-                      }}
-                    />
-                  )}
-                  <span className={`text-white font-semibold text-[10px] ${getProfile(comment.userAddress)?.profileImage ? 'hidden' : ''}`}>
-                    {getDisplayName(comment.userAddress)?.slice(0, 2).toUpperCase()}
-                  </span>
-                </div>
-                <p className="text-sm text-white">
-                  <span
-                    className="font-semibold mr-2 cursor-pointer hover:text-white/80 transition-colors"
+                  <div
+                    className={`w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 cursor-pointer hover:scale-105 transition-transform overflow-hidden ${
+                      isSuper 
+                        ? 'ring-1 ring-amber-400 bg-amber-500/20' 
+                        : 'bg-gradient-to-br from-purple-500 to-pink-500'
+                    }`}
                     onClick={(e) => {
                       e.stopPropagation();
                       navigate(`/profile/${comment.userAddress}`);
                     }}
                   >
-                    {getDisplayName(comment.userAddress)}
-                  </span>
-                  {comment.comment}
-                </p>
-              </div>
-            ))}
+                    {getProfile(comment.userAddress)?.profileImage && (
+                      <img 
+                        src={getProfileImageUrl(getProfile(comment.userAddress).profileImage)} 
+                        alt="Profile" 
+                        className="w-full h-full object-cover" 
+                        onError={(e) => {
+                          e.target.style.display = 'none';
+                          if (e.target.nextElementSibling) e.target.nextElementSibling.style.display = 'flex';
+                        }}
+                      />
+                    )}
+                    <span className={`text-white font-semibold text-[10px] ${getProfile(comment.userAddress)?.profileImage ? 'hidden' : ''}`}>
+                      {getDisplayName(comment.userAddress)?.slice(0, 2).toUpperCase()}
+                    </span>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm text-white">
+                      <span
+                        className="font-semibold mr-2 cursor-pointer hover:text-white/80 transition-colors"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigate(`/profile/${comment.userAddress}`);
+                        }}
+                      >
+                        {getDisplayName(comment.userAddress)}
+                      </span>
+                      {isSuper && (
+                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 mr-1.5 align-middle">
+                          <Zap className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
+                          <span>{comment.sparksTip} Sparks Tip</span>
+                        </span>
+                      )}
+                      <span>{comment.comment}</span>
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
 

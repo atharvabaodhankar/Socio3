@@ -110,11 +110,11 @@ export const useSocialInteractions = (postId) => {
     }
   };
 
-  const postComment = async (text) => {
+  const postComment = async (text, extraData = {}) => {
     if (!isConnected || !account || !postId || !text.trim()) return;
     
     try {
-      const commentId = await addComment(postId, account, text);
+      const commentId = await addComment(postId, account, text, extraData);
       // Log interaction on backend
       logInteraction(account, postId, 'comment');
       return commentId;

@@ -277,3 +277,20 @@ export const fetchSparksTransactions = async (userAddress) => {
     return [];
   }
 };
+
+/**
+ * Fetch Top Supporters / Patrons for a creator from backend
+ */
+export const fetchTopSupporters = async (creatorAddress) => {
+  if (!creatorAddress) return [];
+  try {
+    const res = await fetch(`${SERVER_URL}/api/sparks/top-supporters/${creatorAddress.toLowerCase()}`);
+    if (!res.ok) return [];
+    const data = await res.json();
+    return data.supporters || [];
+  } catch (err) {
+    console.warn('[SparksService] fetchTopSupporters error:', err.message);
+    return [];
+  }
+};
+
