@@ -1,7 +1,10 @@
 import { Tabs, router } from 'expo-router';
-import { TouchableOpacity, StyleSheet, View } from 'react-native';
-import { Home, Compass, PlusSquare, Search, User, Wallet } from 'lucide-react-native';
+import { TouchableOpacity, StyleSheet, View, Text } from 'react-native';
+import { Home, Compass, PlusSquare, Search, User, Zap } from 'lucide-react-native';
 import { Palette } from '@/theme/colors';
+import { Typography } from '@/theme/typography';
+import { FontFamily } from '@/theme/fonts';
+import { Spacing, Radii } from '@/theme/spacing';
 
 export default function TabLayout() {
   return (
@@ -14,21 +17,24 @@ export default function TabLayout() {
         },
         headerTintColor: Palette.textPrimary,
         headerTitleStyle: {
-          fontWeight: '700',
+          fontFamily: FontFamily.headingBold,
+          fontSize: 18,
+          letterSpacing: -0.3,
         },
         headerShadowVisible: false,
         tabBarStyle: styles.tabBar,
-        tabBarActiveTintColor: Palette.tabActive,
+        tabBarActiveTintColor: '#ffffff',
         tabBarInactiveTintColor: Palette.tabInactive,
         tabBarShowLabel: true,
         tabBarLabelStyle: styles.tabBarLabel,
         headerRight: () => (
           <TouchableOpacity
-            style={styles.walletButton}
+            style={styles.sparksPill}
             onPress={() => router.push('/wallet')}
             activeOpacity={0.7}
           >
-            <Wallet size={20} color={Palette.textPrimary} />
+            <Zap size={14} color={Palette.accentGold} fill={Palette.accentGold} />
+            <Text style={styles.sparksPillText}>50</Text>
           </TouchableOpacity>
         ),
       }}
@@ -38,7 +44,7 @@ export default function TabLayout() {
         options={{
           title: 'Home',
           headerTitle: 'Socio3',
-          tabBarIcon: ({ color, size }) => <Home size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <Home size={22} color={color} />,
         }}
       />
       <Tabs.Screen
@@ -46,15 +52,15 @@ export default function TabLayout() {
         options={{
           title: 'Explore',
           headerTitle: 'Explore Socio3',
-          tabBarIcon: ({ color, size }) => <Compass size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <Compass size={22} color={color} />,
         }}
       />
       <Tabs.Screen
         name="upload"
         options={{
           title: 'Create',
-          headerTitle: 'New Post',
-          tabBarIcon: ({ color, size }) => <PlusSquare size={size} color={color} />,
+          headerTitle: 'Create Post',
+          tabBarIcon: ({ color, size }) => <PlusSquare size={22} color={color} />,
         }}
       />
       <Tabs.Screen
@@ -62,15 +68,15 @@ export default function TabLayout() {
         options={{
           title: 'Search',
           headerTitle: 'Search',
-          tabBarIcon: ({ color, size }) => <Search size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <Search size={22} color={color} />,
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
           title: 'Profile',
-          headerTitle: 'My Profile',
-          tabBarIcon: ({ color, size }) => <User size={size} color={color} />,
+          headerTitle: 'Profile',
+          tabBarIcon: ({ color, size }) => <User size={22} color={color} />,
         }}
       />
     </Tabs>
@@ -82,17 +88,30 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.tabBarBackground,
     borderTopWidth: 1,
     borderTopColor: Palette.tabBarBorder,
-    height: 60,
+    height: 62,
     paddingBottom: 8,
     paddingTop: 8,
   },
   tabBarLabel: {
+    fontFamily: FontFamily.bodyMedium,
     fontSize: 11,
-    fontWeight: '500',
+    marginTop: 2,
   },
-  walletButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+  sparksPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(245, 158, 11, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.3)',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 5,
+    borderRadius: Radii.full,
+    marginRight: Spacing.lg,
+  },
+  sparksPillText: {
+    color: Palette.accentGold,
+    fontFamily: FontFamily.bodyBold,
+    fontSize: Typography.sizes.xs,
   },
 });
-

@@ -1,80 +1,254 @@
-import React from 'react';
-import { View, Text, StyleSheet, TextInput, ScrollView } from 'react-native';
-import { ScreenContainer, Card } from '@/components/common';
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  ActivityIndicator,
+} from 'react-native';
+import { router } from 'expo-router';
+import { useSearch, SearchTab } from '@/hooks/useSearch';
+import { SearchBar, Avatar, AppCard, SecondaryButton, PostCard, EmptyState, Badge, Toast } from '@/components/ui';
 import { Palette } from '@/theme/colors';
 import { Typography } from '@/theme/typography';
 import { Spacing, Radii } from '@/theme/spacing';
-import { Search as SearchIcon } from 'lucide-react-native';
+import { FontFamily } from '@/theme/fonts';
+import { formatAddress } from '@/utils/formatting';
+import { User, Image as ImageIcon } from 'lucide-react-native';
+
+const POPULAR_TAGS = ['#web3', '#crypto', '#amoy', '#polygon', '#erc4337', '#sparks'];
 
 export default function SearchScreen() {
+  const { query, setQuery, activeTab, setActiveTab, userResults, postResults, loading, clearSearch } = useSearch();
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
   return (
-    <ScreenContainer noPadding>
-      <View style={styles.searchBarContainer}>
-        <View style={styles.searchBar}>
-          <SearchIcon size={18} color={Palette.textMuted} />
-          <TextInput
-            placeholder="Search creators, hashtags, or posts..."
-            placeholderTextColor={Palette.textMuted}
-            style={styles.searchInput}
-            editable={false}
-          />
+    <View style={styles.screen}>
+      <View style={styles.searchBarWrapper}>
+        <SearchBar
+          value={query}
+          onChangeText={setQuery}
+          onClear={clearSearch}
+          placeholder="Search creators, hashtags, or posts..."
+        />
+
+        {/* Tab switch */}
+        <View style={styles.tabSwitch}>
+          <TouchableOpacity
+            style={[styles.tabButton, activeTab === 'users' && styles.tabButtonActive]}
+            onPress={() => setActiveTab('users')}
+          >
+            <User size={14} color={activeTab === 'users' ? '#000000' : Palette.textSecondary} />
+            <Text style={[styles.tabButtonText, activeTab === 'users' && styles.tabButtonTextActive]}>
+              Creators
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.tabButton, activeTab === 'posts' && styles.tabButtonActive]}
+            onPress={() => setActiveTab('posts')}
+          >
+            <ImageIcon size={14} color={activeTab === 'posts' ? '#000000' : Palette.textSecondary} />
+            <Text style={[styles.tabButtonText, activeTab === 'posts' && styles.tabButtonTextActive]}>
+              Posts
+            </Text>
+          </TouchableOpacity>
         </View>
       </View>
 
       <ScrollView contentContainerStyle={styles.container}>
-        <Card style={styles.emptyCard}>
-          <Text style={styles.emptyTitle}>Search Socio3</Text>
-          <Text style={styles.emptySubtitle}>
-            Full text search powered by backend Firestore indices and The Graph.
-          </Text>
-        </Card>
+        {/* Loading state */}
+        {loading ? (
+          <View style={styles.loadingBox}>
+            <ActivityIndicator size="small" color={Palette.primaryStart} />
+            <Text style={styles.loadingText}>Searching Socio3...</Text>
+          </View>
+        ) : !query.trim() ? (
+          /* Search Suggestions & Trending Tags */
+          <View style={styles.suggestionsContainer}>
+            <Text style={styles.sectionTitle}>Popular Topics</Text>
+            <View style={styles.tagsWrap}>
+              {POPULAR_TAGS.map((tag) => (
+                <TouchableOpacity
+                  key={tag}
+                  onPress={() => setQuery(tag)}
+                  activeOpacity={0.7}
+                >
+                  <Badge label={tag} variant="subtle" style={styles.tagBadge} />
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        ) : activeTab === 'users' ? (
+          /* User Results */
+          userResults.length > 0 ? (
+            userResults.map((user) => (
+              <AppCard
+                key={user.address}
+                style={styles.userCard}
+                onPress={() => router.push({ pathname: '/profile', params: { address: user.address } })}
+              >
+                <Avatar
+                  name={user.displayName || user.username}
+                  imageUrl={user.avatarUrl}
+                  size="md"
+                />
+                <View style={styles.userInfo}>
+                  <Text style={styles.displayName}>{user.displayName || user.username}</Text>
+                  <Text style={styles.handle}>@{user.username}</Text>
+                  <Text style={styles.address}>{formatAddress(user.address)}</Text>
+                </View>
+                <SecondaryButton
+                  title="View"
+                  size="sm"
+                  onPress={() => router.push({ pathname: '/profile', params: { address: user.address } })}
+                />
+              </AppCard>
+            ))
+          ) : (
+            <EmptyState
+              title="No Creators Found"
+              description={`We couldn't find any creator matching "${query}".`}
+            />
+          )
+        ) : (
+          /* Post Results */
+          postResults.length > 0 ? (
+            postResults.map((post) => (
+              <PostCard
+                key={post.id}
+                post={{
+                  id: post.id,
+                  author: post.author,
+                  caption: post.caption,
+                  imageUrl: post.imageUrl,
+                  timestamp: post.timestamp,
+                  likesCount: post.likesCount,
+                  commentsCount: post.commentsCount,
+                }}
+                onPress={() => router.push(`/post/${post.id}`)}
+                onShare={() => setToastMessage('Post link copied to clipboard')}
+              />
+            ))
+          ) : (
+            <EmptyState
+              title="No Posts Found"
+              description={`No posts matched your search for "${query}".`}
+            />
+          )
+        )}
       </ScrollView>
-    </ScreenContainer>
+
+      <Toast
+        visible={Boolean(toastMessage)}
+        message={toastMessage || ''}
+        type="info"
+        onDismiss={() => setToastMessage(null)}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  searchBarContainer: {
+  screen: {
+    flex: 1,
+    backgroundColor: Palette.background,
+  },
+  searchBarWrapper: {
     paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: Palette.borderSubtle,
+    backgroundColor: Palette.background,
   },
-  searchBar: {
+  tabSwitch: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    marginTop: Spacing.sm,
+  },
+  tabButton: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
-    backgroundColor: Palette.surfaceCard,
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    borderRadius: Radii.full,
+    backgroundColor: Palette.surfaceElevated,
     borderWidth: 1,
     borderColor: Palette.borderSubtle,
-    borderRadius: Radii.md,
-    paddingHorizontal: Spacing.md,
-    height: 44,
   },
-  searchInput: {
-    flex: 1,
-    color: Palette.textPrimary,
-    fontSize: Typography.sizes.sm,
+  tabButtonActive: {
+    backgroundColor: '#ffffff',
+    borderColor: '#ffffff',
+  },
+  tabButtonText: {
+    color: Palette.textSecondary,
+    fontFamily: FontFamily.bodySemiBold,
+    fontSize: Typography.sizes.xs,
+  },
+  tabButtonTextActive: {
+    color: '#000000',
   },
   container: {
     padding: Spacing.lg,
+    paddingBottom: Spacing['4xl'],
   },
-  emptyCard: {
-    paddingVertical: Spacing['2xl'],
+  loadingBox: {
     alignItems: 'center',
-    justifyContent: 'center',
+    paddingVertical: Spacing['2xl'],
+    gap: Spacing.sm,
   },
-  emptyTitle: {
-    color: Palette.textPrimary,
-    fontSize: Typography.sizes.base,
-    fontWeight: Typography.weights.semibold,
-    marginBottom: 4,
-  },
-  emptySubtitle: {
+  loadingText: {
     color: Palette.textMuted,
+    fontFamily: FontFamily.bodyRegular,
     fontSize: Typography.sizes.sm,
-    textAlign: 'center',
-    paddingHorizontal: Spacing.lg,
+  },
+  suggestionsContainer: {
+    paddingTop: Spacing.sm,
+  },
+  sectionTitle: {
+    color: Palette.textSecondary,
+    fontFamily: FontFamily.bodySemiBold,
+    fontSize: Typography.sizes.sm,
+    marginBottom: Spacing.md,
+  },
+  tagsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+  },
+  tagBadge: {
+    paddingVertical: 6,
+    paddingHorizontal: Spacing.md,
+  },
+  userCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: Spacing.md,
+    padding: Spacing.md,
+  },
+  userInfo: {
+    flex: 1,
+    marginLeft: Spacing.md,
+    marginRight: Spacing.sm,
+  },
+  displayName: {
+    color: Palette.textPrimary,
+    fontFamily: FontFamily.bodySemiBold,
+    fontSize: Typography.sizes.base,
+  },
+  handle: {
+    color: Palette.accentGold,
+    fontFamily: FontFamily.bodyRegular,
+    fontSize: Typography.sizes.xs,
+    marginTop: 1,
+  },
+  address: {
+    color: Palette.textMuted,
+    fontFamily: FontFamily.monoRegular,
+    fontSize: 10,
+    marginTop: 2,
   },
 });
-

@@ -1,177 +1,271 @@
-import React from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  ScrollView,
+  TouchableOpacity,
+  RefreshControl,
+} from 'react-native';
 import { router } from 'expo-router';
-import { ScreenContainer, Card, Button } from '@/components/common';
+import { useFeed } from '@/hooks/useFeed';
+import { PostCard, PostCardSkeleton, Avatar, Modal, PrimaryButton, Toast, EmptyState } from '@/components/ui';
 import { Palette } from '@/theme/colors';
 import { Typography } from '@/theme/typography';
-import { Spacing } from '@/theme/spacing';
-import { Sparkles, MessageCircle, Heart } from 'lucide-react-native';
-
-const DEMO_POSTS = [
-  {
-    id: '1',
-    author: '0x7593beA3aFEA055b66186cd4B9db6476D3F8aA6b',
-    username: 'atharva',
-    caption: 'Welcome to Socio3 Mobile on Polygon Amoy! Gasless social media powered by ERC-4337.',
-    timestamp: Date.now() - 3600000,
-    likes: 12,
-    comments: 4,
-  },
-  {
-    id: '2',
-    author: '0x31586ddDC7d8fb5980460A4FA5297671ffeEFF0E',
-    username: 'crypto_creator',
-    caption: 'Tip your favorite creators directly with Sparks! ⚡️ Microtipping made frictionless.',
-    timestamp: Date.now() - 7200000,
-    likes: 28,
-    comments: 9,
-  },
-];
+import { Spacing, Radii } from '@/theme/spacing';
+import { FontFamily } from '@/theme/fonts';
+import { Plus, Zap } from 'lucide-react-native';
 
 export default function HomeScreen() {
+  const { posts, creators, loading, refreshing, onRefresh, handleLike } = useFeed();
+  const [tipModalPost, setTipModalPost] = useState<any | null>(null);
+  const [selectedTipAmount, setSelectedTipAmount] = useState<number>(10);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const confirmTip = () => {
+    if (tipModalPost) {
+      setToastMessage(`Tipped ${selectedTipAmount} Sparks to creator! ⚡️`);
+      setTipModalPost(null);
+    }
+  };
+
   return (
-    <ScreenContainer noPadding>
+    <View style={styles.screen}>
       <FlatList
-        data={DEMO_POSTS}
+        data={posts}
         keyExtractor={(item) => item.id}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={Palette.primaryStart}
+            colors={[Palette.primaryStart]}
+          />
+        }
         contentContainerStyle={styles.listContent}
         ListHeaderComponent={
-          <View style={styles.header}>
-            <View style={styles.badge}>
-              <Sparkles size={14} color={Palette.accentGold} />
-              <Text style={styles.badgeText}>Polygon Amoy Testnet</Text>
-            </View>
-            <Text style={styles.heroText}>Decentralized Social Feed</Text>
-            <Text style={styles.subText}>
-              Gasless transactions, embedded wallets, and creator tipping.
-            </Text>
+          <View style={styles.headerContainer}>
+            {/* Top Stories / Trending Creators Row */}
+            <Text style={styles.sectionTitle}>Trending Creators</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.storiesScroll}
+            >
+              {/* Add Story / Create Post shortcut */}
+              <TouchableOpacity
+                style={styles.storyItem}
+                onPress={() => router.push('/upload')}
+                activeOpacity={0.8}
+              >
+                <View style={styles.addStoryCircle}>
+                  <Plus size={24} color="#000000" strokeWidth={2.5} />
+                </View>
+                <Text style={styles.storyUsername} numberOfLines={1}>
+                  Your Story
+                </Text>
+              </TouchableOpacity>
+
+              {/* Creator circles */}
+              {creators.map((creator) => (
+                <TouchableOpacity
+                  key={creator.address}
+                  style={styles.storyItem}
+                  onPress={() => router.push({ pathname: '/profile', params: { address: creator.address } })}
+                  activeOpacity={0.8}
+                >
+                  <View style={styles.storyAvatarRing}>
+                    <Avatar
+                      name={creator.displayName || creator.username}
+                      imageUrl={creator.avatarUrl}
+                      size="lg"
+                    />
+                  </View>
+                  <Text style={styles.storyUsername} numberOfLines={1}>
+                    @{creator.username}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
           </View>
         }
         renderItem={({ item }) => (
-          <TouchableOpacity
-            activeOpacity={0.85}
+          <PostCard
+            post={{
+              id: item.id,
+              author: item.author,
+              displayName: item.author === '0x7593beA3aFEA055b66186cd4B9db6476D3F8aA6b' ? 'atharva' : 'creator',
+              caption: item.caption,
+              imageUrl: item.imageUrl,
+              timestamp: item.timestamp,
+              likesCount: item.likesCount,
+              commentsCount: item.commentsCount,
+              hasLiked: item.hasLiked,
+            }}
             onPress={() => router.push(`/post/${item.id}`)}
-          >
-            <Card style={styles.postCard}>
-              <View style={styles.postHeader}>
-                <View style={styles.avatar}>
-                  <Text style={styles.avatarText}>{item.username[0].toUpperCase()}</Text>
-                </View>
-                <View>
-                  <Text style={styles.username}>@{item.username}</Text>
-                  <Text style={styles.authorAddress}>
-                    {item.author.slice(0, 6)}...{item.author.slice(-4)}
-                  </Text>
-                </View>
-              </View>
-              <Text style={styles.caption}>{item.caption}</Text>
-              <View style={styles.actionsRow}>
-                <View style={styles.actionItem}>
-                  <Heart size={16} color={Palette.textSecondary} />
-                  <Text style={styles.actionText}>{item.likes}</Text>
-                </View>
-                <View style={styles.actionItem}>
-                  <MessageCircle size={16} color={Palette.textSecondary} />
-                  <Text style={styles.actionText}>{item.comments}</Text>
-                </View>
-              </View>
-            </Card>
-          </TouchableOpacity>
+            onLike={() => handleLike(item.id)}
+            onComment={() => router.push(`/post/${item.id}`)}
+            onTip={() => setTipModalPost(item)}
+            onShare={() => setToastMessage('Post link copied to clipboard')}
+          />
         )}
+        ListEmptyComponent={
+          loading ? (
+            <View>
+              <PostCardSkeleton />
+              <PostCardSkeleton />
+            </View>
+          ) : (
+            <EmptyState
+              title="No Posts Yet"
+              description="Be the first to share content on Polygon Amoy!"
+              actionTitle="Create Post"
+              onAction={() => router.push('/upload')}
+            />
+          )
+        }
       />
-    </ScreenContainer>
+
+      {/* Tip Sparks Modal */}
+      <Modal
+        visible={Boolean(tipModalPost)}
+        onClose={() => setTipModalPost(null)}
+        title="Tip Creator with Sparks"
+      >
+        <Text style={styles.tipDesc}>
+          Send Sparks to support this content creator. Gasless transaction powered by Pimlico on Polygon Amoy.
+        </Text>
+        <View style={styles.packsRow}>
+          {[10, 25, 50, 100].map((amount) => (
+            <TouchableOpacity
+              key={amount}
+              onPress={() => setSelectedTipAmount(amount)}
+              style={[
+                styles.packChip,
+                selectedTipAmount === amount && styles.packChipActive,
+              ]}
+            >
+              <Zap
+                size={14}
+                color={selectedTipAmount === amount ? '#000000' : Palette.accentGold}
+                fill={selectedTipAmount === amount ? '#000000' : Palette.accentGold}
+              />
+              <Text
+                style={[
+                  styles.packText,
+                  selectedTipAmount === amount && styles.packTextActive,
+                ]}
+              >
+                {amount}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        <PrimaryButton
+          title={`Confirm Tip (${selectedTipAmount} Sparks)`}
+          onPress={confirmTip}
+          style={{ marginTop: Spacing.xl }}
+        />
+      </Modal>
+
+      {/* Action Toast */}
+      <Toast
+        visible={Boolean(toastMessage)}
+        message={toastMessage || ''}
+        type="success"
+        onDismiss={() => setToastMessage(null)}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: Palette.background,
+  },
   listContent: {
     padding: Spacing.lg,
-    paddingBottom: Spacing['3xl'],
+    paddingBottom: Spacing['4xl'],
   },
-  header: {
+  headerContainer: {
     marginBottom: Spacing.xl,
   },
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    backgroundColor: 'rgba(245, 158, 11, 0.1)',
-    borderColor: 'rgba(245, 158, 11, 0.25)',
-    borderWidth: 1,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 4,
-    borderRadius: 9999,
-    alignSelf: 'flex-start',
+  sectionTitle: {
+    color: Palette.textSecondary,
+    fontFamily: FontFamily.bodyMedium,
+    fontSize: Typography.sizes.xs,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
     marginBottom: Spacing.sm,
   },
-  badgeText: {
-    color: Palette.accentGold,
-    fontSize: Typography.sizes.xs,
-    fontWeight: Typography.weights.semibold,
-  },
-  heroText: {
-    color: Palette.textPrimary,
-    fontSize: Typography.sizes['2xl'],
-    fontWeight: Typography.weights.bold,
-    letterSpacing: -0.5,
-  },
-  subText: {
-    color: Palette.textSecondary,
-    fontSize: Typography.sizes.sm,
-    marginTop: 4,
-  },
-  postCard: {
-    marginBottom: Spacing.md,
-  },
-  postHeader: {
+  storiesScroll: {
     flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: Spacing.md,
+    gap: Spacing.lg,
+    paddingVertical: Spacing.xs,
   },
-  avatar: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: Palette.primaryStart,
+  storyItem: {
+    alignItems: 'center',
+    width: 68,
+  },
+  addStoryCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#ffffff',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: Spacing.md,
+    marginBottom: Spacing.xs,
   },
-  avatarText: {
-    color: Palette.textPrimary,
-    fontWeight: Typography.weights.bold,
+  storyAvatarRing: {
+    padding: 2,
+    borderRadius: 32,
+    borderWidth: 2,
+    borderColor: Palette.tabActive,
+    marginBottom: Spacing.xs,
   },
-  username: {
-    color: Palette.textPrimary,
-    fontWeight: Typography.weights.semibold,
-    fontSize: Typography.sizes.base,
-  },
-  authorAddress: {
-    color: Palette.textMuted,
+  storyUsername: {
+    color: Palette.textSecondary,
+    fontFamily: FontFamily.bodyRegular,
     fontSize: Typography.sizes.xs,
+    textAlign: 'center',
   },
-  caption: {
+  tipDesc: {
     color: Palette.textSecondary,
-    fontSize: Typography.sizes.base,
-    lineHeight: Typography.lineHeights.base,
-    marginBottom: Spacing.md,
-  },
-  actionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xl,
-    paddingTop: Spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: Palette.borderSubtle,
-  },
-  actionItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-  },
-  actionText: {
-    color: Palette.textSecondary,
+    fontFamily: FontFamily.bodyRegular,
     fontSize: Typography.sizes.sm,
+    lineHeight: Typography.lineHeights.base,
+    marginBottom: Spacing.lg,
+  },
+  packsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+  },
+  packChip: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    backgroundColor: Palette.surfaceElevated,
+    borderWidth: 1,
+    borderColor: Palette.borderDefault,
+    borderRadius: Radii.md,
+    paddingVertical: Spacing.md,
+  },
+  packChipActive: {
+    backgroundColor: Palette.accentGold,
+    borderColor: Palette.accentGold,
+  },
+  packText: {
+    color: Palette.textPrimary,
+    fontFamily: FontFamily.bodyBold,
+    fontSize: Typography.sizes.base,
+  },
+  packTextActive: {
+    color: '#000000',
   },
 });
-

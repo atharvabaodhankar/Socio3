@@ -243,3 +243,4 @@ const styles = StyleSheet.create({
     fontSize: Typography.sizes.sm,
   },
 });
+

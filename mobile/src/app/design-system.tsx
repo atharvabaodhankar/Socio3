@@ -252,3 +252,4 @@ const styles = StyleSheet.create({
     lineHeight: Typography.lineHeights.base,
   },
 });
+
