@@ -21,3 +21,4 @@ export interface PostMetadata {
   hashtags?: string[];
   altText?: string;
 }
+

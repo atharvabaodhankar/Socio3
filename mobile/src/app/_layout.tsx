@@ -1,8 +1,26 @@
+import { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import * as SplashScreen from 'expo-splash-screen';
 import { Palette } from '@/theme/colors';
+import { useAppFonts, FontFamily } from '@/theme/fonts';
+
+// Keep the splash screen visible while fonts are loading
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
+  const { fontsLoaded, fontError } = useAppFonts();
+
+  useEffect(() => {
+    if (fontsLoaded || fontError) {
+      SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [fontsLoaded, fontError]);
+
+  if (!fontsLoaded && !fontError) {
+    return null;
+  }
+
   return (
     <>
       <StatusBar style="light" />
@@ -13,7 +31,8 @@ export default function RootLayout() {
           },
           headerTintColor: Palette.textPrimary,
           headerTitleStyle: {
-            fontWeight: 'bold',
+            fontFamily: FontFamily.headingBold,
+            fontSize: 18,
           },
           headerShadowVisible: false,
           contentStyle: {
@@ -33,6 +52,13 @@ export default function RootLayout() {
           name="wallet"
           options={{
             title: 'Wallet & Sparks',
+            presentation: 'modal',
+          }}
+        />
+        <Stack.Screen
+          name="design-system"
+          options={{
+            title: 'Design System Showcase',
             presentation: 'modal',
           }}
         />

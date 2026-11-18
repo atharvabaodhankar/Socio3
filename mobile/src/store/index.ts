@@ -15,3 +15,4 @@ export const initialAppState: AppState = {
   smartAccountAddress: null,
   sparksBalance: 0,
 };
+

@@ -13,3 +13,4 @@ export const AMOY_CHAIN_CONFIG = {
   entryPoint: ENTRYPOINT_V06_ADDRESS,
   contracts: CONTRACT_ADDRESSES,
 } as const;
+

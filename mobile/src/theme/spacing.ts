@@ -1,5 +1,5 @@
 /**
- * Socio3 Design System - Spacing & Radii
+ * Socio3 Design System - Spacing & Border Radii
  */
 
 export const Spacing = {
@@ -18,7 +18,8 @@ export const Radii = {
   sm: 6,
   md: 10,
   lg: 14,
-  xl: 18,
+  xl: 16,     // Post cards (.rounded-2xl)
   '2xl': 24,
-  full: 9999,
+  modal: 28,  // Modals (.rounded-[2rem])
+  full: 9999, // Pills and circular avatars
 };

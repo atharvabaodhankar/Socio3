@@ -20,3 +20,4 @@ export async function querySubgraph<T>(query: string, variables: Record<string, 
 
   return json.data as T;
 }
+

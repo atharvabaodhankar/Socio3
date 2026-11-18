@@ -15,3 +15,4 @@ export type TabsParamList = {
   search: undefined;
   profile: undefined;
 };
+

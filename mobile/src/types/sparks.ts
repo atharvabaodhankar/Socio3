@@ -17,3 +17,4 @@ export interface SparksTransaction {
   timestamp: number;
   status: 'completed' | 'pending' | 'failed';
 }
+

@@ -14,3 +14,4 @@ export interface UserProfile {
   followingCount: number;
   totalTipsReceived?: number;
 }
+

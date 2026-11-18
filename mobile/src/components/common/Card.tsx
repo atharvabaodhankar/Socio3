@@ -1,11 +1,11 @@
 import React from 'react';
-import { View, StyleSheet, ViewStyle } from 'react-native';
+import { View, StyleSheet, ViewStyle, StyleProp } from 'react-native';
 import { Palette } from '@/theme/colors';
 import { Spacing, Radii } from '@/theme/spacing';
 
 interface CardProps {
   children: React.ReactNode;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
   variant?: 'elevated' | 'glass' | 'subtle';
 }
 
@@ -32,7 +32,7 @@ const styles = StyleSheet.create({
     borderColor: Palette.borderSubtle,
   },
   glass: {
-    backgroundColor: Palette.surfaceGlass,
+    backgroundColor: Palette.surfaceCardGlass,
     borderColor: Palette.borderDefault,
   },
   subtle: {

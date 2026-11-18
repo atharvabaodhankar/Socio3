@@ -39,3 +39,4 @@ export const ENV = {
 
 export const isPrivyConfigured = (): boolean => Boolean(ENV.PRIVY_APP_ID);
 export const isPimlicoConfigured = (): boolean => Boolean(ENV.PIMLICO_API_KEY);
+
