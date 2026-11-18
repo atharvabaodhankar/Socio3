@@ -50,7 +50,8 @@ export const PostCard: React.FC<PostCardProps> = ({
   onShare,
   onOptions,
 }) => {
-  const authorName = post.displayName || formatAddress(post.author);
+  const authorAddress = typeof post.author === 'string' ? post.author : '';
+  const authorName = post.displayName || (authorAddress ? formatAddress(authorAddress) : 'creator');
   const timeString = formatRelativeTime(post.timestamp);
 
   const heartScale = useSharedValue(1);

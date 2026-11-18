@@ -5,8 +5,8 @@
 /**
  * Truncates an Ethereum address to 0x1234...5678 format
  */
-export function formatAddress(address: string, startChars = 6, endChars = 4): string {
-  if (!address) return '';
+export function formatAddress(address: any, startChars = 6, endChars = 4): string {
+  if (!address || typeof address !== 'string') return '';
   if (address.length <= startChars + endChars) return address;
   return `${address.slice(0, startChars)}...${address.slice(-endChars)}`;
 }
