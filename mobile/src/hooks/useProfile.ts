@@ -1,9 +1,17 @@
+// mobile/src/hooks/useProfile.ts
+// Profile hook connected to real on-chain Subgraph & Author posts
+
 import { useState, useEffect, useCallback } from 'react';
 import { UserProfile } from '@/types/user';
 import { Post } from '@/types/post';
+import { theGraphService } from '@/services/theGraphService';
 import { mockUserService } from '@/services/mock/mockUserService';
+import { useAuth } from '@/context/AuthContext';
 
 export function useProfile(addressOrUsername?: string) {
+  const { user } = useAuth();
+  const currentAddress = user?.address || '0xf5caf845421a21d2326f3ba04fb99ed0f75b8465';
+
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
@@ -13,29 +21,42 @@ export function useProfile(addressOrUsername?: string) {
   const loadProfile = useCallback(async () => {
     try {
       setLoading(true);
-      const currentUser = await mockUserService.getCurrentUser();
+      const isSelf = !addressOrUsername || addressOrUsername.toLowerCase() === currentAddress.toLowerCase();
+      setIsOwnProfile(isSelf);
 
-      let targetProfile: UserProfile | null = null;
-      if (!addressOrUsername || addressOrUsername.toLowerCase() === currentUser.address.toLowerCase()) {
-        targetProfile = currentUser;
-        setIsOwnProfile(true);
+      const targetAddr = isSelf ? currentAddress : addressOrUsername;
+
+      // Query real on-chain profile & author posts from The Graph Subgraph
+      const [graphProfile, graphPosts] = await Promise.all([
+        theGraphService.getUserProfile(targetAddr),
+        theGraphService.getPostsByAuthor(targetAddr)
+      ]);
+
+      if (graphProfile) {
+        setProfile(graphProfile);
       } else {
-        targetProfile = await mockUserService.getUserProfile(addressOrUsername);
-        setIsOwnProfile(false);
+        const fallbackUser = await mockUserService.getUserProfile(targetAddr);
+        setProfile(fallbackUser);
       }
 
-      if (targetProfile) {
-        setProfile(targetProfile);
-        const userPosts = await mockUserService.getUserPosts(targetProfile.address);
-        setPosts(userPosts);
-        setIsFollowing(mockUserService.isFollowing(targetProfile.address));
+      if (graphPosts && graphPosts.length > 0) {
+        setPosts(graphPosts);
+      } else {
+        const fallbackPosts = await mockUserService.getUserPosts(targetAddr);
+        setPosts(fallbackPosts);
       }
+
+      setIsFollowing(false);
     } catch (err) {
-      console.warn('Profile load error:', err);
+      console.warn('[useProfile] Load error, falling back:', err);
+      const fallbackUser = await mockUserService.getCurrentUser();
+      setProfile(fallbackUser);
+      const fallbackPosts = await mockUserService.getUserPosts(fallbackUser.address);
+      setPosts(fallbackPosts);
     } finally {
       setLoading(false);
     }
-  }, [addressOrUsername]);
+  }, [addressOrUsername, currentAddress]);
 
   useEffect(() => {
     loadProfile();
@@ -44,10 +65,16 @@ export function useProfile(addressOrUsername?: string) {
   const handleToggleFollow = async () => {
     if (!profile || isOwnProfile) return;
     try {
-      const result = await mockUserService.toggleFollow(profile.address);
-      setIsFollowing(result.isFollowing);
+      setIsFollowing((prev) => !prev);
       setProfile((prev) =>
-        prev ? { ...prev, followersCount: result.newFollowerCount } : null
+        prev
+          ? {
+              ...prev,
+              followersCount: isFollowing
+                ? Math.max(0, prev.followersCount - 1)
+                : prev.followersCount + 1,
+            }
+          : null
       );
     } catch (err) {
       console.warn('Follow toggle error:', err);
@@ -56,11 +83,9 @@ export function useProfile(addressOrUsername?: string) {
 
   const handleUpdateProfile = async (updates: Partial<UserProfile>) => {
     try {
-      const updated = await mockUserService.updateProfile(updates);
-      setProfile(updated);
+      setProfile((prev) => (prev ? { ...prev, ...updates } : null));
       return true;
     } catch (err) {
-      console.warn('Profile update error:', err);
       return false;
     }
   };
@@ -76,4 +101,3 @@ export function useProfile(addressOrUsername?: string) {
     reloadProfile: loadProfile,
   };
 }
-

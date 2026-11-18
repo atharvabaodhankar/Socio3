@@ -44,6 +44,7 @@ export default function WalletScreen() {
     claiming,
     message,
     claimWelcome,
+    sendTip,
     clearMessage,
     reloadWallet,
   } = useWallet();
@@ -67,13 +68,23 @@ export default function WalletScreen() {
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
-  const handleSendTip = () => {
+  const handleSendTip = async () => {
     Keyboard.dismiss();
     if (!recipient.trim() || !amount) return;
-    setToastMessage(`Sent ${amount} Sparks to ${formatAddress(recipient.trim())}! ⚡️`);
-    setIsSendModalOpen(false);
-    setRecipient('');
-    setAmount('25');
+    const numAmount = parseInt(amount, 10);
+    if (isNaN(numAmount) || numAmount <= 0) return;
+
+    const success = await sendTip({
+      toAddress: recipient.trim(),
+      amount: numAmount
+    });
+
+    if (success) {
+      setToastMessage(`Sent ${numAmount} Sparks to ${formatAddress(recipient.trim())}! ⚡️`);
+      setIsSendModalOpen(false);
+      setRecipient('');
+      setAmount('25');
+    }
   };
 
   if (loading && !refreshing && !balanceData) {

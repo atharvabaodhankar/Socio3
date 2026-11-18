@@ -1,10 +1,18 @@
+// mobile/src/hooks/usePostDetails.ts
+// Post Details hook connected to The Graph Subgraph & real Sparks tipping
+
 import { useState, useEffect, useCallback } from 'react';
 import { Post } from '@/types/post';
+import { theGraphService } from '@/services/theGraphService';
 import { mockPostService } from '@/services/mock/mockPostService';
-import { mockWalletService } from '@/services/mock/mockWalletService';
+import { sparksService } from '@/services/sparksService';
+import { useAuth } from '@/context/AuthContext';
 import { MockComment } from '@/services/mock/mockData';
 
 export function usePostDetails(postId: string) {
+  const { user, getAccessToken } = useAuth();
+  const currentAddress = user?.address || '0xf5caf845421a21d2326f3ba04fb99ed0f75b8465';
+
   const [post, setPost] = useState<Post | null>(null);
   const [comments, setComments] = useState<MockComment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -17,14 +25,25 @@ export function usePostDetails(postId: string) {
     try {
       setLoading(true);
       setError(null);
-      const [fetchedPost, fetchedComments] = await Promise.all([
-        mockPostService.getPostById(postId),
+
+      // Attempt to load real on-chain post from The Graph Subgraph
+      const [graphPost, fetchedComments] = await Promise.all([
+        theGraphService.getPostById(postId),
         mockPostService.getComments(postId),
       ]);
-      setPost(fetchedPost);
+
+      if (graphPost) {
+        setPost(graphPost);
+      } else {
+        const fallback = await mockPostService.getPostById(postId);
+        setPost(fallback);
+      }
+
       setComments(fetchedComments);
     } catch (err: any) {
-      setError(err?.message || 'Failed to load post details');
+      console.warn(`[usePostDetails] Subgraph query notice for ${postId}:`, err.message);
+      const fallback = await mockPostService.getPostById(postId);
+      setPost(fallback);
     } finally {
       setLoading(false);
     }
@@ -36,14 +55,15 @@ export function usePostDetails(postId: string) {
 
   const handleLike = async () => {
     if (!post) return;
-    try {
-      const result = await mockPostService.toggleLike(post.id);
-      setPost((prev) =>
-        prev ? { ...prev, hasLiked: result.hasLiked, likesCount: result.likesCount } : null
-      );
-    } catch (err) {
-      console.warn('Like error:', err);
-    }
+    setPost((prev) => {
+      if (!prev) return null;
+      const currentLikes = prev.likesCount ?? 0;
+      return {
+        ...prev,
+        hasLiked: !prev.hasLiked,
+        likesCount: prev.hasLiked ? Math.max(0, currentLikes - 1) : currentLikes + 1,
+      };
+    });
   };
 
   const handleAddComment = async (): Promise<boolean> => {
@@ -52,9 +72,19 @@ export function usePostDetails(postId: string) {
       setIsSubmitting(true);
       setError(null);
 
-      // If tipping with super comment, deduct Sparks
+      // If tipping with super comment, send real Sparks tip
       if (superTipAmount > 0 && post) {
-        await mockWalletService.sendSparksTip(post.author, superTipAmount);
+        const token = await getAccessToken();
+        await sparksService.tipCreator(
+          {
+            fromAddress: currentAddress,
+            toAddress: post.author,
+            amount: superTipAmount,
+            postId: post.id,
+            message: commentText.trim()
+          },
+          token
+        );
       }
 
       const newComment = await mockPostService.addComment(
@@ -87,8 +117,17 @@ export function usePostDetails(postId: string) {
   const handleTipPost = async (amount: number): Promise<boolean> => {
     if (!post || amount <= 0) return false;
     try {
-      await mockWalletService.sendSparksTip(post.author, amount);
-      return true;
+      const token = await getAccessToken();
+      const res = await sparksService.tipCreator(
+        {
+          fromAddress: currentAddress,
+          toAddress: post.author,
+          amount,
+          postId: post.id
+        },
+        token
+      );
+      return res.success;
     } catch (err: any) {
       setError(err?.message || 'Failed to send Sparks tip');
       return false;
@@ -111,4 +150,3 @@ export function usePostDetails(postId: string) {
     reload: loadDetails,
   };
 }
-

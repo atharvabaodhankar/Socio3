@@ -6,6 +6,8 @@ export interface SparksBalance {
   address: string;
   balance: number;
   welcomeClaimed: boolean;
+  totalEarned?: number;
+  totalSpent?: number;
 }
 
 export interface SparksTransaction {

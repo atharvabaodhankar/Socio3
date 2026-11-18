@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { Palette } from '@/theme/colors';
 import { useAppFonts, FontFamily } from '@/theme/fonts';
+import { AuthProvider } from '@/context/AuthContext';
 
 // Keep the splash screen visible while fonts are loading
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -22,7 +23,7 @@ export default function RootLayout() {
   }
 
   return (
-    <>
+    <AuthProvider>
       <StatusBar style="light" />
       <Stack
         screenOptions={{
@@ -63,6 +64,6 @@ export default function RootLayout() {
           }}
         />
       </Stack>
-    </>
+    </AuthProvider>
   );
 }

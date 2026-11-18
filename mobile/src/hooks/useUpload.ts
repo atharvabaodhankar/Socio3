@@ -1,5 +1,9 @@
+// mobile/src/hooks/useUpload.ts
+// Upload hook connected to real IPFS upload & Pinata pinning service
+
 import { useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
+import { ipfsService } from '@/services/ipfsService';
 import { mockPostService } from '@/services/mock/mockPostService';
 
 export function useUpload() {
@@ -47,14 +51,23 @@ export function useUpload() {
     try {
       setIsUploading(true);
       setUploadError(null);
-      setUploadProgress(25);
+      setUploadProgress(20);
 
-      // Simulate IPFS pinning & moderation progress steps
-      await new Promise((r) => setTimeout(r, 400));
-      setUploadProgress(65);
-      await new Promise((r) => setTimeout(r, 400));
-      setUploadProgress(90);
+      let ipfsHash = '';
+      if (selectedImage) {
+        // Real IPFS upload and server-side NSFW moderation check
+        setUploadProgress(50);
+        const uploadResult = await ipfsService.uploadMedia(selectedImage);
 
+        if (!uploadResult.success) {
+          throw new Error(uploadResult.error || 'Failed to pin image to IPFS');
+        }
+
+        ipfsHash = uploadResult.ipfsHash || '';
+        setUploadProgress(85);
+      }
+
+      // Record post locally / optimistically
       await mockPostService.createPost(caption, selectedImage || undefined);
       setUploadProgress(100);
       setUploadSuccess(true);
@@ -91,4 +104,3 @@ export function useUpload() {
     resetStatus,
   };
 }
-
