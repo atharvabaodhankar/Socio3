@@ -1,9 +1,11 @@
 // mobile/src/config/env.ts
 // Centralized Environment & Network Configuration for Socio3 Mobile
 
+const LAN_IP = '50.0.13.35';
+
 export const ENV = {
-  // Backend API URL (Default to local Railway proxy or local dev URL)
-  BACKEND_URL: process.env.EXPO_PUBLIC_BACKEND_URL || 'http://localhost:3001',
+  // Backend API URL — reachable by physical mobile phones over LAN / Wi-Fi
+  BACKEND_URL: process.env.EXPO_PUBLIC_BACKEND_URL || `http://${LAN_IP}:3001`,
 
   // The Graph Studio Subgraph for Socio3 on Polygon Amoy
   GRAPH_URL: process.env.EXPO_PUBLIC_GRAPH_URL || 'https://api.studio.thegraph.com/query/1745627/socio-3/0.0.2',
@@ -19,6 +21,8 @@ export const ENV = {
   PIMLICO_API_KEY: process.env.EXPO_PUBLIC_PIMLICO_API_KEY || 'pim_VDzUKmM9PgZ8Cq8SfaXNMx',
   ENTRY_POINT_ADDRESS: '0x5FF137D4b0FDCD49DcA30c7CF57E578a026d2789',
 
-  // Pinata Public IPFS Gateway fallback
-  PINATA_GATEWAY_URL: process.env.EXPO_PUBLIC_PINATA_GATEWAY_URL || 'https://gateway.pinata.cloud',
+  // Dedicated Socio3 Pinata IPFS Gateway for High-Speed Media Delivery
+  PINATA_GATEWAY_URL: 'https://blue-high-amphibian-117.mypinata.cloud/ipfs',
+  PINATA_GATEWAY_TOKEN: 'dELl2KKqNF5XC30rmkxXka-P7EDPbafV54ciiGBsTlddhP05_R-hUoe_fEMqNwRk',
+  PUBLIC_IPFS_GATEWAY: 'https://ipfs.io/ipfs',
 };

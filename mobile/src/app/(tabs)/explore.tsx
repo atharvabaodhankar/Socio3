@@ -75,7 +75,7 @@ export default function ExploreScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.creatorsScroll}
         >
-          {creators.slice(1, 5).map((creator) => (
+          {creators.slice(0, 8).map((creator) => (
             <AppCard key={creator.address} style={styles.creatorCard} variant="elevated">
               <Avatar
                 name={creator.displayName || creator.username}
@@ -85,11 +85,13 @@ export default function ExploreScreen() {
               <Text style={styles.creatorName} numberOfLines={1}>
                 {creator.displayName}
               </Text>
-              <Text style={styles.creatorHandle}>@{creator.username}</Text>
+              <Text style={styles.creatorHandle}>
+                {creator.username.startsWith('@') ? creator.username : `@${creator.username}`}
+              </Text>
               <SecondaryButton
                 title="Follow"
                 size="sm"
-                onPress={() => setToastMessage(`Following @${creator.username}`)}
+                onPress={() => setToastMessage(`Following ${creator.username}`)}
                 style={styles.followBtn}
               />
             </AppCard>

@@ -1,5 +1,5 @@
 // mobile/src/services/theGraphService.ts
-// Real The Graph Subgraph Client for Socio3 on Polygon Amoy
+// Real The Graph Subgraph Client & IPFS Metadata Service for Socio3 Polygon Amoy
 
 import { ENV } from '@/config/env';
 import { Post } from '@/types/post';
@@ -19,6 +19,18 @@ interface GraphPost {
     followerCount?: string;
   };
 }
+
+interface GraphUser {
+  id: string;
+  username?: string | null;
+  profileIpfsHash?: string | null;
+  followerCount?: string;
+  followingCount?: string;
+  totalTipsReceived?: string;
+}
+
+// In-memory cache for IPFS metadata so requests return instantly
+const metadataCache = new Map<string, { imageUrl: string; caption: string }>();
 
 /**
  * Execute GraphQL query against Socio3 studio subgraph
@@ -43,42 +55,63 @@ async function executeGraphQuery<T>(query: string, variables: Record<string, any
 }
 
 /**
- * Resolve IPFS metadata to get real post image and caption
+ * Construct safe dedicated Pinata Gateway URL for an IPFS hash
+ */
+export function getDedicatedIpfsUrl(hash: string): string {
+  if (!hash) return '';
+  const clean = hash.replace('ipfs://', '').trim();
+  if (clean.startsWith('http://') || clean.startsWith('https://')) {
+    return clean;
+  }
+  return `${ENV.PINATA_GATEWAY_URL}/${clean}?pinataGatewayToken=${ENV.PINATA_GATEWAY_TOKEN}`;
+}
+
+/**
+ * Resolve IPFS metadata with resilient caching (non-blocking)
  */
 async function resolveIpfsMetadata(ipfsHash: string): Promise<{ imageUrl: string; caption: string }> {
   if (!ipfsHash) return { imageUrl: '', caption: '' };
 
-  const gatewayUrl = `${ENV.PINATA_GATEWAY_URL}/ipfs/${ipfsHash}`;
+  const cleanHash = ipfsHash.replace('ipfs://', '').trim();
+  if (metadataCache.has(cleanHash)) {
+    return metadataCache.get(cleanHash)!;
+  }
+
+  const directGatewayUrl = getDedicatedIpfsUrl(cleanHash);
 
   try {
-    const res = await fetch(gatewayUrl, { signal: AbortSignal.timeout(5000) });
+    const res = await fetch(directGatewayUrl, { signal: AbortSignal.timeout(4000) });
     if (!res.ok) {
-      return { imageUrl: `https://ipfs.io/ipfs/${ipfsHash}`, caption: '' };
+      const fallback = { imageUrl: directGatewayUrl, caption: '' };
+      metadataCache.set(cleanHash, fallback);
+      return fallback;
     }
 
     const contentType = res.headers.get('content-type') || '';
     if (contentType.startsWith('image/')) {
-      return { imageUrl: gatewayUrl, caption: '' };
+      const result = { imageUrl: directGatewayUrl, caption: '' };
+      metadataCache.set(cleanHash, result);
+      return result;
     }
 
     const json = await res.json();
-    let imgUrl = json.imageUrl || json.image || '';
+    let imgUrl = json.imageUrl || json.image || directGatewayUrl;
     if (imgUrl.startsWith('ipfs://')) {
-      imgUrl = `${ENV.PINATA_GATEWAY_URL}/ipfs/${imgUrl.replace('ipfs://', '')}`;
-    }
-    if (imgUrl.includes('?')) {
-      imgUrl = imgUrl.split('?')[0];
+      imgUrl = getDedicatedIpfsUrl(imgUrl);
+    } else if (imgUrl.includes('?pinataGatewayToken=') === false && imgUrl.includes('mypinata.cloud')) {
+      imgUrl = `${imgUrl}?pinataGatewayToken=${ENV.PINATA_GATEWAY_TOKEN}`;
     }
 
-    return {
-      imageUrl: imgUrl || gatewayUrl,
+    const result = {
+      imageUrl: imgUrl,
       caption: json.caption || json.description || json.name || ''
     };
+    metadataCache.set(cleanHash, result);
+    return result;
   } catch (err) {
-    return {
-      imageUrl: `${ENV.PINATA_GATEWAY_URL}/ipfs/${ipfsHash}`,
-      caption: ''
-    };
+    const fallback = { imageUrl: directGatewayUrl, caption: '' };
+    metadataCache.set(cleanHash, fallback);
+    return fallback;
   }
 }
 
@@ -95,7 +128,7 @@ async function mapGraphPostToMobilePost(gp: GraphPost): Promise<Post> {
     author: authorAddr,
     ipfsHash: gp.ipfsHash,
     caption: metadata.caption || 'Exploring Web3 social on Polygon Amoy! ⚡️',
-    imageUrl: metadata.imageUrl || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80',
+    imageUrl: metadata.imageUrl || getDedicatedIpfsUrl(gp.ipfsHash),
     likesCount: parseInt(gp.likesCount || '0', 10),
     commentsCount: 0,
     hasLiked: false,
@@ -103,11 +136,34 @@ async function mapGraphPostToMobilePost(gp: GraphPost): Promise<Post> {
   };
 }
 
+/**
+ * Map raw GraphUser to mobile UserProfile object
+ */
+function mapGraphUserToProfile(u: GraphUser): UserProfile {
+  const cleanAddr = (u.id || '').toLowerCase();
+  const username = u.username ? `@${u.username}` : `@${cleanAddr.slice(0, 6)}...${cleanAddr.slice(-4)}`;
+  const displayName = u.username || `${cleanAddr.slice(0, 6)}...${cleanAddr.slice(-4)}`;
+  const avatarUrl = u.profileIpfsHash
+    ? getDedicatedIpfsUrl(u.profileIpfsHash)
+    : `https://effigy.im/a/${cleanAddr}.png`;
+
+  return {
+    address: cleanAddr,
+    username,
+    displayName,
+    bio: 'Web3 Creator on Socio3 Polygon Amoy',
+    avatarUrl,
+    followersCount: parseInt(u.followerCount || '0', 10),
+    followingCount: parseInt(u.followingCount || '0', 10),
+    totalTipsReceived: parseFloat(u.totalTipsReceived || '0')
+  };
+}
+
 export const theGraphService = {
   /**
-   * Fetch real on-chain feed posts with pagination
+   * Fetch real on-chain feed posts ordered by recency
    */
-  async getFeedPosts(page = 0, pageSize = 15): Promise<Post[]> {
+  async getFeedPosts(page = 0, pageSize = 20): Promise<Post[]> {
     const query = `
       query GetFeedPosts($first: Int!, $skip: Int!) {
         posts(
@@ -133,20 +189,148 @@ export const theGraphService = {
       }
     `;
 
-    try {
-      const data = await executeGraphQuery<{ posts: GraphPost[] }>(query, {
-        first: pageSize,
-        skip: page * pageSize
-      });
+    const data = await executeGraphQuery<{ posts: GraphPost[] }>(query, {
+      first: pageSize,
+      skip: page * pageSize
+    });
 
-      if (!data?.posts || data.posts.length === 0) {
-        return [];
+    if (!data?.posts || data.posts.length === 0) {
+      return [];
+    }
+
+    return await Promise.all(data.posts.map(mapGraphPostToMobilePost));
+  },
+
+  /**
+   * Fetch real creators for the top Stories bar
+   */
+  async getCreators(first = 25): Promise<UserProfile[]> {
+    const query = `
+      query GetCreators($first: Int!) {
+        users(
+          first: $first
+          where: { username_not: null }
+          orderBy: followerCount
+          orderDirection: desc
+        ) {
+          id
+          username
+          profileIpfsHash
+          followerCount
+          followingCount
+          totalTipsReceived
+        }
       }
+    `;
 
+    try {
+      const data = await executeGraphQuery<{ users: GraphUser[] }>(query, { first });
+      if (!data?.users || data.users.length === 0) return [];
+      return data.users.map(mapGraphUserToProfile);
+    } catch (err) {
+      console.warn('[TheGraphService] getCreators error:', err);
+      return [];
+    }
+  },
+
+  /**
+   * Fetch real explore posts based on filter (recent, trending, top tipped)
+   */
+  async getExplorePosts(filter: 'recent' | 'trending' | 'tipped' = 'trending'): Promise<Post[]> {
+    let orderBy = 'likesCount';
+    if (filter === 'recent') orderBy = 'timestamp';
+    if (filter === 'tipped') orderBy = 'tipsTotal';
+
+    const query = `
+      query GetExplorePosts($orderBy: Post_orderBy!) {
+        posts(
+          first: 30
+          orderBy: $orderBy
+          orderDirection: desc
+          where: { isRemoved: false }
+        ) {
+          id
+          ipfsHash
+          timestamp
+          likesCount
+          tipsTotal
+          author {
+            id
+            username
+            profileIpfsHash
+          }
+        }
+      }
+    `;
+
+    try {
+      const data = await executeGraphQuery<{ posts: GraphPost[] }>(query, { orderBy });
+      if (!data?.posts || data.posts.length === 0) return [];
       return await Promise.all(data.posts.map(mapGraphPostToMobilePost));
     } catch (err) {
-      console.warn('[TheGraphService] getFeedPosts failed:', err);
+      console.warn('[TheGraphService] getExplorePosts error:', err);
       return [];
+    }
+  },
+
+  /**
+   * Real on-chain search for posts and creators
+   */
+  async search(queryText: string): Promise<{ users: UserProfile[]; posts: Post[] }> {
+    const clean = queryText.toLowerCase().trim();
+    if (!clean) return { users: [], posts: [] };
+
+    const query = `
+      query SearchGraph {
+        users(first: 35, where: { username_not: null }) {
+          id
+          username
+          profileIpfsHash
+          followerCount
+          followingCount
+        }
+        posts(first: 40, orderBy: timestamp, orderDirection: desc, where: { isRemoved: false }) {
+          id
+          ipfsHash
+          timestamp
+          likesCount
+          tipsTotal
+          author {
+            id
+            username
+            profileIpfsHash
+          }
+        }
+      }
+    `;
+
+    try {
+      const data = await executeGraphQuery<{ users: GraphUser[]; posts: GraphPost[] }>(query);
+
+      // Filter users matching query (username or address)
+      const matchingUsers = (data?.users || [])
+        .filter((u) => {
+          const name = (u.username || '').toLowerCase();
+          const addr = (u.id || '').toLowerCase();
+          return name.includes(clean) || addr.includes(clean);
+        })
+        .map(mapGraphUserToProfile);
+
+      // Map matching posts
+      const mappedPosts = await Promise.all((data?.posts || []).map(mapGraphPostToMobilePost));
+      const matchingPosts = mappedPosts.filter((p) => {
+        const caption = (p.caption || '').toLowerCase();
+        const author = (p.author || '').toLowerCase();
+        return caption.includes(clean) || author.includes(clean);
+      });
+
+      return {
+        users: matchingUsers,
+        posts: matchingPosts
+      };
+    } catch (err) {
+      console.warn('[TheGraphService] search error:', err);
+      return { users: [], posts: [] };
     }
   },
 
@@ -254,18 +438,7 @@ export const theGraphService = {
         };
       }
 
-      return {
-        address: u.id,
-        username: u.username ? `@${u.username}` : `@${u.id.slice(0, 6)}`,
-        displayName: u.username || `${u.id.slice(0, 6)}...${u.id.slice(-4)}`,
-        bio: 'Web3 Creator on Socio3 Polygon Amoy',
-        avatarUrl: u.profileIpfsHash
-          ? `${ENV.PINATA_GATEWAY_URL}/ipfs/${u.profileIpfsHash}`
-          : `https://effigy.im/a/${u.id}.png`,
-        followersCount: parseInt(u.followerCount || '0', 10),
-        followingCount: parseInt(u.followingCount || '0', 10),
-        totalTipsReceived: parseFloat(u.totalTipsReceived || '0')
-      };
+      return mapGraphUserToProfile(u);
     } catch (err) {
       console.warn(`[TheGraphService] getUserProfile(${cleanAddr}) failed:`, err);
       return null;

@@ -25,6 +25,7 @@ import { Typography } from '@/theme/typography';
 import { Spacing, Radii } from '@/theme/spacing';
 import { FontFamily } from '@/theme/fonts';
 import { Plus, Zap } from 'lucide-react-native';
+import { formatAddress } from '@/utils/formatting';
 
 export default function HomeScreen() {
   const { posts, creators, loading, refreshing, onRefresh, handleLike } = useFeed();
@@ -101,7 +102,7 @@ export default function HomeScreen() {
                       />
                     </View>
                     <Text style={styles.storyUsername} numberOfLines={1}>
-                      @{creator.username}
+                      {creator.username.startsWith('@') ? creator.username : `@${creator.username}`}
                     </Text>
                   </TouchableOpacity>
                 ))}
@@ -114,7 +115,7 @@ export default function HomeScreen() {
             post={{
               id: item.id,
               author: item.author,
-              displayName: item.author === '0x7593beA3aFEA055b66186cd4B9db6476D3F8aA6b' ? 'atharva' : 'creator',
+              displayName: formatAddress(item.author),
               caption: item.caption,
               imageUrl: item.imageUrl,
               timestamp: item.timestamp,

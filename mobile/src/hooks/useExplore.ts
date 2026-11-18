@@ -1,8 +1,10 @@
+// mobile/src/hooks/useExplore.ts
+// 100% Real On-Chain Explore Data from The Graph Polygon Amoy
+
 import { useState, useEffect, useCallback } from 'react';
 import { Post } from '@/types/post';
 import { UserProfile } from '@/types/user';
-import { mockPostService } from '@/services/mock/mockPostService';
-import { mockUserService } from '@/services/mock/mockUserService';
+import { theGraphService } from '@/services/theGraphService';
 
 export type ExploreTab = 'trending' | 'tipped' | 'recent';
 
@@ -15,14 +17,15 @@ export function useExplore() {
 
   const loadData = useCallback(async (tab: ExploreTab) => {
     try {
-      const [explorePosts, trendingCreators] = await Promise.all([
-        mockPostService.getExplorePosts(tab),
-        mockUserService.getTrendingCreators(),
+      // Query exclusively real on-chain posts sorted by tab criteria and real creators
+      const [explorePosts, realCreators] = await Promise.all([
+        theGraphService.getExplorePosts(tab),
+        theGraphService.getCreators(15),
       ]);
       setPosts(explorePosts);
-      setCreators(trendingCreators);
-    } catch (err) {
-      console.warn('Explore load error:', err);
+      setCreators(realCreators);
+    } catch (err: any) {
+      console.error('[useExplore] Subgraph error:', err.message);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -49,4 +52,3 @@ export function useExplore() {
     onRefresh,
   };
 }
-

@@ -1,7 +1,10 @@
+// mobile/src/hooks/useSearch.ts
+// 100% Real On-Chain Search for Creators & Posts via The Graph Subgraph
+
 import { useState, useEffect } from 'react';
 import { UserProfile } from '@/types/user';
 import { Post } from '@/types/post';
-import { mockUserService } from '@/services/mock/mockUserService';
+import { theGraphService } from '@/services/theGraphService';
 
 export type SearchTab = 'users' | 'posts';
 
@@ -24,15 +27,11 @@ export function useSearch() {
     setLoading(true);
     const timer = setTimeout(async () => {
       try {
-        if (activeTab === 'users') {
-          const users = await mockUserService.searchUsers(trimmed);
-          setUserResults(users);
-        } else {
-          const posts = await mockUserService.searchPosts(trimmed);
-          setPostResults(posts);
-        }
-      } catch (err) {
-        console.warn('Search error:', err);
+        const { users, posts } = await theGraphService.search(trimmed);
+        setUserResults(users);
+        setPostResults(posts);
+      } catch (err: any) {
+        console.error('[useSearch] Subgraph search error:', err.message);
       } finally {
         setLoading(false);
       }
@@ -56,4 +55,3 @@ export function useSearch() {
     },
   };
 }
-

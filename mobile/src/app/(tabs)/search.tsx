@@ -105,7 +105,9 @@ export default function SearchScreen() {
                 />
                 <View style={styles.userInfo}>
                   <Text style={styles.displayName}>{user.displayName || user.username}</Text>
-                  <Text style={styles.handle}>@{user.username}</Text>
+                  <Text style={styles.handle}>
+                    {user.username.startsWith('@') ? user.username : `@${user.username}`}
+                  </Text>
                   <Text style={styles.address}>{formatAddress(user.address)}</Text>
                 </View>
                 <SecondaryButton
@@ -130,6 +132,7 @@ export default function SearchScreen() {
                 post={{
                   id: post.id,
                   author: post.author,
+                  displayName: formatAddress(post.author),
                   caption: post.caption,
                   imageUrl: post.imageUrl,
                   timestamp: post.timestamp,

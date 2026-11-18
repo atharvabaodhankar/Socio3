@@ -1,11 +1,10 @@
 // mobile/src/hooks/useProfile.ts
-// Profile hook connected to real on-chain Subgraph & Author posts
+// 100% Real On-Chain Creator Profile & Posts via The Graph Polygon Amoy
 
 import { useState, useEffect, useCallback } from 'react';
 import { UserProfile } from '@/types/user';
 import { Post } from '@/types/post';
 import { theGraphService } from '@/services/theGraphService';
-import { mockUserService } from '@/services/mock/mockUserService';
 import { useAuth } from '@/context/AuthContext';
 
 export function useProfile(addressOrUsername?: string) {
@@ -26,7 +25,7 @@ export function useProfile(addressOrUsername?: string) {
 
       const targetAddr = isSelf ? currentAddress : addressOrUsername;
 
-      // Query real on-chain profile & author posts from The Graph Subgraph
+      // Query exclusively real on-chain profile & author posts from The Graph Subgraph
       const [graphProfile, graphPosts] = await Promise.all([
         theGraphService.getUserProfile(targetAddr),
         theGraphService.getPostsByAuthor(targetAddr)
@@ -35,24 +34,22 @@ export function useProfile(addressOrUsername?: string) {
       if (graphProfile) {
         setProfile(graphProfile);
       } else {
-        const fallbackUser = await mockUserService.getUserProfile(targetAddr);
-        setProfile(fallbackUser);
+        setProfile({
+          address: targetAddr.toLowerCase(),
+          username: `@${targetAddr.slice(0, 6)}...${targetAddr.slice(-4)}`,
+          displayName: `${targetAddr.slice(0, 6)}...${targetAddr.slice(-4)}`,
+          bio: 'Decentralized Social Creator on Polygon Amoy',
+          avatarUrl: `https://effigy.im/a/${targetAddr.toLowerCase()}.png`,
+          followersCount: 0,
+          followingCount: 0,
+          totalTipsReceived: 0
+        });
       }
 
-      if (graphPosts && graphPosts.length > 0) {
-        setPosts(graphPosts);
-      } else {
-        const fallbackPosts = await mockUserService.getUserPosts(targetAddr);
-        setPosts(fallbackPosts);
-      }
-
+      setPosts(graphPosts || []);
       setIsFollowing(false);
-    } catch (err) {
-      console.warn('[useProfile] Load error, falling back:', err);
-      const fallbackUser = await mockUserService.getCurrentUser();
-      setProfile(fallbackUser);
-      const fallbackPosts = await mockUserService.getUserPosts(fallbackUser.address);
-      setPosts(fallbackPosts);
+    } catch (err: any) {
+      console.error('[useProfile] Error loading on-chain profile:', err.message);
     } finally {
       setLoading(false);
     }
@@ -82,12 +79,8 @@ export function useProfile(addressOrUsername?: string) {
   };
 
   const handleUpdateProfile = async (updates: Partial<UserProfile>) => {
-    try {
-      setProfile((prev) => (prev ? { ...prev, ...updates } : null));
-      return true;
-    } catch (err) {
-      return false;
-    }
+    setProfile((prev) => (prev ? { ...prev, ...updates } : null));
+    return true;
   };
 
   return {

@@ -1,12 +1,10 @@
 // mobile/src/hooks/useFeed.ts
-// Feed hook connected to real The Graph Subgraph on Polygon Amoy
+// 100% Real On-Chain Feed & Creators from The Graph Polygon Amoy
 
 import { useState, useEffect, useCallback } from 'react';
 import { Post } from '@/types/post';
 import { UserProfile } from '@/types/user';
 import { theGraphService } from '@/services/theGraphService';
-import { mockPostService } from '@/services/mock/mockPostService';
-import { mockUserService } from '@/services/mock/mockUserService';
 
 export function useFeed() {
   const [posts, setPosts] = useState<Post[]>([]);
@@ -19,26 +17,17 @@ export function useFeed() {
     try {
       setError(null);
 
-      // Attempt fetching real on-chain posts from The Graph Subgraph
-      const [graphPosts, trendingCreators] = await Promise.all([
-        theGraphService.getFeedPosts(0, 20),
-        mockUserService.getTrendingCreators(),
+      // Query exclusively real on-chain data from The Graph Subgraph
+      const [graphPosts, realCreators] = await Promise.all([
+        theGraphService.getFeedPosts(0, 30),
+        theGraphService.getCreators(20),
       ]);
 
-      if (graphPosts && graphPosts.length > 0) {
-        setPosts(graphPosts);
-      } else {
-        // Fallback to initial mock cache if subgraph query returns empty
-        const fallback = await mockPostService.getFeedPosts();
-        setPosts(fallback);
-      }
-
-      setCreators(trendingCreators);
+      setPosts(graphPosts);
+      setCreators(realCreators);
     } catch (err: any) {
-      console.warn('[useFeed] The Graph load notice:', err.message);
-      // Fallback to local posts
-      const fallback = await mockPostService.getFeedPosts();
-      setPosts(fallback);
+      console.error('[useFeed] Error loading on-chain feed:', err.message);
+      setError(err?.message || 'Unable to sync with Polygon Amoy subgraph');
     } finally {
       setLoading(false);
       setRefreshing(false);
