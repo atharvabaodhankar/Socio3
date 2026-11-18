@@ -1,18 +1,14 @@
 // backend/server.js
-// Socio3 Backend Server
-//
-// Services:
-//   GET  /api/ipfs/:hash  — IPFS metadata with Redis cache
-//   POST /api/faucet      — Faucet proxy (password stays server-side)
-//   GET  /api/faucet/status
-//   GET  /health          — health check for Railway
+// Socio3 Backend Server — Security Hardened & Monitored
 //
 // Deploy: Railway (free tier, always-on)
-// Local:  node server.js  (or: npm run dev for nodemon)
+// Local:  Static checks & in-memory test suites (no local listening server)
 
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
 import ipfsRouter from './routes/ipfs.js';
 import faucetRouter from './routes/faucet.js';
 import feedRouter from './routes/feed.js';
@@ -21,25 +17,64 @@ import payuRouter from './routes/payu.js';
 import sparksRouter from './routes/sparks.js';
 import { getRedisClient } from './services/redis.js';
 
-const app  = express();
+const app = express();
 const PORT = process.env.PORT || 3001;
+
+// Trust reverse proxy (Railway, Render, Vercel)
+app.set('trust proxy', 1);
 
 // Store Redis client on Express app
 app.set('redis', getRedisClient());
 
-// ─── Middleware ───────────────────────────────────────────────────────────────
+// ─── Security Headers (Fix 9) ─────────────────────────────────────────────────
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  crossOriginEmbedderPolicy: false
+}));
 
-// CORS — allow frontend origin only
-// In development: also allow localhost:5173 (Vite default)
+// ─── Rate Limiting (Fix 9) ────────────────────────────────────────────────────
+
+// Global rate limiter: 200 requests per 15 minutes per IP
+const globalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 200,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests from this IP, please try again later', code: 'RATE_LIMIT_EXCEEDED' }
+});
+app.use('/api/', globalLimiter);
+
+// Sensitive Sparks operations limiter: 40 requests per 5 minutes
+const sparksLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000,
+  max: 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many Sparks operations, please slow down', code: 'SPARKS_RATE_LIMIT' }
+});
+app.use('/api/sparks/', sparksLimiter);
+
+// Payment initiation/callback limiter: 30 requests per 5 minutes
+const payuLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many payment requests, please try again later', code: 'PAYU_RATE_LIMIT' }
+});
+app.use('/api/payu/', payuLimiter);
+
+// ─── CORS Configuration ───────────────────────────────────────────────────────
 const allowedOrigins = [
-  process.env.FRONTEND_ORIGIN,           // production Vercel URL
-  'https://socio3.app',                   // custom domain
+  process.env.FRONTEND_ORIGIN,
+  'https://socio3.app',
   'https://www.socio3.app',
   'https://socio3.vercel.app',
-  'http://localhost:5173',                // Vite dev server
+  'http://localhost:5173',
   'http://localhost:3000',
+  'http://localhost:8081',
   'https://test.payu.in',
-  'https://secure.payu.in',
+  'https://secure.payu.in'
 ].filter(Boolean);
 
 // Explicitly permit payment gateway callback before generic CORS
@@ -47,15 +82,14 @@ app.use('/api/payu/callback', cors({ origin: true, credentials: true }));
 
 app.use(cors({
   origin: (origin, callback) => {
-    // Allow requests with no origin (mobile apps, curl, Postman)
+    // Allow requests with no origin (mobile apps, React Native, curl, Postman)
     if (!origin) return callback(null, true);
-    
-    // Check if origin is in explicit list or is a Socio3 domain/preview deployment
-    const isAllowed = allowedOrigins.includes(origin) || 
-                     origin.endsWith('.socio3.app') || 
-                     origin.endsWith('.payu.in') || 
-                     origin.endsWith('.payu.com') || 
-                     /^https:\/\/socio3(-[a-zA-Z0-9_-]+)?\.vercel\.app$/.test(origin);
+
+    const isAllowed = allowedOrigins.includes(origin) ||
+                      origin.endsWith('.socio3.app') ||
+                      origin.endsWith('.payu.in') ||
+                      origin.endsWith('.payu.com') ||
+                      /^https:\/\/socio3(-[a-zA-Z0-9_-]+)?\.vercel\.app$/.test(origin);
 
     if (isAllowed) {
       callback(null, true);
@@ -66,12 +100,12 @@ app.use(cors({
   },
   methods: ['GET', 'POST', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
-  credentials: true,
+  credentials: true
 }));
 
-
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+// Request body parsing limits (Fix 9: prevent payload flooding)
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
 // ─── Routes ───────────────────────────────────────────────────────────────────
 
@@ -109,26 +143,32 @@ app.use((req, res) => {
   res.status(404).json({ error: `Route not found: ${req.method} ${req.path}` });
 });
 
-// Error handler
+// Production error handler — hides stack traces and internal errors (Fix 9)
 app.use((err, req, res, next) => {
-  console.error('[Server] Unhandled error:', err.message);
-  res.status(500).json({ error: 'Internal server error' });
+  console.error('[Server Internal Error]', err.stack || err.message);
+  const isProd = process.env.NODE_ENV === 'production';
+  res.status(err.status || 500).json({
+    error: isProd ? 'Internal server error' : (err.message || 'Internal server error')
+  });
 });
 
-// ─── Start ────────────────────────────────────────────────────────────────────
+export default app;
 
-import { cacheTrendingFeed } from './routes/feed.js';
+// ─── Start Server (Only when run directly, not when imported by test suites) ───
 
-app.listen(PORT, () => {
-  console.log(`[Server] Socio3 backend running on port ${PORT}`);
-  console.log(`[Server] Health: http://localhost:${PORT}/health`);
+if (process.env.NODE_ENV !== 'test' && import.meta.url === `file://${process.argv[1]}`) {
+  const { cacheTrendingFeed } = await import('./routes/feed.js');
 
-  // Start the background trending pre-cacher after 5 seconds to let Redis establish connection
-  setTimeout(() => {
-    cacheTrendingFeed().catch(err => console.error('[Scheduler Init Error]', err));
-    // Refresh trending cache every 15 minutes
-    setInterval(() => {
-      cacheTrendingFeed().catch(err => console.error('[Scheduler Run Error]', err));
-    }, 15 * 60 * 1000);
-  }, 5000);
-});
+  app.listen(PORT, () => {
+    console.log(`[Server] Socio3 backend running on port ${PORT}`);
+    console.log(`[Server] Health: http://localhost:${PORT}/health`);
+
+    // Start background trending pre-cacher after 5 seconds
+    setTimeout(() => {
+      cacheTrendingFeed().catch((err) => console.error('[Scheduler Init Error]', err));
+      setInterval(() => {
+        cacheTrendingFeed().catch((err) => console.error('[Scheduler Run Error]', err));
+      }, 15 * 60 * 1000);
+    }, 5000);
+  });
+}

@@ -29,17 +29,17 @@ export const generatePayuHash = ({
 
 /**
  * Verify PayU response reverse hash
- * Format: salt|status||||||udf5|udf4|udf3|udf2|udf1|email|firstname|productinfo|amount|txnid|key
- * Note: If additional charges are applied, PayU sends additionalCharges|salt|status...
+ * Standard PayU formula:
+ * salt|status|udf10|udf9|udf8|udf7|udf6|udf5|udf4|udf3|udf2|udf1|email|firstname|productinfo|amount|txnid|key
  */
 export const verifyPayuReverseHash = (body) => {
   const {
     status,
     txnid,
     amount,
-    productinfo,
-    firstname,
-    email,
+    productinfo = '',
+    firstname = '',
+    email = '',
     udf1 = '',
     udf2 = '',
     udf3 = '',
@@ -51,8 +51,28 @@ export const verifyPayuReverseHash = (body) => {
   } = body;
 
   const formattedAmount = parseFloat(amount).toFixed(2);
+  const salt = process.env.PAYU_MERCHANT_SALT || PAYU_SALT;
+  const merchantKey = key || process.env.PAYU_MERCHANT_KEY || PAYU_KEY;
 
-  let reverseHashString = `${PAYU_SALT}|${status}||||||${udf5}|${udf4}|${udf3}|${udf2}|${udf1}|${email}|${firstname}|${productinfo}|${formattedAmount}|${txnid}|${key || PAYU_KEY}`;
+  // 17 fields after salt (udf10..6 empty)
+  const fields = [
+    salt,
+    status,
+    '', '', '', '', '', // udf10, udf9, udf8, udf7, udf6
+    udf5,
+    udf4,
+    udf3,
+    udf2,
+    udf1,
+    email,
+    firstname,
+    productinfo,
+    formattedAmount,
+    txnid,
+    merchantKey
+  ];
+
+  let reverseHashString = fields.join('|');
 
   if (additionalCharges) {
     reverseHashString = `${additionalCharges}|${reverseHashString}`;
@@ -72,7 +92,7 @@ export const verifyPayuReverseHash = (body) => {
  * Get PayU gateway endpoint and mode
  */
 export const getPayuConfig = () => ({
-  key: PAYU_KEY,
-  baseUrl: PAYU_BASE_URL,
-  mode: process.env.PAYU_MODE || 'test'
+  key: process.env.PAYU_MERCHANT_KEY || PAYU_KEY,
+  baseUrl: process.env.PAYU_BASE_URL || PAYU_BASE_URL,
+  mode: (process.env.PAYU_MODE || 'test').toLowerCase()
 });

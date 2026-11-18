@@ -1,10 +1,103 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // TEMPORARY: Open rules for local testing
-    // TODO: Implement proper authentication integration before production
-    match /{document=**} {
+    // ── Sparks In-App Economy Security (Privileged backend operations only) ──
+    // Users can observe their balance via onSnapshot, but NEVER modify it directly
+    match /users_sparks/{userId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Spark ledger transactions are append-only by backend Admin SDK
+    match /spark_transactions/{txId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Creator withdrawals & UPI references are strictly server-side
+    match /spark_withdrawals/{withdrawId} {
+      allow read, write: if false;
+    }
+
+    // Payment gateway intents & verification hashes
+    match /payment_intents/{txnid} {
+      allow read, write: if false;
+    }
+
+    // ── Existing Social & Community Collections ──
+    // Retain client read/write access for existing website social interactions
+    match /likes/{likeId} {
       allow read, write: if true;
+    }
+
+    match /comments/{commentId} {
+      allow read, write: if true;
+    }
+
+    match /postStats/{postId} {
+      allow read, write: if true;
+    }
+
+    match /chats/{chatId} {
+      allow read, write: if true;
+
+      match /messages/{messageId} {
+        allow read, write: if true;
+      }
+    }
+
+    match /users/{userId} {
+      allow read, write: if true;
+    }
+
+    match /tips/{tipId} {
+      allow read, write: if true;
+    }
+
+    match /welcomeGifts/{giftId} {
+      allow read, write: if true;
+    }
+
+    match /savedPosts/{id} {
+      allow read, write: if true;
+    }
+
+    match /likedPosts/{id} {
+      allow read, write: if true;
+    }
+
+    match /notifications/{id} {
+      allow read, write: if true;
+    }
+
+    match /reports/{id} {
+      allow read, write: if true;
+    }
+
+    match /removals/{id} {
+      allow read, write: if true;
+    }
+
+    match /postSettings/{id} {
+      allow read, write: if true;
+    }
+
+    match /userInterests/{userId} {
+      allow read, write: if true;
+    }
+
+    match /posts/{postId} {
+      allow read, write: if true;
+    }
+
+    match /postMetadata/{postId} {
+      allow read, write: if true;
+    }
+
+    // Fallback: Disallow unlisted collection writes
+    match /{document=**} {
+      allow read: if true;
+      allow write: if false;
     }
   }
 }

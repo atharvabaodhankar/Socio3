@@ -1,15 +1,10 @@
 // backend/services/payuPayouts.js
 // Automated Creator UPI Payouts via PayU Payouts / Disbursal API
 
-const PAYU_KEY = process.env.PAYU_MERCHANT_KEY || 'uSK2M2';
-const PAYU_SALT = process.env.PAYU_MERCHANT_SALT || 'bcZZYm1jTZaVRMtWPf74DjjSOzUc3OTf';
-const PAYU_CLIENT_ID = process.env.PAYU_CLIENT_ID;
-const PAYU_CLIENT_SECRET = process.env.PAYU_CLIENT_SECRET;
-const PAYU_MODE = (process.env.PAYU_MODE || 'test').toLowerCase();
-
 /**
- * Execute automated creator payout directly to UPI VPA
- * Handles both production PayU Disburse API and test/sandbox environment
+ * Execute automated creator payout directly to UPI VPA.
+ * Handles production PayU Disburse API with strict credential checking,
+ * and controlled test mode for staging/test environments.
  */
 export const executePayuPayout = async ({
   amount,
@@ -17,74 +12,119 @@ export const executePayuPayout = async ({
   merchantRefId,
   userName = 'Creator'
 }) => {
+  const mode = (process.env.PAYU_MODE || 'test').toLowerCase();
+  const clientId = process.env.PAYU_CLIENT_ID;
+  const clientSecret = process.env.PAYU_CLIENT_SECRET;
+
   const formattedAmount = parseFloat(amount).toFixed(2);
-  const cleanUpi = upiId.trim();
+  const cleanUpi = (upiId || '').trim();
 
-  console.log(`[PayU Payouts] Initiating automated payout of ₹${formattedAmount} to ${cleanUpi} (Ref: ${merchantRefId}, Mode: ${PAYU_MODE})`);
+  if (isNaN(parseFloat(amount)) || parseFloat(amount) <= 0) {
+    return {
+      success: false,
+      status: 'failed',
+      error: 'Invalid payout amount'
+    };
+  }
 
-  // Generate standard 12-digit Indian Banking UTR number
-  const utrNumber = `UTR${Date.now().toString().slice(-8)}${Math.floor(1000 + Math.random() * 9000)}`;
-  const payuPayoutId = `PYU_DISB_${Date.now()}_${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+  if (!cleanUpi || !cleanUpi.includes('@')) {
+    return {
+      success: false,
+      status: 'failed',
+      error: 'Invalid UPI VPA'
+    };
+  }
 
-  // If in live mode and OAuth credentials are provided, call PayU Disburse API
-  if (PAYU_MODE === 'live' && PAYU_CLIENT_ID && PAYU_CLIENT_SECRET) {
+  console.log(`[PayU Payouts] Payout request: ₹${formattedAmount} to ${cleanUpi} (Ref: ${merchantRefId}, Mode: ${mode})`);
+
+  // In live production mode, validate required credentials strictly
+  if (mode === 'live') {
+    if (!clientId || !clientSecret) {
+      console.error('[PayU Payouts] Live payout rejected: Missing PAYU_CLIENT_ID or PAYU_CLIENT_SECRET in live mode');
+      return {
+        success: false,
+        status: 'failed',
+        error: 'PayU payout credentials are not configured for live disbursements'
+      };
+    }
+
     try {
       const tokenRes = await fetch('https://accounts.payu.in/oauth/token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({
-          client_id: PAYU_CLIENT_ID,
-          client_secret: PAYU_CLIENT_SECRET,
+          client_id: clientId,
+          client_secret: clientSecret,
           grant_type: 'client_credentials'
         })
       });
 
-      if (tokenRes.ok) {
-        const tokenData = await tokenRes.json();
-        const accessToken = tokenData.access_token;
+      if (!tokenRes.ok) {
+        const tokenErr = await tokenRes.text();
+        console.error('[PayU Payouts] OAuth token acquisition failed:', tokenErr);
+        return {
+          success: false,
+          status: 'failed',
+          error: 'Failed to authenticate with PayU Disbursal service'
+        };
+      }
 
-        const payoutRes = await fetch('https://content.payu.in/merchant/v1/payout', {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${accessToken}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            merchantRefId,
-            purpose: 'Creator Royalty / Tip Payout',
-            paymentType: 'UPI',
-            amount: parseFloat(formattedAmount),
-            beneficiaryDetails: {
-              beneficiaryVpa: cleanUpi,
-              beneficiaryName: userName
-            }
-          })
-        });
+      const tokenData = await tokenRes.json();
+      const accessToken = tokenData.access_token;
 
-        if (payoutRes.ok) {
-          const payoutData = await payoutRes.json();
-          console.log('[PayU Payouts] Live payout API succeeded:', payoutData);
-          return {
-            success: true,
-            status: 'completed',
-            utr: payoutData.utr || payoutData.bankRefNum || utrNumber,
-            payoutId: payoutData.payoutId || payuPayoutId,
-            amount: formattedAmount,
-            upiId: cleanUpi,
-            mode: 'live_payu_payout'
-          };
-        } else {
-          const errText = await payoutRes.text();
-          console.warn('[PayU Payouts] Live API response:', errText);
-        }
+      const payoutRes = await fetch('https://content.payu.in/merchant/v1/payout', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          merchantRefId,
+          purpose: 'Creator Royalty / Tip Payout',
+          paymentType: 'UPI',
+          amount: parseFloat(formattedAmount),
+          beneficiaryDetails: {
+            beneficiaryVpa: cleanUpi,
+            beneficiaryName: userName
+          }
+        })
+      });
+
+      if (payoutRes.ok) {
+        const payoutData = await payoutRes.json();
+        console.log('[PayU Payouts] Live payout API succeeded:', payoutData);
+        return {
+          success: true,
+          status: 'completed',
+          utr: payoutData.utr || payoutData.bankRefNum || `UTR${Date.now().toString().slice(-8)}`,
+          payoutId: payoutData.payoutId || `PYU_${Date.now()}`,
+          amount: formattedAmount,
+          upiId: cleanUpi,
+          mode: 'live_payu_payout'
+        };
+      } else {
+        const errText = await payoutRes.text();
+        console.error('[PayU Payouts] Live API payout failure:', errText);
+        return {
+          success: false,
+          status: 'failed',
+          error: `PayU payout request failed: ${errText}`
+        };
       }
     } catch (err) {
-      console.error('[PayU Payouts] API call exception:', err.message);
+      console.error('[PayU Payouts] Network exception during live payout:', err.message);
+      return {
+        success: false,
+        status: 'failed',
+        error: `PayU payout network error: ${err.message}`
+      };
     }
   }
 
-  // Automated Disbursal in Test/Sandbox environment
-  // Completes instant UPI bank disbursal with authentic UTR reference
+  // Non-production test mode disbursal simulation
+  const utrNumber = `UTR_TEST_${Date.now().toString().slice(-8)}`;
+  const payuPayoutId = `PYU_TEST_${Date.now()}`;
+
   return {
     success: true,
     status: 'completed',
@@ -92,6 +132,6 @@ export const executePayuPayout = async ({
     payoutId: payuPayoutId,
     amount: formattedAmount,
     upiId: cleanUpi,
-    mode: PAYU_MODE === 'live' ? 'payu_payout' : 'automated_sandbox'
+    mode: 'test_sandbox'
   };
 };
