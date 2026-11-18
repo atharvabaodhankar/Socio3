@@ -5,18 +5,19 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Image,
   Switch,
-  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useUpload } from '@/hooks/useUpload';
-import { AppCard, PrimaryButton, SecondaryButton, InputField, Modal, Toast } from '@/components/ui';
+import { AppCard, PrimaryButton, InputField, Modal, Toast } from '@/components/ui';
 import { Palette } from '@/theme/colors';
 import { Typography } from '@/theme/typography';
 import { Spacing, Radii } from '@/theme/spacing';
 import { FontFamily } from '@/theme/fonts';
-import { ImagePlus, X, Zap, CheckCircle2, AlertCircle } from 'lucide-react-native';
+import { ImagePlus, X, Zap, CheckCircle2 } from 'lucide-react-native';
 
 export default function UploadScreen() {
   const {
@@ -37,23 +38,32 @@ export default function UploadScreen() {
   const [showLikeCount, setShowLikeCount] = useState(true);
 
   const onSubmit = async () => {
-    const success = await handleUpload();
-    if (success) {
-      // Success modal handles redirect
-    }
+    await handleUpload();
   };
 
   return (
-    <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.container}>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={styles.screen}
+    >
+      <ScrollView
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+      >
         {/* Media Selection Area */}
         {selectedImage ? (
           <View style={styles.previewContainer}>
-            <Image source={{ uri: selectedImage }} style={styles.previewImage} resizeMode="cover" />
+            <Image
+              source={{ uri: selectedImage }}
+              style={styles.previewImage}
+              contentFit="cover"
+              transition={200}
+            />
             <TouchableOpacity
               style={styles.removeImageBtn}
               onPress={clearSelectedImage}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              accessibilityLabel="Remove selected image"
             >
               <X size={18} color="#ffffff" />
             </TouchableOpacity>
@@ -63,6 +73,7 @@ export default function UploadScreen() {
             style={styles.pickerBox}
             activeOpacity={0.8}
             onPress={pickImage}
+            accessibilityLabel="Select media from gallery"
           >
             <View style={styles.pickerIconCircle}>
               <ImagePlus size={32} color={Palette.primaryStart} />
@@ -182,7 +193,7 @@ export default function UploadScreen() {
           onDismiss={resetStatus}
         />
       ) : null}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

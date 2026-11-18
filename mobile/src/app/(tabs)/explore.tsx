@@ -5,13 +5,13 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Image,
   RefreshControl,
   Dimensions,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useExplore, ExploreTab } from '@/hooks/useExplore';
-import { AppCard, Avatar, SecondaryButton, Toast } from '@/components/ui';
+import { AppCard, Avatar, SecondaryButton, Toast, EmptyState } from '@/components/ui';
 import { Palette } from '@/theme/colors';
 import { Typography } from '@/theme/typography';
 import { Spacing, Radii } from '@/theme/spacing';
@@ -53,6 +53,9 @@ export default function ExploreScreen() {
                 onPress={() => setActiveTab(tab.id)}
                 activeOpacity={0.8}
                 style={[styles.tabChip, isActive && styles.tabChipActive]}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isActive }}
+                accessibilityLabel={`${tab.label} posts tab`}
               >
                 {tab.icon}
                 <Text style={[styles.tabLabel, isActive && styles.tabLabelActive]}>
@@ -72,7 +75,7 @@ export default function ExploreScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.creatorsScroll}
         >
-          {creators.slice(1, 4).map((creator) => (
+          {creators.slice(1, 5).map((creator) => (
             <AppCard key={creator.address} style={styles.creatorCard} variant="elevated">
               <Avatar
                 name={creator.displayName || creator.username}
@@ -97,33 +100,50 @@ export default function ExploreScreen() {
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Discover Posts</Text>
         </View>
-        <View style={styles.gridContainer}>
-          {posts.map((post) => (
-            <TouchableOpacity
-              key={post.id}
-              style={styles.gridItem}
-              activeOpacity={0.85}
-              onPress={() => router.push(`/post/${post.id}`)}
-            >
-              {post.imageUrl ? (
-                <Image source={{ uri: post.imageUrl }} style={styles.gridImage} resizeMode="cover" />
-              ) : (
-                <View style={styles.gridTextPlaceholder}>
-                  <Text style={styles.gridCaption} numberOfLines={4}>
-                    {post.caption}
-                  </Text>
+
+        {posts.length > 0 ? (
+          <View style={styles.gridContainer}>
+            {posts.map((post) => (
+              <TouchableOpacity
+                key={post.id}
+                style={styles.gridItem}
+                activeOpacity={0.85}
+                onPress={() => router.push(`/post/${post.id}`)}
+                accessibilityLabel={`View post ${post.id}`}
+              >
+                {post.imageUrl ? (
+                  <Image
+                    source={{ uri: post.imageUrl }}
+                    style={styles.gridImage}
+                    contentFit="cover"
+                    transition={200}
+                    cachePolicy="memory-disk"
+                  />
+                ) : (
+                  <View style={styles.gridTextPlaceholder}>
+                    <Text style={styles.gridCaption} numberOfLines={4}>
+                      {post.caption}
+                    </Text>
+                  </View>
+                )}
+                {/* Bottom stats overlay */}
+                <View style={styles.gridOverlay}>
+                  <View style={styles.gridStat}>
+                    <Heart size={12} color="#ffffff" fill="#ffffff" />
+                    <Text style={styles.gridStatText}>{post.likesCount || 0}</Text>
+                  </View>
                 </View>
-              )}
-              {/* Bottom stats overlay */}
-              <View style={styles.gridOverlay}>
-                <View style={styles.gridStat}>
-                  <Heart size={12} color="#ffffff" fill="#ffffff" />
-                  <Text style={styles.gridStatText}>{post.likesCount || 0}</Text>
-                </View>
-              </View>
-            </TouchableOpacity>
-          ))}
-        </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+        ) : (
+          <EmptyState
+            title="No Posts in this Category"
+            description="Be the first to post under this category on Polygon Amoy!"
+            actionTitle="Create Post"
+            onAction={() => router.push('/upload')}
+          />
+        )}
       </ScrollView>
 
       <Toast

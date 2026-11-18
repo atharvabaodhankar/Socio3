@@ -5,9 +5,9 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Image,
   Dimensions,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useProfile } from '@/hooks/useProfile';
 import {
@@ -18,7 +18,7 @@ import {
   Modal,
   InputField,
   Toast,
-  Badge,
+  EmptyState,
 } from '@/components/ui';
 import { Palette } from '@/theme/colors';
 import { Typography } from '@/theme/typography';
@@ -174,30 +174,46 @@ export default function ProfileScreen() {
           <Text style={styles.postsTitle}>Posts ({posts.length})</Text>
         </View>
 
-        <View style={styles.postsGrid}>
-          {posts.map((post) => (
-            <TouchableOpacity
-              key={post.id}
-              style={styles.gridCell}
-              activeOpacity={0.8}
-              onPress={() => router.push(`/post/${post.id}`)}
-            >
-              {post.imageUrl ? (
-                <Image source={{ uri: post.imageUrl }} style={styles.gridImage} resizeMode="cover" />
-              ) : (
-                <View style={styles.gridCellPlaceholder}>
-                  <Text style={styles.gridCellText} numberOfLines={3}>
-                    {post.caption}
-                  </Text>
+        {posts.length > 0 ? (
+          <View style={styles.postsGrid}>
+            {posts.map((post) => (
+              <TouchableOpacity
+                key={post.id}
+                style={styles.gridCell}
+                activeOpacity={0.8}
+                onPress={() => router.push(`/post/${post.id}`)}
+                accessibilityLabel={`View post ${post.id}`}
+              >
+                {post.imageUrl ? (
+                  <Image
+                    source={{ uri: post.imageUrl }}
+                    style={styles.gridImage}
+                    contentFit="cover"
+                    transition={200}
+                    cachePolicy="memory-disk"
+                  />
+                ) : (
+                  <View style={styles.gridCellPlaceholder}>
+                    <Text style={styles.gridCellText} numberOfLines={3}>
+                      {post.caption}
+                    </Text>
+                  </View>
+                )}
+                <View style={styles.cellLikesOverlay}>
+                  <Heart size={10} color="#ffffff" fill="#ffffff" />
+                  <Text style={styles.cellLikesCount}>{post.likesCount || 0}</Text>
                 </View>
-              )}
-              <View style={styles.cellLikesOverlay}>
-                <Heart size={10} color="#ffffff" fill="#ffffff" />
-                <Text style={styles.cellLikesCount}>{post.likesCount || 0}</Text>
-              </View>
-            </TouchableOpacity>
-          ))}
-        </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+        ) : (
+          <View style={{ paddingHorizontal: Spacing.xl }}>
+            <EmptyState
+              title="No Posts Yet"
+              description="Posts shared by this creator will appear in this decentralized gallery."
+            />
+          </View>
+        )}
       </ScrollView>
 
       {/* Edit Profile Modal */}

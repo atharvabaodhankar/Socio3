@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  TouchableOpacity,
+  Pressable,
   Text,
   StyleSheet,
   ViewStyle,
@@ -8,6 +8,11 @@ import {
   ActivityIndicator,
   View,
 } from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+} from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Palette } from '@/theme/colors';
 import { Typography } from '@/theme/typography';
@@ -25,10 +30,11 @@ export interface ButtonProps {
   icon?: React.ReactNode;
   iconPosition?: 'left' | 'right';
   size?: 'sm' | 'md' | 'lg';
+  accessibilityLabel?: string;
 }
 
 /**
- * GradientButton: Primary Socio3 CTA with purple brand gradient (#667eea to #764ba2)
+ * GradientButton: Primary Socio3 CTA with purple brand gradient and spring feedback
  */
 export const GradientButton: React.FC<ButtonProps> = ({
   title,
@@ -40,43 +46,58 @@ export const GradientButton: React.FC<ButtonProps> = ({
   icon,
   iconPosition = 'left',
   size = 'md',
+  accessibilityLabel,
 }) => {
   const isInteractive = !disabled && !loading;
+  const scale = useSharedValue(1);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
 
   const sizeStyle = size === 'sm' ? styles.sizeSm : size === 'lg' ? styles.sizeLg : styles.sizeMd;
   const textSizeStyle = size === 'sm' ? styles.textSm : size === 'lg' ? styles.textLg : styles.textMd;
 
   return (
-    <TouchableOpacity
-      onPress={onPress}
-      disabled={!isInteractive}
-      activeOpacity={0.8}
-      style={[styles.container, Shadows.primaryButtonGlow, disabled && styles.disabled, style]}
-    >
-      <LinearGradient
-        colors={disabled ? ['#333333', '#222222'] : (Palette.primaryGradient as unknown as [string, string])}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={[styles.gradient, sizeStyle]}
+    <Animated.View style={[animatedStyle, style]}>
+      <Pressable
+        onPress={onPress}
+        onPressIn={() => {
+          if (isInteractive) scale.value = withSpring(0.97, { damping: 12 });
+        }}
+        onPressOut={() => {
+          if (isInteractive) scale.value = withSpring(1, { damping: 12 });
+        }}
+        disabled={!isInteractive}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel || title}
+        style={[styles.container, Shadows.primaryButtonGlow, disabled && styles.disabled]}
       >
-        {loading ? (
-          <ActivityIndicator color={Palette.textPrimary} size="small" />
-        ) : (
-          <View style={styles.content}>
-            {icon && iconPosition === 'left' ? <View style={styles.iconLeft}>{icon}</View> : null}
-            <Text style={[styles.gradientText, textSizeStyle, textStyle]}>{title}</Text>
-            {icon && iconPosition === 'right' ? <View style={styles.iconRight}>{icon}</View> : null}
-          </View>
-        )}
-      </LinearGradient>
-    </TouchableOpacity>
+        <LinearGradient
+          colors={disabled ? ['#333333', '#222222'] : (Palette.primaryGradient as unknown as [string, string])}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[styles.gradient, sizeStyle]}
+        >
+          {loading ? (
+            <ActivityIndicator color={Palette.textPrimary} size="small" />
+          ) : (
+            <View style={styles.content}>
+              {icon && iconPosition === 'left' ? <View style={styles.iconLeft}>{icon}</View> : null}
+              <Text style={[styles.gradientText, textSizeStyle, textStyle]}>{title}</Text>
+              {icon && iconPosition === 'right' ? <View style={styles.iconRight}>{icon}</View> : null}
+            </View>
+          )}
+        </LinearGradient>
+      </Pressable>
+    </Animated.View>
   );
 };
 
 export const PrimaryButton = GradientButton;
 
 /**
- * SecondaryButton: Dark glass / outline button with white text
+ * SecondaryButton: Dark glass / outline button with spring feedback
  */
 export const SecondaryButton: React.FC<ButtonProps> = ({
   title,
@@ -88,28 +109,44 @@ export const SecondaryButton: React.FC<ButtonProps> = ({
   icon,
   iconPosition = 'left',
   size = 'md',
+  accessibilityLabel,
 }) => {
   const isInteractive = !disabled && !loading;
+  const scale = useSharedValue(1);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
   const sizeStyle = size === 'sm' ? styles.sizeSm : size === 'lg' ? styles.sizeLg : styles.sizeMd;
   const textSizeStyle = size === 'sm' ? styles.textSm : size === 'lg' ? styles.textLg : styles.textMd;
 
   return (
-    <TouchableOpacity
-      onPress={onPress}
-      disabled={!isInteractive}
-      activeOpacity={0.7}
-      style={[styles.container, styles.secondary, sizeStyle, disabled && styles.disabled, style]}
-    >
-      {loading ? (
-        <ActivityIndicator color={Palette.textPrimary} size="small" />
-      ) : (
-        <View style={styles.content}>
-          {icon && iconPosition === 'left' ? <View style={styles.iconLeft}>{icon}</View> : null}
-          <Text style={[styles.secondaryText, textSizeStyle, textStyle]}>{title}</Text>
-          {icon && iconPosition === 'right' ? <View style={styles.iconRight}>{icon}</View> : null}
-        </View>
-      )}
-    </TouchableOpacity>
+    <Animated.View style={[animatedStyle, style]}>
+      <Pressable
+        onPress={onPress}
+        onPressIn={() => {
+          if (isInteractive) scale.value = withSpring(0.97, { damping: 12 });
+        }}
+        onPressOut={() => {
+          if (isInteractive) scale.value = withSpring(1, { damping: 12 });
+        }}
+        disabled={!isInteractive}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel || title}
+        style={[styles.container, styles.secondary, sizeStyle, disabled && styles.disabled]}
+      >
+        {loading ? (
+          <ActivityIndicator color={Palette.textPrimary} size="small" />
+        ) : (
+          <View style={styles.content}>
+            {icon && iconPosition === 'left' ? <View style={styles.iconLeft}>{icon}</View> : null}
+            <Text style={[styles.secondaryText, textSizeStyle, textStyle]}>{title}</Text>
+            {icon && iconPosition === 'right' ? <View style={styles.iconRight}>{icon}</View> : null}
+          </View>
+        )}
+      </Pressable>
+    </Animated.View>
   );
 };
 
@@ -135,25 +172,39 @@ export const IconButton: React.FC<IconButtonProps> = ({
   size = 44,
   accessibilityLabel,
 }) => {
+  const scale = useSharedValue(1);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
   const variantStyle =
     variant === 'glass' ? styles.iconGlass : variant === 'solid' ? styles.iconSolid : styles.iconGhost;
 
   return (
-    <TouchableOpacity
-      onPress={onPress}
-      disabled={disabled}
-      activeOpacity={0.6}
-      accessibilityLabel={accessibilityLabel}
-      style={[
-        styles.iconButtonBase,
-        { width: size, height: size, borderRadius: size / 2 },
-        variantStyle,
-        disabled && styles.disabled,
-        style,
-      ]}
-    >
-      {icon}
-    </TouchableOpacity>
+    <Animated.View style={animatedStyle}>
+      <Pressable
+        onPress={onPress}
+        onPressIn={() => {
+          if (!disabled) scale.value = withSpring(0.9, { damping: 10 });
+        }}
+        onPressOut={() => {
+          if (!disabled) scale.value = withSpring(1, { damping: 10 });
+        }}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        style={[
+          styles.iconButtonBase,
+          { width: size, height: size, borderRadius: size / 2 },
+          variantStyle,
+          disabled && styles.disabled,
+          style,
+        ]}
+      >
+        {icon}
+      </Pressable>
+    </Animated.View>
   );
 };
 
@@ -176,17 +227,17 @@ const styles = StyleSheet.create({
   sizeSm: {
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.md,
-    minHeight: 36,
+    minHeight: 38,
   },
   sizeMd: {
     paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.xl,
-    minHeight: 46,
+    minHeight: 48,
   },
   sizeLg: {
     paddingVertical: Spacing.lg,
     paddingHorizontal: Spacing['2xl'],
-    minHeight: 54,
+    minHeight: 56,
   },
   content: {
     flexDirection: 'row',
@@ -237,4 +288,3 @@ const styles = StyleSheet.create({
     borderColor: Palette.borderDefault,
   },
 });
-

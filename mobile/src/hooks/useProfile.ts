@@ -76,3 +76,4 @@ export function useProfile(addressOrUsername?: string) {
     reloadProfile: loadProfile,
   };
 }
+

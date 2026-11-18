@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -6,12 +6,13 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
+  RefreshControl,
+  Keyboard,
 } from 'react-native';
 import { useWallet } from '@/hooks/useWallet';
 import {
   AppCard,
   PrimaryButton,
-  SecondaryButton,
   Badge,
   Modal,
   InputField,
@@ -33,6 +34,8 @@ import {
   Send,
 } from 'lucide-react-native';
 
+const PREDEFINED_SPARKS = ['10', '25', '50', '100', '250', '500'];
+
 export default function WalletScreen() {
   const {
     balanceData,
@@ -42,13 +45,21 @@ export default function WalletScreen() {
     message,
     claimWelcome,
     clearMessage,
+    reloadWallet,
   } = useWallet();
 
+  const [refreshing, setRefreshing] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [isSendModalOpen, setIsSendModalOpen] = useState(false);
   const [recipient, setRecipient] = useState('');
-  const [amount, setAmount] = useState('10');
+  const [amount, setAmount] = useState('25');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await reloadWallet();
+    setRefreshing(false);
+  }, [reloadWallet]);
 
   const copyToClipboard = (text: string, key: string) => {
     setCopiedKey(key);
@@ -57,13 +68,15 @@ export default function WalletScreen() {
   };
 
   const handleSendTip = () => {
+    Keyboard.dismiss();
     if (!recipient.trim() || !amount) return;
     setToastMessage(`Sent ${amount} Sparks to ${formatAddress(recipient.trim())}! ⚡️`);
     setIsSendModalOpen(false);
     setRecipient('');
+    setAmount('25');
   };
 
-  if (loading || !balanceData) {
+  if (loading && !refreshing && !balanceData) {
     return (
       <View style={[styles.screen, styles.center]}>
         <ActivityIndicator size="large" color={Palette.accentGold} />
@@ -74,7 +87,18 @@ export default function WalletScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={Palette.accentGold}
+            colors={[Palette.accentGold]}
+          />
+        }
+      >
         {/* Sparks Balance Hero Card */}
         <AppCard style={styles.heroCard} variant="accent">
           <View style={styles.heroHeader}>
@@ -83,7 +107,9 @@ export default function WalletScreen() {
           </View>
           <View style={styles.balanceRow}>
             <Zap size={36} color={Palette.accentGold} fill={Palette.accentGold} />
-            <Text style={styles.balanceValue}>{formatSparks(balanceData.balance)}</Text>
+            <Text style={styles.balanceValue}>
+              {balanceData ? formatSparks(balanceData.balance) : '0'}
+            </Text>
             <Text style={styles.currencyCode}>SPARKS</Text>
           </View>
           <Text style={styles.heroSubtext}>
@@ -96,12 +122,13 @@ export default function WalletScreen() {
               icon={<Send size={16} color="#ffffff" />}
               onPress={() => setIsSendModalOpen(true)}
               style={styles.heroBtn}
+              accessibilityLabel="Tip a Creator"
             />
           </View>
         </AppCard>
 
         {/* Claim 50 Welcome Sparks Card */}
-        {!balanceData.welcomeClaimed ? (
+        {balanceData && !balanceData.welcomeClaimed ? (
           <AppCard style={styles.welcomeCard} variant="glass">
             <View style={styles.welcomeHeader}>
               <View style={styles.welcomeIconCircle}>
@@ -119,37 +146,43 @@ export default function WalletScreen() {
               onPress={claimWelcome}
               loading={claiming}
               disabled={claiming}
+              accessibilityLabel="Claim 50 Free Welcome Sparks"
             />
           </AppCard>
         ) : null}
 
         {/* Web3 Account Details Card */}
-        <AppCard style={styles.accountCard} variant="elevated">
-          <Text style={styles.cardTitle}>Account & Smart Wallet</Text>
+        {balanceData ? (
+          <AppCard style={styles.accountCard} variant="elevated">
+            <Text style={styles.cardTitle}>Account & Smart Wallet</Text>
 
-          {/* Smart Account */}
-          <View style={styles.accountRow}>
-            <View style={styles.accountLabelGroup}>
-              <View style={styles.accountIcon}>
-                <ShieldCheck size={18} color={Palette.accentGold} />
+            {/* Smart Account */}
+            <View style={styles.accountRow}>
+              <View style={styles.accountLabelGroup}>
+                <View style={styles.accountIcon}>
+                  <ShieldCheck size={18} color={Palette.accentGold} />
+                </View>
+                <View>
+                  <Text style={styles.accountLabel}>ERC-4337 Smart Account</Text>
+                  <Text style={styles.accountValue}>{formatAddress(balanceData.address, 10, 8)}</Text>
+                </View>
               </View>
-              <View>
-                <Text style={styles.accountLabel}>ERC-4337 Smart Account</Text>
-                <Text style={styles.accountValue}>{formatAddress(balanceData.address, 10, 8)}</Text>
-              </View>
+              <TouchableOpacity
+                onPress={() => copyToClipboard(balanceData.address, 'smart')}
+                style={styles.copyBtn}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                accessibilityRole="button"
+                accessibilityLabel="Copy smart account address"
+              >
+                {copiedKey === 'smart' ? (
+                  <Check size={16} color={Palette.success} />
+                ) : (
+                  <Copy size={16} color={Palette.textSecondary} />
+                )}
+              </TouchableOpacity>
             </View>
-            <TouchableOpacity
-              onPress={() => copyToClipboard(balanceData.address, 'smart')}
-              style={styles.copyBtn}
-            >
-              {copiedKey === 'smart' ? (
-                <Check size={16} color={Palette.success} />
-              ) : (
-                <Copy size={16} color={Palette.textSecondary} />
-              )}
-            </TouchableOpacity>
-          </View>
-        </AppCard>
+          </AppCard>
+        ) : null}
 
         {/* Sparks Activity Ledger */}
         <View style={styles.historyHeader}>
@@ -205,19 +238,44 @@ export default function WalletScreen() {
           placeholder="0x... or @username"
           value={recipient}
           onChangeText={setRecipient}
+          autoCapitalize="none"
+          autoCorrect={false}
         />
+
+        <Text style={styles.quickLabel}>Select Amount (Sparks)</Text>
+        <View style={styles.chipRow}>
+          {PREDEFINED_SPARKS.map((preset) => {
+            const isSelected = amount === preset;
+            return (
+              <TouchableOpacity
+                key={preset}
+                onPress={() => setAmount(preset)}
+                style={[styles.chip, isSelected && styles.chipSelected]}
+                accessibilityRole="button"
+                accessibilityLabel={`${preset} Sparks`}
+              >
+                <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
+                  {preset}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
         <InputField
-          label="Sparks Amount"
-          placeholder="10"
+          label="Custom Sparks Amount"
+          placeholder="Enter amount"
           value={amount}
           onChangeText={setAmount}
           keyboardType="numeric"
         />
+
         <PrimaryButton
-          title={`Send ${amount || '0'} Sparks`}
+          title={`Send ${amount || '0'} Sparks ⚡️`}
           onPress={handleSendTip}
-          disabled={!recipient.trim() || !amount}
+          disabled={!recipient.trim() || !amount || Number(amount) <= 0}
           style={{ marginTop: Spacing.md }}
+          accessibilityLabel={`Confirm sending ${amount || '0'} Sparks`}
         />
       </Modal>
 
@@ -445,5 +503,39 @@ const styles = StyleSheet.create({
     color: Palette.textMuted,
     fontFamily: FontFamily.bodyRegular,
     fontSize: Typography.sizes.sm,
+  },
+  quickLabel: {
+    color: Palette.textSecondary,
+    fontFamily: FontFamily.bodyMedium,
+    fontSize: Typography.sizes.xs,
+    marginBottom: Spacing.xs,
+    marginTop: Spacing.xs,
+  },
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.xs,
+    marginBottom: Spacing.md,
+  },
+  chip: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: Radii.full,
+    backgroundColor: Palette.surfaceElevated,
+    borderWidth: 1,
+    borderColor: Palette.borderSubtle,
+  },
+  chipSelected: {
+    backgroundColor: 'rgba(245, 158, 11, 0.18)',
+    borderColor: Palette.accentGold,
+  },
+  chipText: {
+    color: Palette.textMuted,
+    fontFamily: FontFamily.bodyMedium,
+    fontSize: Typography.sizes.xs,
+  },
+  chipTextSelected: {
+    color: Palette.accentGold,
+    fontFamily: FontFamily.bodyBold,
   },
 });

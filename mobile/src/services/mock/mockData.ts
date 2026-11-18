@@ -196,3 +196,4 @@ export const MOCK_SPARKS_TRANSACTIONS: SparksTransaction[] = [
     status: 'completed',
   },
 ];
+

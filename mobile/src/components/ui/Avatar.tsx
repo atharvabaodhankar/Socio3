@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ViewStyle, Image } from 'react-native';
+import { View, Text, StyleSheet, ViewStyle } from 'react-native';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Palette } from '@/theme/colors';
 import { Typography } from '@/theme/typography';
@@ -56,6 +57,8 @@ export const Avatar: React.FC<AvatarProps> = ({
             styles.image,
             { width: dimension, height: dimension, borderRadius: dimension / 2 },
           ]}
+          contentFit="cover"
+          transition={250}
           onError={() => setHasImageError(true)}
         />
       ) : (
@@ -83,7 +86,8 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.surfaceElevated,
   },
   image: {
-    resizeMode: 'cover',
+    width: '100%',
+    height: '100%',
   },
   fallbackGradient: {
     alignItems: 'center',
@@ -94,4 +98,3 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.headingBold,
   },
 });
-

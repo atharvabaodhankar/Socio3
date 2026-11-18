@@ -1,5 +1,13 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Pressable } from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSequence,
+  withTiming,
+  withSpring,
+} from 'react-native-reanimated';
+import { Image } from 'expo-image';
 import { Heart, MessageCircle, Zap, Share2, MoreVertical } from 'lucide-react-native';
 import { AppCard } from './AppCard';
 import { Avatar } from './Avatar';
@@ -45,6 +53,20 @@ export const PostCard: React.FC<PostCardProps> = ({
   const authorName = post.displayName || formatAddress(post.author);
   const timeString = formatRelativeTime(post.timestamp);
 
+  const heartScale = useSharedValue(1);
+
+  const triggerLike = () => {
+    heartScale.value = withSequence(
+      withTiming(1.35, { duration: 100 }),
+      withSpring(1, { damping: 6, stiffness: 200 })
+    );
+    onLike?.();
+  };
+
+  const heartAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: heartScale.value }],
+  }));
+
   return (
     <AppCard style={styles.card} onPress={onPress} noPadding>
       {/* ── Header: Avatar, Author, Options ── */}
@@ -71,7 +93,8 @@ export const PostCard: React.FC<PostCardProps> = ({
           <TouchableOpacity
             onPress={onOptions}
             style={styles.optionsButton}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            accessibilityLabel="Post options"
           >
             <MoreVertical size={18} color={Palette.textMuted} />
           </TouchableOpacity>
@@ -85,13 +108,15 @@ export const PostCard: React.FC<PostCardProps> = ({
         </View>
       ) : null}
 
-      {/* ── Post Media ── */}
+      {/* ── Post Media via expo-image ── */}
       {post.imageUrl ? (
         <View style={styles.mediaContainer}>
           <Image
             source={{ uri: post.imageUrl }}
             style={styles.mediaImage}
-            resizeMode="cover"
+            contentFit="cover"
+            transition={300}
+            cachePolicy="memory-disk"
           />
         </View>
       ) : null}
@@ -99,34 +124,39 @@ export const PostCard: React.FC<PostCardProps> = ({
       {/* ── Actions Bar: Like, Comment, Tip, Share ── */}
       <View style={styles.actionsBar}>
         <View style={styles.leftActions}>
-          {/* Like */}
-          <TouchableOpacity
+          {/* Animated Like Button */}
+          <Pressable
             style={styles.actionBtn}
-            onPress={onLike}
-            activeOpacity={0.7}
+            onPress={triggerLike}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityLabel={`Like post, ${post.likesCount || 0} likes`}
           >
-            <Heart
-              size={18}
-              color={post.hasLiked ? Palette.error : Palette.textSecondary}
-              fill={post.hasLiked ? Palette.error : 'transparent'}
-            />
+            <Animated.View style={heartAnimatedStyle}>
+              <Heart
+                size={19}
+                color={post.hasLiked ? Palette.error : Palette.textSecondary}
+                fill={post.hasLiked ? Palette.error : 'transparent'}
+              />
+            </Animated.View>
             <Text
               style={[
                 styles.actionCount,
-                post.hasLiked && { color: Palette.error },
+                post.hasLiked && { color: Palette.error, fontFamily: FontFamily.bodyBold },
               ]}
             >
               {post.likesCount || 0}
             </Text>
-          </TouchableOpacity>
+          </Pressable>
 
           {/* Comment */}
           <TouchableOpacity
             style={styles.actionBtn}
             onPress={onComment}
             activeOpacity={0.7}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityLabel={`Comments, ${post.commentsCount || 0} comments`}
           >
-            <MessageCircle size={18} color={Palette.textSecondary} />
+            <MessageCircle size={19} color={Palette.textSecondary} />
             <Text style={styles.actionCount}>{post.commentsCount || 0}</Text>
           </TouchableOpacity>
 
@@ -135,8 +165,10 @@ export const PostCard: React.FC<PostCardProps> = ({
             style={[styles.actionBtn, styles.tipBtn]}
             onPress={onTip}
             activeOpacity={0.7}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityLabel="Tip author with Sparks"
           >
-            <Zap size={18} color={Palette.accentGold} fill={Palette.accentGold} />
+            <Zap size={16} color={Palette.accentGold} fill={Palette.accentGold} />
             <Text style={[styles.actionCount, styles.tipText]}>
               {post.tipsAmount ? `${post.tipsAmount} Sparks` : 'Tip'}
             </Text>
@@ -149,6 +181,8 @@ export const PostCard: React.FC<PostCardProps> = ({
             style={styles.shareBtn}
             onPress={onShare}
             activeOpacity={0.7}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityLabel="Share post"
           >
             <Share2 size={18} color={Palette.textMuted} />
           </TouchableOpacity>
@@ -237,7 +271,7 @@ const styles = StyleSheet.create({
   leftActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.lg,
+    gap: Spacing.xl,
   },
   actionBtn: {
     flexDirection: 'row',
@@ -252,8 +286,8 @@ const styles = StyleSheet.create({
   },
   tipBtn: {
     backgroundColor: 'rgba(245, 158, 11, 0.1)',
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 3,
+    paddingHorizontal: Spacing.sm + 2,
+    paddingVertical: 4,
     borderRadius: Radii.full,
     borderWidth: 1,
     borderColor: 'rgba(245, 158, 11, 0.25)',
@@ -266,4 +300,3 @@ const styles = StyleSheet.create({
     padding: 4,
   },
 });
-

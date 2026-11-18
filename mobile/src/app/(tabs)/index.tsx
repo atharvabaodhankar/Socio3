@@ -10,7 +10,16 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { useFeed } from '@/hooks/useFeed';
-import { PostCard, PostCardSkeleton, Avatar, Modal, PrimaryButton, Toast, EmptyState } from '@/components/ui';
+import {
+  PostCard,
+  PostCardSkeleton,
+  StorySkeleton,
+  Avatar,
+  Modal,
+  PrimaryButton,
+  Toast,
+  EmptyState,
+} from '@/components/ui';
 import { Palette } from '@/theme/colors';
 import { Typography } from '@/theme/typography';
 import { Spacing, Radii } from '@/theme/spacing';
@@ -35,6 +44,10 @@ export default function HomeScreen() {
       <FlatList
         data={posts}
         keyExtractor={(item) => item.id}
+        initialNumToRender={4}
+        maxToRenderPerBatch={4}
+        windowSize={5}
+        removeClippedSubviews
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -48,46 +61,52 @@ export default function HomeScreen() {
           <View style={styles.headerContainer}>
             {/* Top Stories / Trending Creators Row */}
             <Text style={styles.sectionTitle}>Trending Creators</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.storiesScroll}
-            >
-              {/* Add Story / Create Post shortcut */}
-              <TouchableOpacity
-                style={styles.storyItem}
-                onPress={() => router.push('/upload')}
-                activeOpacity={0.8}
+            {loading ? (
+              <StorySkeleton count={5} />
+            ) : (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.storiesScroll}
               >
-                <View style={styles.addStoryCircle}>
-                  <Plus size={24} color="#000000" strokeWidth={2.5} />
-                </View>
-                <Text style={styles.storyUsername} numberOfLines={1}>
-                  Your Story
-                </Text>
-              </TouchableOpacity>
-
-              {/* Creator circles */}
-              {creators.map((creator) => (
+                {/* Add Story / Create Post shortcut */}
                 <TouchableOpacity
-                  key={creator.address}
                   style={styles.storyItem}
-                  onPress={() => router.push({ pathname: '/profile', params: { address: creator.address } })}
+                  onPress={() => router.push('/upload')}
                   activeOpacity={0.8}
+                  accessibilityLabel="Create new post"
                 >
-                  <View style={styles.storyAvatarRing}>
-                    <Avatar
-                      name={creator.displayName || creator.username}
-                      imageUrl={creator.avatarUrl}
-                      size="lg"
-                    />
+                  <View style={styles.addStoryCircle}>
+                    <Plus size={24} color="#000000" strokeWidth={2.5} />
                   </View>
                   <Text style={styles.storyUsername} numberOfLines={1}>
-                    @{creator.username}
+                    Your Story
                   </Text>
                 </TouchableOpacity>
-              ))}
-            </ScrollView>
+
+                {/* Creator circles */}
+                {creators.map((creator) => (
+                  <TouchableOpacity
+                    key={creator.address}
+                    style={styles.storyItem}
+                    onPress={() => router.push({ pathname: '/profile', params: { address: creator.address } })}
+                    activeOpacity={0.8}
+                    accessibilityLabel={`View ${creator.username}'s profile`}
+                  >
+                    <View style={styles.storyAvatarRing}>
+                      <Avatar
+                        name={creator.displayName || creator.username}
+                        imageUrl={creator.avatarUrl}
+                        size="lg"
+                      />
+                    </View>
+                    <Text style={styles.storyUsername} numberOfLines={1}>
+                      @{creator.username}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            )}
           </View>
         }
         renderItem={({ item }) => (
@@ -118,8 +137,8 @@ export default function HomeScreen() {
             </View>
           ) : (
             <EmptyState
-              title="No Posts Yet"
-              description="Be the first to share content on Polygon Amoy!"
+              title="Your Feed is Quiet"
+              description="Follow creators on Polygon Amoy or share your first Web3 post to get started!"
               actionTitle="Create Post"
               onAction={() => router.push('/upload')}
             />
@@ -145,6 +164,7 @@ export default function HomeScreen() {
                 styles.packChip,
                 selectedTipAmount === amount && styles.packChipActive,
               ]}
+              accessibilityLabel={`Select ${amount} Sparks`}
             >
               <Zap
                 size={14}

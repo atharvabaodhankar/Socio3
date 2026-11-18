@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { View, StyleSheet, ActivityIndicator, Text, ViewStyle } from 'react-native';
+import { View, StyleSheet, ActivityIndicator, Text, ViewStyle, ScrollView } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -90,6 +90,41 @@ export const SkeletonCircle: React.FC<{ size: number; style?: ViewStyle }> = ({
 };
 
 /**
+ * StorySkeleton: Matches website's frontend/src/components/skeletons/StorySkeleton.jsx
+ */
+export const StorySkeleton: React.FC<{ count?: number }> = ({ count = 5 }) => {
+  return (
+    <View style={styles.storySkeletonRow}>
+      {Array.from({ length: count }).map((_, i) => (
+        <View key={i} style={styles.storySkeletonItem}>
+          <SkeletonCircle size={56} style={{ marginBottom: 6 }} />
+          <SkeletonBlock width={48} height={8} borderRadius={Radii.full} />
+        </View>
+      ))}
+    </View>
+  );
+};
+
+/**
+ * CommentSkeleton: Matches comment card placeholders
+ */
+export const CommentSkeleton: React.FC = () => {
+  return (
+    <AppCard style={styles.commentSkeletonCard} variant="subtle">
+      <View style={styles.commentSkeletonHeader}>
+        <SkeletonCircle size={32} />
+        <View style={{ marginLeft: Spacing.sm }}>
+          <SkeletonBlock width={90} height={12} borderRadius={Radii.full} />
+          <SkeletonBlock width={60} height={8} borderRadius={Radii.full} style={{ marginTop: 4 }} />
+        </View>
+      </View>
+      <SkeletonBlock width="100%" height={12} borderRadius={Radii.full} style={{ marginTop: Spacing.sm }} />
+      <SkeletonBlock width="70%" height={12} borderRadius={Radii.full} style={{ marginTop: 6 }} />
+    </AppCard>
+  );
+};
+
+/**
  * PostCardSkeleton: Directly mirrors website's frontend/src/components/skeletons/PostCardSkeleton.jsx
  */
 export const PostCardSkeleton: React.FC = () => {
@@ -155,6 +190,23 @@ const styles = StyleSheet.create({
     fontSize: Typography.sizes.sm,
     marginTop: Spacing.md,
   },
+  storySkeletonRow: {
+    flexDirection: 'row',
+    gap: Spacing.lg,
+    paddingVertical: Spacing.xs,
+  },
+  storySkeletonItem: {
+    alignItems: 'center',
+    width: 60,
+  },
+  commentSkeletonCard: {
+    marginBottom: Spacing.md,
+    padding: Spacing.md,
+  },
+  commentSkeletonHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   skeletonCard: {
     marginBottom: Spacing.lg,
   },
@@ -190,4 +242,3 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.lg,
   },
 });
-

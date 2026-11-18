@@ -4,16 +4,25 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  Image,
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
   TextInput,
   ActivityIndicator,
+  Pressable,
 } from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSequence,
+  withTiming,
+  withSpring,
+} from 'react-native-reanimated';
+import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePostDetails } from '@/hooks/usePostDetails';
-import { Avatar, AppCard, Modal, PrimaryButton, Toast, Badge } from '@/components/ui';
+import { Avatar, AppCard, Modal, PrimaryButton, Toast, Badge, EmptyState, CommentSkeleton } from '@/components/ui';
 import { Palette } from '@/theme/colors';
 import { Typography } from '@/theme/typography';
 import { Spacing, Radii } from '@/theme/spacing';
@@ -23,6 +32,7 @@ import { Heart, MessageCircle, Zap, Send, Sparkles } from 'lucide-react-native';
 
 export default function PostDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const insets = useSafeAreaInsets();
   const {
     post,
     comments,
@@ -41,6 +51,20 @@ export default function PostDetailsScreen() {
   const [isTipModalOpen, setIsTipModalOpen] = useState(false);
   const [selectedTip, setSelectedTip] = useState(10);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const heartScale = useSharedValue(1);
+
+  const triggerLike = () => {
+    heartScale.value = withSequence(
+      withTiming(1.35, { duration: 100 }),
+      withSpring(1, { damping: 6, stiffness: 200 })
+    );
+    handleLike();
+  };
+
+  const heartAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: heartScale.value }],
+  }));
 
   const onSendComment = async () => {
     const success = await handleAddComment();
@@ -88,7 +112,13 @@ export default function PostDetailsScreen() {
         {/* Media / Image */}
         {post.imageUrl ? (
           <View style={styles.mediaContainer}>
-            <Image source={{ uri: post.imageUrl }} style={styles.mediaImage} resizeMode="cover" />
+            <Image
+              source={{ uri: post.imageUrl }}
+              style={styles.mediaImage}
+              contentFit="cover"
+              transition={200}
+              cachePolicy="memory-disk"
+            />
           </View>
         ) : null}
 
@@ -101,20 +131,22 @@ export default function PostDetailsScreen() {
 
         {/* Interaction Metrics Bar */}
         <View style={styles.actionsBar}>
-          <TouchableOpacity
+          <Pressable
             style={styles.actionBtn}
-            onPress={handleLike}
-            activeOpacity={0.7}
+            onPress={triggerLike}
+            accessibilityLabel="Like post"
           >
-            <Heart
-              size={20}
-              color={post.hasLiked ? Palette.error : Palette.textSecondary}
-              fill={post.hasLiked ? Palette.error : 'transparent'}
-            />
-            <Text style={[styles.actionCount, post.hasLiked && { color: Palette.error }]}>
+            <Animated.View style={heartAnimatedStyle}>
+              <Heart
+                size={20}
+                color={post.hasLiked ? Palette.error : Palette.textSecondary}
+                fill={post.hasLiked ? Palette.error : 'transparent'}
+              />
+            </Animated.View>
+            <Text style={[styles.actionCount, post.hasLiked && { color: Palette.error, fontFamily: FontFamily.bodyBold }]}>
               {post.likesCount || 0}
             </Text>
-          </TouchableOpacity>
+          </Pressable>
 
           <View style={styles.actionBtn}>
             <MessageCircle size={20} color={Palette.textSecondary} />
@@ -125,6 +157,7 @@ export default function PostDetailsScreen() {
             style={[styles.actionBtn, styles.tipPill]}
             onPress={() => setIsTipModalOpen(true)}
             activeOpacity={0.7}
+            accessibilityLabel="Tip author with Sparks"
           >
             <Zap size={16} color={Palette.accentGold} fill={Palette.accentGold} />
             <Text style={styles.tipPillText}>Tip Sparks</Text>
@@ -135,37 +168,44 @@ export default function PostDetailsScreen() {
         <View style={styles.commentsContainer}>
           <Text style={styles.commentsHeaderTitle}>Comments ({comments.length})</Text>
 
-          {comments.map((comment) => {
-            const isSuperComment = Boolean(comment.sparksTip && comment.sparksTip > 0);
-            return (
-              <AppCard
-                key={comment.id}
-                style={[styles.commentCard, isSuperComment && styles.superCommentCard]}
-                variant={isSuperComment ? 'accent' : 'subtle'}
-              >
-                <View style={styles.commentHeader}>
-                  <Avatar name={comment.username} imageUrl={comment.avatarUrl} size="sm" />
-                  <View style={styles.commentAuthorInfo}>
-                    <Text style={styles.commentUsername}>@{comment.username}</Text>
-                    <Text style={styles.commentTime}>{formatRelativeTime(comment.timestamp)}</Text>
+          {comments.length > 0 ? (
+            comments.map((comment) => {
+              const isSuperComment = Boolean(comment.sparksTip && comment.sparksTip > 0);
+              return (
+                <AppCard
+                  key={comment.id}
+                  style={[styles.commentCard, isSuperComment && styles.superCommentCard]}
+                  variant={isSuperComment ? 'accent' : 'subtle'}
+                >
+                  <View style={styles.commentHeader}>
+                    <Avatar name={comment.username} imageUrl={comment.avatarUrl} size="sm" />
+                    <View style={styles.commentAuthorInfo}>
+                      <Text style={styles.commentUsername}>@{comment.username}</Text>
+                      <Text style={styles.commentTime}>{formatRelativeTime(comment.timestamp)}</Text>
+                    </View>
+                    {isSuperComment ? (
+                      <Badge
+                        label={`${comment.sparksTip} Sparks`}
+                        variant="gold"
+                        icon={<Sparkles size={10} color={Palette.accentGold} />}
+                      />
+                    ) : null}
                   </View>
-                  {isSuperComment ? (
-                    <Badge
-                      label={`${comment.sparksTip} Sparks`}
-                      variant="gold"
-                      icon={<Sparkles size={10} color={Palette.accentGold} />}
-                    />
-                  ) : null}
-                </View>
-                <Text style={styles.commentBody}>{comment.text}</Text>
-              </AppCard>
-            );
-          })}
+                  <Text style={styles.commentBody}>{comment.text}</Text>
+                </AppCard>
+              );
+            })
+          ) : (
+            <EmptyState
+              title="No Comments Yet"
+              description="Be the first to share your thoughts or send a highlighted Super Comment!"
+            />
+          )}
         </View>
       </ScrollView>
 
       {/* Fixed Bottom Comment Input Bar */}
-      <View style={styles.inputBar}>
+      <View style={[styles.inputBar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
         {/* Super comment tip selectors */}
         <View style={styles.superCommentRow}>
           <Text style={styles.superCommentLabel}>Super Comment:</Text>
@@ -177,6 +217,7 @@ export default function PostDetailsScreen() {
                 styles.tipSelectChip,
                 superTipAmount === amt && styles.tipSelectChipActive,
               ]}
+              accessibilityLabel={`Super comment ${amt} Sparks`}
             >
               <Text
                 style={[
@@ -205,6 +246,7 @@ export default function PostDetailsScreen() {
             ]}
             onPress={onSendComment}
             disabled={!commentText.trim() || isSubmitting}
+            accessibilityLabel="Send comment"
           >
             {isSubmitting ? (
               <ActivityIndicator size="small" color="#ffffff" />
@@ -283,7 +325,7 @@ const styles = StyleSheet.create({
     fontSize: Typography.sizes.sm,
   },
   scrollContent: {
-    paddingBottom: 120,
+    paddingBottom: 130,
   },
   authorHeader: {
     flexDirection: 'row',
@@ -414,7 +456,6 @@ const styles = StyleSheet.create({
     borderTopColor: Palette.borderSubtle,
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.sm,
-    paddingBottom: Platform.OS === 'ios' ? 24 : Spacing.md,
   },
   superCommentRow: {
     flexDirection: 'row',

@@ -8,7 +8,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { router } from 'expo-router';
-import { useSearch, SearchTab } from '@/hooks/useSearch';
+import { useSearch } from '@/hooks/useSearch';
 import { SearchBar, Avatar, AppCard, SecondaryButton, PostCard, EmptyState, Badge, Toast } from '@/components/ui';
 import { Palette } from '@/theme/colors';
 import { Typography } from '@/theme/typography';
@@ -38,6 +38,9 @@ export default function SearchScreen() {
           <TouchableOpacity
             style={[styles.tabButton, activeTab === 'users' && styles.tabButtonActive]}
             onPress={() => setActiveTab('users')}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activeTab === 'users' }}
+            accessibilityLabel="Search Creators tab"
           >
             <User size={14} color={activeTab === 'users' ? '#000000' : Palette.textSecondary} />
             <Text style={[styles.tabButtonText, activeTab === 'users' && styles.tabButtonTextActive]}>
@@ -47,6 +50,9 @@ export default function SearchScreen() {
           <TouchableOpacity
             style={[styles.tabButton, activeTab === 'posts' && styles.tabButtonActive]}
             onPress={() => setActiveTab('posts')}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activeTab === 'posts' }}
+            accessibilityLabel="Search Posts tab"
           >
             <ImageIcon size={14} color={activeTab === 'posts' ? '#000000' : Palette.textSecondary} />
             <Text style={[styles.tabButtonText, activeTab === 'posts' && styles.tabButtonTextActive]}>
@@ -56,7 +62,10 @@ export default function SearchScreen() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+      >
         {/* Loading state */}
         {loading ? (
           <View style={styles.loadingBox}>
@@ -73,6 +82,7 @@ export default function SearchScreen() {
                   key={tag}
                   onPress={() => setQuery(tag)}
                   activeOpacity={0.7}
+                  accessibilityLabel={`Search tag ${tag}`}
                 >
                   <Badge label={tag} variant="subtle" style={styles.tagBadge} />
                 </TouchableOpacity>
