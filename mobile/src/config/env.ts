@@ -1,11 +1,9 @@
 // mobile/src/config/env.ts
 // Centralized Environment & Network Configuration for Socio3 Mobile
 
-const LAN_IP = '50.0.13.35';
-
 export const ENV = {
-  // Backend API URL — reachable by physical mobile phones over LAN / Wi-Fi
-  BACKEND_URL: process.env.EXPO_PUBLIC_BACKEND_URL || `http://${LAN_IP}:3001`,
+  // Production live deployed backend URL
+  BACKEND_URL: process.env.EXPO_PUBLIC_BACKEND_URL || 'https://backend.socio3.app',
 
   // The Graph Studio Subgraph for Socio3 on Polygon Amoy
   GRAPH_URL: process.env.EXPO_PUBLIC_GRAPH_URL || 'https://api.studio.thegraph.com/query/1745627/socio-3/0.0.2',
