@@ -4,7 +4,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { SparksBalance, SparksTransaction } from '@/types/sparks';
 import { sparksService, TipParams } from '@/services/sparksService';
-import { mockWalletService } from '@/services/mock/mockWalletService';
 import { useAuth } from '@/context/AuthContext';
 
 export function useWallet() {
@@ -25,21 +24,24 @@ export function useWallet() {
         sparksService.getTransactions(activeAddress),
       ]);
 
-      setBalanceData(bal);
-      if (txs && txs.length > 0) {
-        setTransactions(txs);
-      } else {
-        const fallbackTxs = await mockWalletService.getSparksTransactions();
-        setTransactions(fallbackTxs);
-      }
+      setBalanceData(bal || {
+        address: activeAddress,
+        balance: 0,
+        totalEarned: 0,
+        totalSpent: 0,
+        welcomeClaimed: false,
+      });
+      setTransactions(txs || []);
     } catch (err) {
-      console.warn('[useWallet] Backend load error, falling back:', err);
-      const [fallbackBal, fallbackTxs] = await Promise.all([
-        mockWalletService.getSparksBalance(),
-        mockWalletService.getSparksTransactions(),
-      ]);
-      setBalanceData(fallbackBal);
-      setTransactions(fallbackTxs);
+      console.warn('[useWallet] Backend load error:', err);
+      setBalanceData({
+        address: activeAddress,
+        balance: 0,
+        totalEarned: 0,
+        totalSpent: 0,
+        welcomeClaimed: false,
+      });
+      setTransactions([]);
     } finally {
       setLoading(false);
     }
@@ -81,7 +83,7 @@ export function useWallet() {
       const res = await sparksService.tipCreator(
         {
           fromAddress: activeAddress,
-          ...params
+          ...params,
         },
         token
       );

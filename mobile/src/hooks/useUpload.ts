@@ -4,7 +4,6 @@
 import { useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import { ipfsService } from '@/services/ipfsService';
-import { mockPostService } from '@/services/mock/mockPostService';
 
 export function useUpload() {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
@@ -67,8 +66,6 @@ export function useUpload() {
         setUploadProgress(85);
       }
 
-      // Record post locally / optimistically
-      await mockPostService.createPost(caption, selectedImage || undefined);
       setUploadProgress(100);
       setUploadSuccess(true);
 

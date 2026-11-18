@@ -14,6 +14,17 @@ export interface Post {
   hasLiked?: boolean;
 }
 
+export interface Comment {
+  id: string;
+  postId: string;
+  author: string;
+  username: string;
+  avatarUrl?: string;
+  text: string;
+  timestamp: number;
+  sparksTip?: number;
+}
+
 export interface PostMetadata {
   description: string;
   image?: string;

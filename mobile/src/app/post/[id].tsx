@@ -102,7 +102,7 @@ export default function PostDetailsScreen() {
           <Avatar name={post.author} size="md" />
           <View style={styles.authorMeta}>
             <Text style={styles.authorName}>
-              {post.author === '0x7593beA3aFEA055b66186cd4B9db6476D3F8aA6b' ? 'atharva' : 'creator'}
+              {formatAddress(post.author)}
             </Text>
             <Text style={styles.authorAddress}>{formatAddress(post.author)}</Text>
           </View>

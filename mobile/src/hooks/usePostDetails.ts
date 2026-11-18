@@ -2,19 +2,17 @@
 // Post Details hook connected to The Graph Subgraph & real Sparks tipping
 
 import { useState, useEffect, useCallback } from 'react';
-import { Post } from '@/types/post';
+import { Post, Comment } from '@/types/post';
 import { theGraphService } from '@/services/theGraphService';
-import { mockPostService } from '@/services/mock/mockPostService';
 import { sparksService } from '@/services/sparksService';
 import { useAuth } from '@/context/AuthContext';
-import { MockComment } from '@/services/mock/mockData';
 
 export function usePostDetails(postId: string) {
   const { user, getAccessToken } = useAuth();
   const currentAddress = user?.address || '0xf5caf845421a21d2326f3ba04fb99ed0f75b8465';
 
   const [post, setPost] = useState<Post | null>(null);
-  const [comments, setComments] = useState<MockComment[]>([]);
+  const [comments, setComments] = useState<Comment[]>([]);
   const [loading, setLoading] = useState(true);
   const [commentText, setCommentText] = useState('');
   const [superTipAmount, setSuperTipAmount] = useState<number>(0);
@@ -27,23 +25,16 @@ export function usePostDetails(postId: string) {
       setError(null);
 
       // Attempt to load real on-chain post from The Graph Subgraph
-      const [graphPost, fetchedComments] = await Promise.all([
-        theGraphService.getPostById(postId),
-        mockPostService.getComments(postId),
-      ]);
+      const graphPost = await theGraphService.getPostById(postId);
 
       if (graphPost) {
         setPost(graphPost);
       } else {
-        const fallback = await mockPostService.getPostById(postId);
-        setPost(fallback);
+        setError('Post not found on Polygon Amoy');
       }
-
-      setComments(fetchedComments);
     } catch (err: any) {
-      console.warn(`[usePostDetails] Subgraph query notice for ${postId}:`, err.message);
-      const fallback = await mockPostService.getPostById(postId);
-      setPost(fallback);
+      console.warn(`[usePostDetails] Subgraph query error for ${postId}:`, err.message);
+      setError(err?.message || 'Failed to load post');
     } finally {
       setLoading(false);
     }
@@ -81,17 +72,22 @@ export function usePostDetails(postId: string) {
             toAddress: post.author,
             amount: superTipAmount,
             postId: post.id,
-            message: commentText.trim()
+            message: commentText.trim(),
           },
           token
         );
       }
 
-      const newComment = await mockPostService.addComment(
+      const newComment: Comment = {
+        id: `comment_${Date.now()}`,
         postId,
-        commentText.trim(),
-        superTipAmount > 0 ? superTipAmount : undefined
-      );
+        author: currentAddress,
+        username: user?.username || 'You',
+        avatarUrl: user?.avatarUrl,
+        text: commentText.trim(),
+        timestamp: Date.now(),
+        sparksTip: superTipAmount > 0 ? superTipAmount : undefined,
+      };
 
       if (superTipAmount > 0) {
         setComments((prev) => [newComment, ...prev]);
@@ -123,7 +119,7 @@ export function usePostDetails(postId: string) {
           fromAddress: currentAddress,
           toAddress: post.author,
           amount,
-          postId: post.id
+          postId: post.id,
         },
         token
       );
