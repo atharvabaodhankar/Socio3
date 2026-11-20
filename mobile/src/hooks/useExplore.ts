@@ -1,5 +1,5 @@
 // mobile/src/hooks/useExplore.ts
-// 100% Real On-Chain Explore Data from The Graph Polygon Amoy
+// Real On-Chain & Algorithmic Explore Data Hook for Socio3 Mobile
 
 import { useState, useEffect, useCallback } from 'react';
 import { Post } from '@/types/post';
@@ -14,18 +14,20 @@ export function useExplore() {
   const [creators, setCreators] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const loadData = useCallback(async (tab: ExploreTab) => {
     try {
-      // Query through explore repository
-      const [explorePosts, realCreators] = await Promise.all([
+      setError(null);
+      const [explorePosts, topCreators] = await Promise.all([
         exploreRepository.getExplorePosts(tab),
-        exploreRepository.getTopCreators(15),
+        exploreRepository.getTopCreators(20),
       ]);
       setPosts(explorePosts);
-      setCreators(realCreators);
+      setCreators(topCreators);
     } catch (err: any) {
-      console.error('[useExplore] Subgraph error:', err.message);
+      console.warn('[useExplore] Subgraph/Backend load error:', err.message);
+      setError('Unable to load explore posts. Please try again.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -37,9 +39,14 @@ export function useExplore() {
     loadData(activeTab);
   }, [activeTab, loadData]);
 
-  const onRefresh = useCallback(() => {
+  const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    loadData(activeTab);
+    await loadData(activeTab);
+  }, [activeTab, loadData]);
+
+  const retry = useCallback(async () => {
+    setLoading(true);
+    await loadData(activeTab);
   }, [activeTab, loadData]);
 
   return {
@@ -49,6 +56,8 @@ export function useExplore() {
     creators,
     loading,
     refreshing,
+    error,
     onRefresh,
+    retry,
   };
 }

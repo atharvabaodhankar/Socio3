@@ -1,3 +1,6 @@
+// mobile/src/app/(tabs)/search.tsx
+// Real On-Chain & Platform Search Screen for Socio3 Mobile
+
 import React, { useState } from 'react';
 import {
   View,
@@ -9,18 +12,39 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { useSearch } from '@/hooks/useSearch';
-import { SearchBar, Avatar, AppCard, SecondaryButton, PostCard, EmptyState, Badge, Toast } from '@/components/ui';
+import {
+  SearchBar,
+  Avatar,
+  AppCard,
+  SecondaryButton,
+  PostCard,
+  EmptyState,
+  ErrorState,
+  Badge,
+  Toast,
+} from '@/components/ui';
 import { Palette } from '@/theme/colors';
 import { Typography } from '@/theme/typography';
 import { Spacing, Radii } from '@/theme/spacing';
 import { FontFamily } from '@/theme/fonts';
 import { formatAddress } from '@/utils/formatting';
-import { User, Image as ImageIcon } from 'lucide-react-native';
-
-const POPULAR_TAGS = ['#web3', '#crypto', '#amoy', '#polygon', '#erc4337', '#sparks'];
+import { User, Image as ImageIcon, Sparkles } from 'lucide-react-native';
 
 export default function SearchScreen() {
-  const { query, setQuery, activeTab, setActiveTab, userResults, postResults, loading, clearSearch } = useSearch();
+  const {
+    query,
+    setQuery,
+    activeTab,
+    setActiveTab,
+    userResults,
+    postResults,
+    loading,
+    error,
+    searchSuggestions,
+    clearSearch,
+    retrySearch,
+  } = useSearch();
+
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   return (
@@ -36,26 +60,48 @@ export default function SearchScreen() {
         {/* Tab switch */}
         <View style={styles.tabSwitch}>
           <TouchableOpacity
-            style={[styles.tabButton, activeTab === 'users' && styles.tabButtonActive]}
+            style={[
+              styles.tabButton,
+              activeTab === 'users' && styles.tabButtonActive,
+            ]}
             onPress={() => setActiveTab('users')}
             accessibilityRole="tab"
             accessibilityState={{ selected: activeTab === 'users' }}
             accessibilityLabel="Search Creators tab"
           >
-            <User size={14} color={activeTab === 'users' ? '#000000' : Palette.textSecondary} />
-            <Text style={[styles.tabButtonText, activeTab === 'users' && styles.tabButtonTextActive]}>
+            <User
+              size={14}
+              color={activeTab === 'users' ? '#000000' : Palette.textSecondary}
+            />
+            <Text
+              style={[
+                styles.tabButtonText,
+                activeTab === 'users' && styles.tabButtonTextActive,
+              ]}
+            >
               Creators
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.tabButton, activeTab === 'posts' && styles.tabButtonActive]}
+            style={[
+              styles.tabButton,
+              activeTab === 'posts' && styles.tabButtonActive,
+            ]}
             onPress={() => setActiveTab('posts')}
             accessibilityRole="tab"
             accessibilityState={{ selected: activeTab === 'posts' }}
             accessibilityLabel="Search Posts tab"
           >
-            <ImageIcon size={14} color={activeTab === 'posts' ? '#000000' : Palette.textSecondary} />
-            <Text style={[styles.tabButtonText, activeTab === 'posts' && styles.tabButtonTextActive]}>
+            <ImageIcon
+              size={14}
+              color={activeTab === 'posts' ? '#000000' : Palette.textSecondary}
+            />
+            <Text
+              style={[
+                styles.tabButtonText,
+                activeTab === 'posts' && styles.tabButtonTextActive,
+              ]}
+            >
               Posts
             </Text>
           </TouchableOpacity>
@@ -70,14 +116,23 @@ export default function SearchScreen() {
         {loading ? (
           <View style={styles.loadingBox}>
             <ActivityIndicator size="small" color={Palette.primaryStart} />
-            <Text style={styles.loadingText}>Searching Socio3...</Text>
+            <Text style={styles.loadingText}>Searching Socio3 on Polygon Amoy...</Text>
           </View>
+        ) : error ? (
+          <ErrorState
+            title="Search Error"
+            message={error}
+            onRetry={retrySearch}
+          />
         ) : !query.trim() ? (
           /* Search Suggestions & Trending Tags */
           <View style={styles.suggestionsContainer}>
-            <Text style={styles.sectionTitle}>Popular Topics</Text>
+            <View style={styles.suggestionsHeader}>
+              <Sparkles size={16} color={Palette.accentGold} />
+              <Text style={styles.sectionTitle}>Popular Topics & Creators</Text>
+            </View>
             <View style={styles.tagsWrap}>
-              {POPULAR_TAGS.map((tag) => (
+              {searchSuggestions.map((tag) => (
                 <TouchableOpacity
                   key={tag}
                   onPress={() => setQuery(tag)}
@@ -96,7 +151,12 @@ export default function SearchScreen() {
               <AppCard
                 key={user.address}
                 style={styles.userCard}
-                onPress={() => router.push({ pathname: '/profile', params: { address: user.address } })}
+                onPress={() =>
+                  router.push({
+                    pathname: '/profile',
+                    params: { address: user.address },
+                  })
+                }
               >
                 <Avatar
                   name={user.displayName || user.username}
@@ -104,16 +164,32 @@ export default function SearchScreen() {
                   size="md"
                 />
                 <View style={styles.userInfo}>
-                  <Text style={styles.displayName}>{user.displayName || user.username}</Text>
+                  <Text style={styles.displayName}>
+                    {user.displayName || user.username}
+                  </Text>
                   <Text style={styles.handle}>
-                    {user.username.startsWith('@') ? user.username : `@${user.username}`}
+                    {user.username
+                      ? user.username.startsWith('@')
+                        ? user.username
+                        : `@${user.username}`
+                      : formatAddress(user.address)}
                   </Text>
                   <Text style={styles.address}>{formatAddress(user.address)}</Text>
+                  {user.followersCount !== undefined && user.followersCount > 0 ? (
+                    <Text style={styles.followerCount}>
+                      {user.followersCount} followers
+                    </Text>
+                  ) : null}
                 </View>
                 <SecondaryButton
                   title="View"
                   size="sm"
-                  onPress={() => router.push({ pathname: '/profile', params: { address: user.address } })}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/profile',
+                      params: { address: user.address },
+                    })
+                  }
                 />
               </AppCard>
             ))
@@ -132,12 +208,14 @@ export default function SearchScreen() {
                 post={{
                   id: post.id,
                   author: post.author,
-                  displayName: formatAddress(post.author),
+                  displayName: post.authorUsername || formatAddress(post.author),
                   caption: post.caption,
                   imageUrl: post.imageUrl,
                   timestamp: post.timestamp,
-                  likesCount: post.likesCount,
-                  commentsCount: post.commentsCount,
+                  likesCount: post.likesCount || 0,
+                  commentsCount: post.commentsCount || 0,
+                  tipsAmount: post.tipsTotal,
+                  hasLiked: post.hasLiked,
                 }}
                 onPress={() => router.push(`/post/${post.id}`)}
                 onShare={() => setToastMessage('Post link copied to clipboard')}
@@ -221,11 +299,16 @@ const styles = StyleSheet.create({
   suggestionsContainer: {
     paddingTop: Spacing.sm,
   },
+  suggestionsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    marginBottom: Spacing.md,
+  },
   sectionTitle: {
     color: Palette.textSecondary,
     fontFamily: FontFamily.bodySemiBold,
     fontSize: Typography.sizes.sm,
-    marginBottom: Spacing.md,
   },
   tagsWrap: {
     flexDirection: 'row',
@@ -262,6 +345,12 @@ const styles = StyleSheet.create({
     color: Palette.textMuted,
     fontFamily: FontFamily.monoRegular,
     fontSize: 10,
+    marginTop: 2,
+  },
+  followerCount: {
+    color: Palette.textSecondary,
+    fontFamily: FontFamily.bodyRegular,
+    fontSize: Typography.sizes.xs,
     marginTop: 2,
   },
 });

@@ -325,60 +325,158 @@ export const theGraphService = {
   },
 
   /**
+   * Search creators / users on The Graph
+   */
+  async searchUsers(queryText: string, limit = 20): Promise<UserProfile[]> {
+    const clean = queryText.toLowerCase().trim();
+    if (!clean) return [];
+
+    // If query is an Ethereum address, query user directly
+    if (/^0x[a-fA-F0-9]{40}$/.test(clean)) {
+      const user = await this.getUserProfile(clean);
+      return user && user.exists ? [user] : [];
+    }
+
+    const query = `
+      query SearchUsers($searchTerm: String!, $first: Int!) {
+        users(
+          where: { username_contains_nocase: $searchTerm }
+          first: $first
+          orderBy: followerCount
+          orderDirection: desc
+        ) {
+          id
+          username
+          profileIpfsHash
+          followerCount
+          followingCount
+          totalTipsReceived
+        }
+      }
+    `;
+
+    try {
+      const data = await executeGraphQuery<{ users: GraphUser[] }>(query, {
+        searchTerm: clean,
+        first: limit,
+      });
+
+      if (!data?.users || data.users.length === 0) return [];
+      return data.users.map(mapGraphUserToProfile);
+    } catch (err) {
+      console.warn('[TheGraphService] searchUsers error:', err);
+      return [];
+    }
+  },
+
+  /**
+   * Search posts on The Graph matching content, tags, or creator username
+   */
+  async searchPosts(queryText: string, limit = 20): Promise<Post[]> {
+    const clean = queryText.toLowerCase().trim();
+    if (!clean) return [];
+
+    const tagClean = clean.startsWith('#') ? clean.substring(1) : clean;
+
+    try {
+      // 1. Find users whose username matches
+      const matchingUsers = await this.searchUsers(tagClean, 10);
+      const authorIds = matchingUsers.map((u) => u.address.toLowerCase());
+
+      // 2. Fetch author posts + recent posts
+      const query = `
+        query SearchPosts($authors: [String!]!, $first: Int!) {
+          authorPosts: posts(
+            where: { author_in: $authors, isRemoved: false }
+            first: $first
+            orderBy: timestamp
+            orderDirection: desc
+          ) {
+            id
+            ipfsHash
+            timestamp
+            likesCount
+            tipsTotal
+            author {
+              id
+              username
+              profileIpfsHash
+            }
+          }
+          recentPosts: posts(
+            first: 40
+            orderBy: timestamp
+            orderDirection: desc
+            where: { isRemoved: false }
+          ) {
+            id
+            ipfsHash
+            timestamp
+            likesCount
+            tipsTotal
+            author {
+              id
+              username
+              profileIpfsHash
+            }
+          }
+        }
+      `;
+
+      const data = await executeGraphQuery<{
+        authorPosts?: GraphPost[];
+        recentPosts?: GraphPost[];
+      }>(query, {
+        authors: authorIds.length > 0 ? authorIds : ['0x0000000000000000000000000000000000000000'],
+        first: limit,
+      });
+
+      const allGraphPosts: GraphPost[] = [];
+      const seenIds = new Set<string>();
+
+      for (const p of [...(data?.authorPosts || []), ...(data?.recentPosts || [])]) {
+        if (!seenIds.has(p.id)) {
+          seenIds.add(p.id);
+          allGraphPosts.push(p);
+        }
+      }
+
+      // Map with IPFS metadata
+      const mobilePosts = await Promise.all(allGraphPosts.map(mapGraphPostToMobilePost));
+
+      // Filter posts matching query
+      const filtered = mobilePosts.filter((p) => {
+        const caption = (p.caption || '').toLowerCase();
+        const authorName = (p.authorUsername || '').toLowerCase();
+        const authorAddr = (p.author || '').toLowerCase();
+        return (
+          caption.includes(clean) ||
+          caption.includes(tagClean) ||
+          authorName.includes(clean) ||
+          authorAddr.includes(clean)
+        );
+      });
+
+      return filtered.slice(0, limit);
+    } catch (err) {
+      console.warn('[TheGraphService] searchPosts error:', err);
+      return [];
+    }
+  },
+
+  /**
    * Real on-chain search for posts and creators
    */
   async search(queryText: string): Promise<{ users: UserProfile[]; posts: Post[] }> {
     const clean = queryText.toLowerCase().trim();
     if (!clean) return { users: [], posts: [] };
 
-    const query = `
-      query SearchGraph {
-        users(first: 35, where: { username_not: null }) {
-          id
-          username
-          profileIpfsHash
-          followerCount
-          followingCount
-        }
-        posts(first: 40, orderBy: timestamp, orderDirection: desc, where: { isRemoved: false }) {
-          id
-          ipfsHash
-          timestamp
-          likesCount
-          tipsTotal
-          author {
-            id
-            username
-            profileIpfsHash
-          }
-        }
-      }
-    `;
-
     try {
-      const data = await executeGraphQuery<{ users: GraphUser[]; posts: GraphPost[] }>(query);
-
-      // Filter users matching query (username or address)
-      const matchingUsers = (data?.users || [])
-        .filter((u) => {
-          const name = (u.username || '').toLowerCase();
-          const addr = (u.id || '').toLowerCase();
-          return name.includes(clean) || addr.includes(clean);
-        })
-        .map(mapGraphUserToProfile);
-
-      // Map matching posts
-      const mappedPosts = await Promise.all((data?.posts || []).map(mapGraphPostToMobilePost));
-      const matchingPosts = mappedPosts.filter((p) => {
-        const caption = (p.caption || '').toLowerCase();
-        const author = (p.author || '').toLowerCase();
-        return caption.includes(clean) || author.includes(clean);
-      });
-
-      return {
-        users: matchingUsers,
-        posts: matchingPosts
-      };
+      const [users, posts] = await Promise.all([
+        this.searchUsers(clean, 15),
+        this.searchPosts(clean, 20),
+      ]);
+      return { users, posts };
     } catch (err) {
       console.warn('[TheGraphService] search error:', err);
       return { users: [], posts: [] };
