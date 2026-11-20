@@ -1,70 +1,206 @@
 // mobile/src/hooks/useFeed.ts
-// 100% Real On-Chain Feed & Creators from The Graph Polygon Amoy
+// Real Production Feed Hook for Socio3 Mobile (Ranked, Following, Trending & Recent)
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Post } from '@/types/post';
 import { UserProfile } from '@/types/user';
+import { FeedMode } from '@/types/feed';
 import { feedRepository } from '@/repositories/feedRepository';
+import { likeRepository } from '@/repositories/likeRepository';
+import { useAuth } from '@/context/AuthContext';
+
+const PAGE_SIZE = 15;
 
 export function useFeed() {
+  const { user, smartAccountAddress, account, smartAccountClient } = useAuth();
+  const currentAddress = smartAccountAddress || user?.smartAccountAddress || account || user?.address || '';
+
   const [posts, setPosts] = useState<Post[]>([]);
   const [creators, setCreators] = useState<UserProfile[]>([]);
+  const [feedMode, setFeedModeState] = useState<FeedMode>('for-you');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(true);
+  const [hasFollowingUsers, setHasFollowingUsers] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadFeed = useCallback(async () => {
-    try {
-      setError(null);
+  const pageRef = useRef<number>(0);
+  const modeRef = useRef<FeedMode>(feedMode);
+  modeRef.current = feedMode;
 
-      // Query through repository layer
-      const [graphPosts, realCreators] = await Promise.all([
-        feedRepository.getFeedPosts(0, 30),
-        feedRepository.getCreators(20),
-      ]);
+  /**
+   * Primary feed loader for current mode & pagination
+   */
+  const loadFeed = useCallback(
+    async (mode: FeedMode = modeRef.current, isRefresh = false) => {
+      try {
+        setError(null);
+        if (isRefresh) {
+          setRefreshing(true);
+          pageRef.current = 0;
+        } else {
+          setLoading(true);
+        }
 
-      setPosts(graphPosts);
-      setCreators(realCreators);
-    } catch (err: any) {
-      console.error('[useFeed] Error loading on-chain feed:', err.message);
-      setError(err?.message || 'Unable to sync with Polygon Amoy subgraph');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+        const currentPage = isRefresh ? 0 : pageRef.current;
 
+        // Fetch posts and trending creators in parallel
+        const [postsResult, creatorsResult] = await Promise.all([
+          feedRepository.getFeedPosts(mode, currentAddress, currentPage, PAGE_SIZE),
+          feedRepository.getCreators(20),
+        ]);
+
+        if (mode === 'following' && currentAddress) {
+          const followCheck = await feedRepository.getFollowingFeed(currentAddress, 0, 1);
+          setHasFollowingUsers(followCheck.hasFollowing);
+        }
+
+        setPosts(postsResult);
+        setCreators(creatorsResult);
+        setHasMore(postsResult.length >= PAGE_SIZE);
+
+        // Telemetry: Log 'view' interactions for top 3 visible posts
+        if (currentAddress && postsResult.length > 0) {
+          postsResult.slice(0, 3).forEach((p) => {
+            feedRepository.logInteraction(currentAddress, p.id, 'view').catch(() => {});
+          });
+        }
+      } catch (err: any) {
+        console.error('[useFeed] Error loading feed:', err?.message || err);
+        setError(err?.message || 'Unable to sync with Socio3 feed. Check your connection.');
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [currentAddress]
+  );
+
+  // Initial load
   useEffect(() => {
-    loadFeed();
-  }, [loadFeed]);
+    loadFeed(feedMode);
+  }, [loadFeed, feedMode]);
 
+  /**
+   * Pull to refresh
+   */
   const onRefresh = useCallback(() => {
-    setRefreshing(true);
-    loadFeed();
+    loadFeed(modeRef.current, true);
   }, [loadFeed]);
 
-  const handleLike = useCallback(async (postId: string) => {
-    // Optimistic toggle
-    setPosts((current) =>
-      current.map((p) => {
-        if (p.id !== postId) return p;
-        const currentLikes = p.likesCount ?? 0;
-        return {
-          ...p,
-          hasLiked: !p.hasLiked,
-          likesCount: p.hasLiked ? Math.max(0, currentLikes - 1) : currentLikes + 1,
-        };
-      })
-    );
-  }, []);
+  /**
+   * Switch feed mode (e.g. 'for-you' | 'following' | 'trending' | 'recent')
+   */
+  const setFeedMode = useCallback(
+    (newMode: FeedMode) => {
+      if (newMode === modeRef.current) return;
+      setFeedModeState(newMode);
+      modeRef.current = newMode;
+      pageRef.current = 0;
+      setPosts([]);
+      setHasMore(true);
+      loadFeed(newMode, false);
+    },
+    [loadFeed]
+  );
+
+  /**
+   * Infinite scroll pagination: fetch next page
+   */
+  const loadMore = useCallback(async () => {
+    if (loading || refreshing || loadingMore || !hasMore) return;
+
+    try {
+      setLoadingMore(true);
+      const nextPage = pageRef.current + 1;
+      const nextPosts = await feedRepository.getFeedPosts(
+        modeRef.current,
+        currentAddress,
+        nextPage,
+        PAGE_SIZE
+      );
+
+      if (nextPosts.length === 0) {
+        setHasMore(false);
+        return;
+      }
+
+      setPosts((current) => {
+        const existingIds = new Set(current.map((p) => p.id));
+        const uniqueNext = nextPosts.filter((p) => !existingIds.has(p.id));
+        return [...current, ...uniqueNext];
+      });
+
+      pageRef.current = nextPage;
+      setHasMore(nextPosts.length >= PAGE_SIZE);
+    } catch (err) {
+      console.warn('[useFeed] loadMore error:', err);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loading, refreshing, loadingMore, hasMore, currentAddress]);
+
+  /**
+   * Optimistic like handler with contract reconciliation
+   */
+  const handleLike = useCallback(
+    async (postId: string) => {
+      const targetPost = posts.find((p) => p.id === postId);
+      const wasLiked = Boolean(targetPost?.hasLiked);
+
+      // 1. Optimistic UI update
+      setPosts((current) =>
+        current.map((p) => {
+          if (p.id !== postId) return p;
+          const currentLikes = p.likesCount ?? 0;
+          return {
+            ...p,
+            hasLiked: !wasLiked,
+            likesCount: wasLiked ? Math.max(0, currentLikes - 1) : currentLikes + 1,
+          };
+        })
+      );
+
+      // 2. Dispatch to repository & log telemetry
+      try {
+        await likeRepository.toggleLike(postId, wasLiked, smartAccountClient);
+        if (currentAddress) {
+          await feedRepository.logInteraction(currentAddress, postId, 'like');
+        }
+      } catch (err) {
+        // Rollback optimistic update on failure
+        console.warn('[useFeed] handleLike error, rolling back:', err);
+        setPosts((current) =>
+          current.map((p) => {
+            if (p.id !== postId) return p;
+            const currentLikes = p.likesCount ?? 0;
+            return {
+              ...p,
+              hasLiked: wasLiked,
+              likesCount: wasLiked ? currentLikes + 1 : Math.max(0, currentLikes - 1),
+            };
+          })
+        );
+      }
+    },
+    [posts, currentAddress, smartAccountClient]
+  );
 
   return {
     posts,
     creators,
+    feedMode,
+    setFeedMode,
     loading,
     refreshing,
+    loadingMore,
+    hasMore,
+    hasFollowingUsers,
     error,
     onRefresh,
+    loadMore,
     handleLike,
+    retry: () => loadFeed(modeRef.current, true),
   };
 }

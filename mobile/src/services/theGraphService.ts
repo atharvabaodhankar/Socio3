@@ -4,6 +4,7 @@
 import { ENV } from '@/config/env';
 import { Post } from '@/types/post';
 import { UserProfile } from '@/types/user';
+import { ipfsService } from './ipfsService';
 
 interface GraphPost {
   id: string;
@@ -28,9 +29,6 @@ interface GraphUser {
   followingCount?: string;
   totalTipsReceived?: string;
 }
-
-// In-memory cache for IPFS metadata so requests return instantly
-const metadataCache = new Map<string, { imageUrl: string; caption: string }>();
 
 /**
  * Execute GraphQL query against Socio3 studio subgraph
@@ -58,81 +56,49 @@ async function executeGraphQuery<T>(query: string, variables: Record<string, any
  * Construct safe dedicated Pinata Gateway URL for an IPFS hash
  */
 export function getDedicatedIpfsUrl(hash: string): string {
-  if (!hash) return '';
-  const clean = hash.replace('ipfs://', '').trim();
-  if (clean.startsWith('http://') || clean.startsWith('https://')) {
-    return clean;
-  }
-  return `${ENV.PINATA_GATEWAY_URL}/${clean}?pinataGatewayToken=${ENV.PINATA_GATEWAY_TOKEN}`;
+  return ipfsService.resolveUrl(hash);
 }
 
 /**
- * Resolve IPFS metadata with resilient caching (non-blocking)
+ * Resolve IPFS metadata via ipfsService
  */
 async function resolveIpfsMetadata(ipfsHash: string): Promise<{ imageUrl: string; caption: string }> {
   if (!ipfsHash) return { imageUrl: '', caption: '' };
-
-  const cleanHash = ipfsHash.replace('ipfs://', '').trim();
-  if (metadataCache.has(cleanHash)) {
-    return metadataCache.get(cleanHash)!;
-  }
-
-  const directGatewayUrl = getDedicatedIpfsUrl(cleanHash);
-
-  try {
-    const res = await fetch(directGatewayUrl, { signal: AbortSignal.timeout(4000) });
-    if (!res.ok) {
-      const fallback = { imageUrl: directGatewayUrl, caption: '' };
-      metadataCache.set(cleanHash, fallback);
-      return fallback;
-    }
-
-    const contentType = res.headers.get('content-type') || '';
-    if (contentType.startsWith('image/')) {
-      const result = { imageUrl: directGatewayUrl, caption: '' };
-      metadataCache.set(cleanHash, result);
-      return result;
-    }
-
-    const json = await res.json();
-    let imgUrl = json.imageUrl || json.image || directGatewayUrl;
-    if (imgUrl.startsWith('ipfs://')) {
-      imgUrl = getDedicatedIpfsUrl(imgUrl);
-    } else if (imgUrl.includes('?pinataGatewayToken=') === false && imgUrl.includes('mypinata.cloud')) {
-      imgUrl = `${imgUrl}?pinataGatewayToken=${ENV.PINATA_GATEWAY_TOKEN}`;
-    }
-
-    const result = {
-      imageUrl: imgUrl,
-      caption: json.caption || json.description || json.name || ''
-    };
-    metadataCache.set(cleanHash, result);
-    return result;
-  } catch (err) {
-    const fallback = { imageUrl: directGatewayUrl, caption: '' };
-    metadataCache.set(cleanHash, fallback);
-    return fallback;
-  }
+  const meta = await ipfsService.fetchMetadata(ipfsHash);
+  return {
+    imageUrl: meta.imageUrl || ipfsService.resolveUrl(ipfsHash),
+    caption: meta.caption || '',
+  };
 }
 
 /**
  * Map raw GraphPost to mobile Post object
  */
-async function mapGraphPostToMobilePost(gp: GraphPost): Promise<Post> {
+export async function mapGraphPostToMobilePost(gp: GraphPost): Promise<Post> {
   const authorAddr = (gp.author?.id || '').toLowerCase();
   const metadata = await resolveIpfsMetadata(gp.ipfsHash);
   const timestampNum = parseInt(gp.timestamp, 10) * 1000;
+  const authorProfileHash = gp.author?.profileIpfsHash || null;
+  const authorAvatarUrl = authorProfileHash
+    ? ipfsService.resolveUrl(authorProfileHash)
+    : `https://effigy.im/a/${authorAddr}.png`;
 
   return {
     id: gp.id,
     author: authorAddr,
+    authorUsername: gp.author?.username || null,
+    authorProfileHash,
+    authorAvatarUrl,
     ipfsHash: gp.ipfsHash,
     caption: metadata.caption || 'Exploring Web3 social on Polygon Amoy! ⚡️',
-    imageUrl: metadata.imageUrl || getDedicatedIpfsUrl(gp.ipfsHash),
+    imageUrl: metadata.imageUrl || ipfsService.resolveUrl(gp.ipfsHash),
     likesCount: parseInt(gp.likesCount || '0', 10),
-    commentsCount: 0,
+    commentsCount: (gp as any).commentCount ?? 0,
+    tipsTotal: parseFloat(gp.tipsTotal || '0'),
     hasLiked: false,
-    timestamp: !isNaN(timestampNum) ? timestampNum : Date.now()
+    timestamp: !isNaN(timestampNum) ? timestampNum : Date.now(),
+    trendingScore: (gp as any).trendingScore,
+    feedScore: (gp as any).feedScore,
   };
 }
 
@@ -199,6 +165,91 @@ export const theGraphService = {
     }
 
     return await Promise.all(data.posts.map(mapGraphPostToMobilePost));
+  },
+
+  /**
+   * Fetch following feed — posts from addresses the user follows
+   */
+  async getFollowingFeed(
+    userAddress: string,
+    page = 0,
+    pageSize = 20
+  ): Promise<{ posts: Post[]; hasFollowing: boolean }> {
+    const cleanAddr = userAddress.toLowerCase().trim();
+    if (!cleanAddr) {
+      return { posts: [], hasFollowing: false };
+    }
+
+    // Step 1: Query The Graph Follow entities
+    const followQuery = `
+      query GetFollowing($follower: String!) {
+        follows(
+          where: { follower: $follower }
+          first: 1000
+        ) {
+          followed {
+            id
+          }
+        }
+      }
+    `;
+
+    try {
+      const followData = await executeGraphQuery<{ follows: { followed: { id: string } }[] }>(
+        followQuery,
+        { follower: cleanAddr }
+      );
+
+      const followedAddresses = (followData?.follows || []).map((f) => f.followed.id.toLowerCase());
+
+      if (followedAddresses.length === 0) {
+        return { posts: [], hasFollowing: false };
+      }
+
+      // Step 2: Fetch posts from followed addresses
+      const postsQuery = `
+        query GetFollowingFeed($authors: [String!]!, $first: Int!, $skip: Int!) {
+          posts(
+            first: $first
+            skip: $skip
+            orderBy: timestamp
+            orderDirection: desc
+            where: {
+              author_in: $authors
+              isRemoved: false
+            }
+          ) {
+            id
+            ipfsHash
+            timestamp
+            likesCount
+            tipsTotal
+            author {
+              id
+              username
+              profileIpfsHash
+              followerCount
+            }
+          }
+        }
+      `;
+
+      const postsData = await executeGraphQuery<{ posts: GraphPost[] }>(postsQuery, {
+        authors: followedAddresses,
+        first: pageSize,
+        skip: page * pageSize,
+      });
+
+      if (!postsData?.posts || postsData.posts.length === 0) {
+        return { posts: [], hasFollowing: true };
+      }
+
+      const mappedPosts = await Promise.all(postsData.posts.map(mapGraphPostToMobilePost));
+      return { posts: mappedPosts, hasFollowing: true };
+    } catch (err) {
+      console.warn('[TheGraphService] getFollowingFeed failed:', err);
+      return { posts: [], hasFollowing: false };
+    }
   },
 
   /**

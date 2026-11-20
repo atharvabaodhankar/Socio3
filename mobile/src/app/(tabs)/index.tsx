@@ -1,3 +1,6 @@
+// mobile/src/app/(tabs)/index.tsx
+// Socio3 Mobile Real Home Feed Screen (Ranked, Following, Trending & Recent)
+
 import React, { useState } from 'react';
 import {
   View,
@@ -7,9 +10,11 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
+  ActivityIndicator,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useFeed } from '@/hooks/useFeed';
+import { FeedMode } from '@/types/feed';
 import {
   PostCard,
   PostCardSkeleton,
@@ -19,16 +24,45 @@ import {
   PrimaryButton,
   Toast,
   EmptyState,
+  ErrorState,
 } from '@/components/ui';
 import { Palette } from '@/theme/colors';
 import { Typography } from '@/theme/typography';
 import { Spacing, Radii } from '@/theme/spacing';
 import { FontFamily } from '@/theme/fonts';
-import { Plus, Zap } from 'lucide-react-native';
+import { Plus, Zap, Flame, Clock, Users, Sparkles } from 'lucide-react-native';
 import { formatAddress } from '@/utils/formatting';
 
+interface FeedTabItem {
+  key: FeedMode;
+  label: string;
+  icon: any;
+}
+
+const FEED_TABS: FeedTabItem[] = [
+  { key: 'for-you', label: 'For You', icon: Sparkles },
+  { key: 'following', label: 'Following', icon: Users },
+  { key: 'trending', label: 'Trending', icon: Flame },
+  { key: 'recent', label: 'Recent', icon: Clock },
+];
+
 export default function HomeScreen() {
-  const { posts, creators, loading, refreshing, onRefresh, handleLike } = useFeed();
+  const {
+    posts,
+    creators,
+    feedMode,
+    setFeedMode,
+    loading,
+    refreshing,
+    loadingMore,
+    hasMore,
+    error,
+    onRefresh,
+    loadMore,
+    handleLike,
+    retry,
+  } = useFeed();
+
   const [tipModalPost, setTipModalPost] = useState<any | null>(null);
   const [selectedTipAmount, setSelectedTipAmount] = useState<number>(10);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -49,20 +83,54 @@ export default function HomeScreen() {
         maxToRenderPerBatch={4}
         windowSize={5}
         removeClippedSubviews
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.5}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={Palette.primaryStart}
-            colors={[Palette.primaryStart]}
+            tintColor={Palette.tabActive}
+            colors={[Palette.tabActive]}
           />
         }
         contentContainerStyle={styles.listContent}
         ListHeaderComponent={
           <View style={styles.headerContainer}>
+            {/* Feed Mode Selector Pills */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.modeTabsScroll}
+            >
+              {FEED_TABS.map((tab) => {
+                const IconComponent = tab.icon;
+                const isActive = feedMode === tab.key;
+                return (
+                  <TouchableOpacity
+                    key={tab.key}
+                    style={[styles.modeTabPill, isActive && styles.modeTabPillActive]}
+                    onPress={() => setFeedMode(tab.key)}
+                    activeOpacity={0.75}
+                    accessibilityLabel={`Switch to ${tab.label} feed`}
+                  >
+                    <IconComponent
+                      size={14}
+                      color={isActive ? '#000000' : Palette.textMuted}
+                      strokeWidth={isActive ? 2.5 : 2}
+                    />
+                    <Text
+                      style={[styles.modeTabLabel, isActive && styles.modeTabLabelActive]}
+                    >
+                      {tab.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
             {/* Top Stories / Trending Creators Row */}
             <Text style={styles.sectionTitle}>Trending Creators</Text>
-            {loading ? (
+            {loading && creators.length === 0 ? (
               <StorySkeleton count={5} />
             ) : (
               <ScrollView
@@ -90,7 +158,12 @@ export default function HomeScreen() {
                   <TouchableOpacity
                     key={creator.address}
                     style={styles.storyItem}
-                    onPress={() => router.push({ pathname: '/profile', params: { address: creator.address } })}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/profile',
+                        params: { address: creator.address },
+                      })
+                    }
                     activeOpacity={0.8}
                     accessibilityLabel={`View ${creator.username}'s profile`}
                   >
@@ -102,7 +175,9 @@ export default function HomeScreen() {
                       />
                     </View>
                     <Text style={styles.storyUsername} numberOfLines={1}>
-                      {creator.username.startsWith('@') ? creator.username : `@${creator.username}`}
+                      {creator.username.startsWith('@')
+                        ? creator.username
+                        : `@${creator.username}`}
                     </Text>
                   </TouchableOpacity>
                 ))}
@@ -115,12 +190,18 @@ export default function HomeScreen() {
             post={{
               id: item.id,
               author: item.author,
-              displayName: formatAddress(item.author),
+              displayName: item.authorUsername
+                ? item.authorUsername.startsWith('@')
+                  ? item.authorUsername
+                  : `@${item.authorUsername}`
+                : formatAddress(item.author),
+              avatarUrl: item.authorAvatarUrl,
               caption: item.caption,
               imageUrl: item.imageUrl,
               timestamp: item.timestamp,
               likesCount: item.likesCount,
               commentsCount: item.commentsCount,
+              tipsAmount: item.tipsTotal,
               hasLiked: item.hasLiked,
             }}
             onPress={() => router.push(`/post/${item.id}`)}
@@ -130,16 +211,37 @@ export default function HomeScreen() {
             onShare={() => setToastMessage('Post link copied to clipboard')}
           />
         )}
+        ListFooterComponent={
+          loadingMore ? (
+            <View style={styles.footerLoader}>
+              <ActivityIndicator size="small" color={Palette.tabActive} />
+            </View>
+          ) : undefined
+        }
         ListEmptyComponent={
           loading ? (
             <View>
               <PostCardSkeleton />
               <PostCardSkeleton />
             </View>
+          ) : error ? (
+            <ErrorState
+              title="Unable to Load Feed"
+              message={error}
+              onRetry={retry}
+              retryTitle="Retry Connection"
+            />
+          ) : feedMode === 'following' ? (
+            <EmptyState
+              title="No Followed Creators Yet"
+              description="You aren't following anyone with active posts on Polygon Amoy. Check out Trending or explore recent posts!"
+              actionTitle="View Trending"
+              onAction={() => setFeedMode('trending')}
+            />
           ) : (
             <EmptyState
               title="Your Feed is Quiet"
-              description="Follow creators on Polygon Amoy or share your first Web3 post to get started!"
+              description="No active posts found on Polygon Amoy testnet feed. Share your first Web3 post to get started!"
               actionTitle="Create Post"
               onAction={() => router.push('/upload')}
             />
@@ -154,7 +256,8 @@ export default function HomeScreen() {
         title="Tip Creator with Sparks"
       >
         <Text style={styles.tipDesc}>
-          Send Sparks to support this content creator. Gasless transaction powered by Pimlico on Polygon Amoy.
+          Send Sparks to support this content creator. Gasless transaction powered by Pimlico on
+          Polygon Amoy.
         </Text>
         <View style={styles.packsRow}>
           {[10, 25, 50, 100].map((amount) => (
@@ -212,7 +315,36 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing['4xl'],
   },
   headerContainer: {
-    marginBottom: Spacing.xl,
+    marginBottom: Spacing.lg,
+  },
+  modeTabsScroll: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    paddingBottom: Spacing.lg,
+  },
+  modeTabPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radii.full,
+    backgroundColor: Palette.surfaceElevated,
+    borderWidth: 1,
+    borderColor: Palette.borderDefault,
+  },
+  modeTabPillActive: {
+    backgroundColor: Palette.tabActive,
+    borderColor: Palette.tabActive,
+  },
+  modeTabLabel: {
+    color: Palette.textSecondary,
+    fontFamily: FontFamily.bodyMedium,
+    fontSize: Typography.sizes.sm,
+  },
+  modeTabLabelActive: {
+    color: '#000000',
+    fontFamily: FontFamily.bodyBold,
   },
   sectionTitle: {
     color: Palette.textSecondary,
@@ -252,6 +384,11 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.bodyRegular,
     fontSize: Typography.sizes.xs,
     textAlign: 'center',
+  },
+  footerLoader: {
+    paddingVertical: Spacing.xl,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   tipDesc: {
     color: Palette.textSecondary,

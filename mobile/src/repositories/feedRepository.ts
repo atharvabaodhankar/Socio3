@@ -1,60 +1,74 @@
 // mobile/src/repositories/feedRepository.ts
-// Feed Repository Interface & Implementation
+// Feed Repository Interface & Implementation for Socio3 Mobile
 
 import { Post } from '@/types/post';
 import { UserProfile } from '@/types/user';
-import { FeedResponse } from '@/types/feed';
-import { theGraphService } from '@/services/theGraphService';
-import { apiClient } from '@/services/api/apiClient';
+import { FeedMode } from '@/types/feed';
+import { feedService } from '@/services/feedService';
 
 export interface IFeedRepository {
-  getFeedPosts(page?: number, pageSize?: number): Promise<Post[]>;
+  getFeedPosts(mode: FeedMode, userAddress?: string, page?: number, pageSize?: number): Promise<Post[]>;
+  getFollowingFeed(userAddress: string, page?: number, pageSize?: number): Promise<{ posts: Post[]; hasFollowing: boolean }>;
+  getTrendingFeed(page?: number, pageSize?: number): Promise<Post[]>;
+  getRecentFeed(page?: number, pageSize?: number): Promise<Post[]>;
   getCreators(limit?: number): Promise<UserProfile[]>;
-  getRankedFeed(): Promise<Post[]>;
-  logInteraction(postId: string, type: 'view' | 'click' | 'share'): Promise<void>;
+  logInteraction(userAddress: string, postId: string, type: 'view' | 'like' | 'comment' | 'tip'): Promise<void>;
 }
 
 export class FeedRepository implements IFeedRepository {
   /**
-   * Fetch feed posts (primary source: The Graph on-chain indexed events)
+   * Fetch feed posts for a given mode ('for-you', 'following', 'trending', 'recent')
    */
-  async getFeedPosts(page: number = 0, pageSize: number = 20): Promise<Post[]> {
-    return theGraphService.getFeedPosts(page, pageSize);
+  async getFeedPosts(
+    mode: FeedMode = 'for-you',
+    userAddress?: string,
+    page: number = 0,
+    pageSize: number = 20
+  ): Promise<Post[]> {
+    switch (mode) {
+      case 'for-you':
+        return feedService.getRankedFeed(userAddress, page, pageSize);
+      case 'following':
+        if (!userAddress) {
+          return feedService.getRecentFeed(page, pageSize);
+        }
+        const { posts } = await feedService.getFollowingFeed(userAddress, page, pageSize);
+        return posts;
+      case 'trending':
+        return feedService.getTrendingFeed(page, pageSize);
+      case 'recent':
+      default:
+        return feedService.getRecentFeed(page, pageSize);
+    }
   }
 
-  /**
-   * Fetch distinct active creators for stories row
-   */
+  async getFollowingFeed(
+    userAddress: string,
+    page: number = 0,
+    pageSize: number = 20
+  ): Promise<{ posts: Post[]; hasFollowing: boolean }> {
+    return feedService.getFollowingFeed(userAddress, page, pageSize);
+  }
+
+  async getTrendingFeed(page: number = 0, pageSize: number = 20): Promise<Post[]> {
+    return feedService.getTrendingFeed(page, pageSize);
+  }
+
+  async getRecentFeed(page: number = 0, pageSize: number = 20): Promise<Post[]> {
+    return feedService.getRecentFeed(page, pageSize);
+  }
+
   async getCreators(limit: number = 25): Promise<UserProfile[]> {
-    return theGraphService.getCreators(limit);
+    return feedService.getCreators(limit);
   }
 
-  /**
-   * Optional server-ranked feed from backend Redis cache
-   */
-  async getRankedFeed(): Promise<Post[]> {
-    try {
-      const res = await apiClient.get<{ posts: Post[] }>('/api/feed/ranked');
-      if (res.ok && res.data?.posts && res.data.posts.length > 0) {
-        return res.data.posts;
-      }
-    } catch {
-      // Fallback to on-chain subgraph
-    }
-    return this.getFeedPosts();
-  }
-
-  /**
-   * Log feed interaction for ranking algorithms
-   */
-  async logInteraction(postId: string, type: 'view' | 'click' | 'share'): Promise<void> {
-    try {
-      await apiClient.post('/api/feed/interaction', { postId, type });
-    } catch {
-      // Non-blocking interaction telemetry
-    }
+  async logInteraction(
+    userAddress: string,
+    postId: string,
+    type: 'view' | 'like' | 'comment' | 'tip'
+  ): Promise<void> {
+    return feedService.logInteraction(userAddress, postId, type);
   }
 }
 
 export const feedRepository = new FeedRepository();
-
