@@ -57,6 +57,20 @@ export function usePostDetails(postId: string) {
     loadDetails();
   }, [loadDetails]);
 
+  // Real-time Firestore comments listener with automatic cleanup
+  useEffect(() => {
+    if (!postId) return;
+
+    const unsubscribe = commentRepository.subscribeToComments(postId, (realTimeComments) => {
+      setComments(realTimeComments);
+      setPost((prev) => (prev ? { ...prev, commentsCount: realTimeComments.length } : null));
+    });
+
+    return () => {
+      unsubscribe();
+    };
+  }, [postId]);
+
   const handleLike = async () => {
     if (!post) return;
     const currentLikes = post.likesCount ?? 0;

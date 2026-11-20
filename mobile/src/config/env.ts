@@ -24,4 +24,15 @@ export const ENV = {
   PINATA_GATEWAY_URL: 'https://blue-high-amphibian-117.mypinata.cloud/ipfs',
   PINATA_GATEWAY_TOKEN: 'dELl2KKqNF5XC30rmkxXka-P7EDPbafV54ciiGBsTlddhP05_R-hUoe_fEMqNwRk',
   PUBLIC_IPFS_GATEWAY: 'https://ipfs.io/ipfs',
+
+  // Firebase Configuration for Comments & Real-time Features
+  FIREBASE: {
+    API_KEY: process.env.EXPO_PUBLIC_FIREBASE_API_KEY || 'AIzaSyBhTfa32_Yx8bv78TtkBh58SrY8Dl2KIEw',
+    AUTH_DOMAIN: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN || 'socio3-3c5a3.firebaseapp.com',
+    PROJECT_ID: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID || 'socio3-3c5a3',
+    STORAGE_BUCKET: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET || 'socio3-3c5a3.firebasestorage.app',
+    MESSAGING_SENDER_ID: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || '668848911595',
+    APP_ID: process.env.EXPO_PUBLIC_FIREBASE_APP_ID || '1:668848911595:web:628bfde51632c32c68faae',
+    MEASUREMENT_ID: process.env.EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID || 'G-73F08THNBC',
+  },
 };

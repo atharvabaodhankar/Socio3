@@ -1,7 +1,8 @@
 // mobile/src/repositories/commentRepository.ts
-// Comment Repository Interface & Implementation
+// Comment Repository Interface & Implementation for Socio3 Mobile
 
 import { Comment } from '@/types/post';
+import { commentService } from '@/services/commentService';
 
 export interface ICommentRepository {
   getComments(postId: string): Promise<Comment[]>;
@@ -13,18 +14,16 @@ export interface ICommentRepository {
     username: string,
     sparksTip?: number
   ): Promise<Comment>;
+  getCommentCount(postId: string): Promise<number>;
 }
 
 export class CommentRepository implements ICommentRepository {
   async getComments(postId: string): Promise<Comment[]> {
-    // Phase 8G will read from Firestore 'comments' collection
-    return [];
+    return commentService.getComments(postId);
   }
 
   subscribeToComments(postId: string, callback: (comments: Comment[]) => void): () => void {
-    // Phase 8G will bind Firestore onSnapshot listener
-    callback([]);
-    return () => {};
+    return commentService.subscribeToComments(postId, callback);
   }
 
   async addComment(
@@ -34,18 +33,18 @@ export class CommentRepository implements ICommentRepository {
     username: string,
     sparksTip?: number
   ): Promise<Comment> {
-    // Phase 8G will write to Firestore 'comments' collection
-    return {
-      id: `cmt_${Date.now()}`,
+    return commentService.addComment({
       postId,
-      author,
-      username,
+      userAddress: author,
       text,
-      timestamp: Date.now(),
+      username,
       sparksTip,
-    };
+    });
+  }
+
+  async getCommentCount(postId: string): Promise<number> {
+    return commentService.getCommentCount(postId);
   }
 }
 
 export const commentRepository = new CommentRepository();
-
