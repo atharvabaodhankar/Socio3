@@ -4,7 +4,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Post } from '@/types/post';
 import { UserProfile } from '@/types/user';
-import { theGraphService } from '@/services/theGraphService';
+import { exploreRepository } from '@/repositories/exploreRepository';
 
 export type ExploreTab = 'trending' | 'tipped' | 'recent';
 
@@ -17,10 +17,10 @@ export function useExplore() {
 
   const loadData = useCallback(async (tab: ExploreTab) => {
     try {
-      // Query exclusively real on-chain posts sorted by tab criteria and real creators
+      // Query through explore repository
       const [explorePosts, realCreators] = await Promise.all([
-        theGraphService.getExplorePosts(tab),
-        theGraphService.getCreators(15),
+        exploreRepository.getExplorePosts(tab),
+        exploreRepository.getTopCreators(15),
       ]);
       setPosts(explorePosts);
       setCreators(realCreators);

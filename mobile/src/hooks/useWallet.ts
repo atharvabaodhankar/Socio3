@@ -3,7 +3,8 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { SparksBalance, SparksTransaction } from '@/types/sparks';
-import { sparksService, TipParams } from '@/services/sparksService';
+import { sparksRepository } from '@/repositories/sparksRepository';
+import { TipParams } from '@/services/sparksService';
 import { useAuth } from '@/context/AuthContext';
 
 export function useWallet() {
@@ -20,8 +21,8 @@ export function useWallet() {
     try {
       setLoading(true);
       const [bal, txs] = await Promise.all([
-        sparksService.getBalance(activeAddress),
-        sparksService.getTransactions(activeAddress),
+        sparksRepository.getBalance(activeAddress),
+        sparksRepository.getTransactions(activeAddress),
       ]);
 
       setBalanceData(bal || {
@@ -56,7 +57,7 @@ export function useWallet() {
       setClaiming(true);
       setMessage(null);
       const token = await getAccessToken();
-      const res = await sparksService.claimWelcome(activeAddress, token);
+      const res = await sparksRepository.claimWelcome(activeAddress, token);
 
       if (!res.success) {
         setMessage(res.error || 'Failed to claim welcome Sparks');
@@ -80,7 +81,7 @@ export function useWallet() {
   const handleSendTip = async (params: Omit<TipParams, 'fromAddress'>) => {
     try {
       const token = await getAccessToken();
-      const res = await sparksService.tipCreator(
+      const res = await sparksRepository.tipCreator(
         {
           fromAddress: activeAddress,
           ...params,

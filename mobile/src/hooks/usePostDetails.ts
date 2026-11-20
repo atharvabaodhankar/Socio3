@@ -1,14 +1,16 @@
 // mobile/src/hooks/usePostDetails.ts
-// Post Details hook connected to The Graph Subgraph & real Sparks tipping
+// Post Details hook connected through the repository layer
 
 import { useState, useEffect, useCallback } from 'react';
 import { Post, Comment } from '@/types/post';
-import { theGraphService } from '@/services/theGraphService';
-import { sparksService } from '@/services/sparksService';
+import { postRepository } from '@/repositories/postRepository';
+import { commentRepository } from '@/repositories/commentRepository';
+import { likeRepository } from '@/repositories/likeRepository';
+import { sparksRepository } from '@/repositories/sparksRepository';
 import { useAuth } from '@/context/AuthContext';
 
 export function usePostDetails(postId: string) {
-  const { user, getAccessToken } = useAuth();
+  const { user, smartAccountClient, getAccessToken } = useAuth();
   const currentAddress = user?.address || '0xf5caf845421a21d2326f3ba04fb99ed0f75b8465';
 
   const [post, setPost] = useState<Post | null>(null);
@@ -24,16 +26,21 @@ export function usePostDetails(postId: string) {
       setLoading(true);
       setError(null);
 
-      // Attempt to load real on-chain post from The Graph Subgraph
-      const graphPost = await theGraphService.getPostById(postId);
+      // Attempt to load post via postRepository
+      const [graphPost, fetchedComments] = await Promise.all([
+        postRepository.getPostById(postId),
+        commentRepository.getComments(postId),
+      ]);
 
       if (graphPost) {
         setPost(graphPost);
       } else {
         setError('Post not found on Polygon Amoy');
       }
+
+      setComments(fetchedComments);
     } catch (err: any) {
-      console.warn(`[usePostDetails] Subgraph query error for ${postId}:`, err.message);
+      console.warn(`[usePostDetails] Error for ${postId}:`, err.message);
       setError(err?.message || 'Failed to load post');
     } finally {
       setLoading(false);
@@ -46,15 +53,20 @@ export function usePostDetails(postId: string) {
 
   const handleLike = async () => {
     if (!post) return;
-    setPost((prev) => {
-      if (!prev) return null;
-      const currentLikes = prev.likesCount ?? 0;
-      return {
-        ...prev,
-        hasLiked: !prev.hasLiked,
-        likesCount: prev.hasLiked ? Math.max(0, currentLikes - 1) : currentLikes + 1,
-      };
-    });
+    const currentLikes = post.likesCount ?? 0;
+    const nextLiked = !post.hasLiked;
+
+    setPost((prev) =>
+      prev
+        ? {
+            ...prev,
+            hasLiked: nextLiked,
+            likesCount: nextLiked ? currentLikes + 1 : Math.max(0, currentLikes - 1),
+          }
+        : null
+    );
+
+    await likeRepository.toggleLike(post.id, Boolean(post.hasLiked), smartAccountClient);
   };
 
   const handleAddComment = async (): Promise<boolean> => {
@@ -66,7 +78,7 @@ export function usePostDetails(postId: string) {
       // If tipping with super comment, send real Sparks tip
       if (superTipAmount > 0 && post) {
         const token = await getAccessToken();
-        await sparksService.tipCreator(
+        await sparksRepository.tipCreator(
           {
             fromAddress: currentAddress,
             toAddress: post.author,
@@ -78,16 +90,13 @@ export function usePostDetails(postId: string) {
         );
       }
 
-      const newComment: Comment = {
-        id: `comment_${Date.now()}`,
+      const newComment = await commentRepository.addComment(
         postId,
-        author: currentAddress,
-        username: user?.username || 'You',
-        avatarUrl: user?.avatarUrl,
-        text: commentText.trim(),
-        timestamp: Date.now(),
-        sparksTip: superTipAmount > 0 ? superTipAmount : undefined,
-      };
+        currentAddress,
+        commentText.trim(),
+        user?.username || 'You',
+        superTipAmount > 0 ? superTipAmount : undefined
+      );
 
       if (superTipAmount > 0) {
         setComments((prev) => [newComment, ...prev]);
@@ -114,7 +123,7 @@ export function usePostDetails(postId: string) {
     if (!post || amount <= 0) return false;
     try {
       const token = await getAccessToken();
-      const res = await sparksService.tipCreator(
+      const res = await sparksRepository.tipCreator(
         {
           fromAddress: currentAddress,
           toAddress: post.author,

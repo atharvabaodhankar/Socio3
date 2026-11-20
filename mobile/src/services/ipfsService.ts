@@ -25,13 +25,13 @@ export const ipfsService = {
       } as any);
 
       const res = await apiClient.post<any>('/api/ipfs/upload', formData, {
-        Accept: 'application/json',
+        headers: { Accept: 'application/json' },
       });
 
       if (!res.ok) {
         return {
           success: false,
-          error: res.error || 'Failed to upload image to IPFS',
+          error: res.error?.message || 'Failed to upload image to IPFS',
         };
       }
 

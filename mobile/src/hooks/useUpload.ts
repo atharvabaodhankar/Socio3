@@ -3,9 +3,11 @@
 
 import { useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
-import { ipfsService } from '@/services/ipfsService';
+import { postRepository } from '@/repositories/postRepository';
+import { useAuth } from '@/context/AuthContext';
 
 export function useUpload() {
+  const { smartAccountClient } = useAuth();
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [caption, setCaption] = useState('');
   const [isUploading, setIsUploading] = useState(false);
@@ -56,7 +58,7 @@ export function useUpload() {
       if (selectedImage) {
         // Real IPFS upload and server-side NSFW moderation check
         setUploadProgress(50);
-        const uploadResult = await ipfsService.uploadMedia(selectedImage);
+        const uploadResult = await postRepository.uploadMedia(selectedImage);
 
         if (!uploadResult.success) {
           throw new Error(uploadResult.error || 'Failed to pin image to IPFS');
@@ -66,6 +68,7 @@ export function useUpload() {
         setUploadProgress(85);
       }
 
+      await postRepository.createPost(caption, ipfsHash, smartAccountClient);
       setUploadProgress(100);
       setUploadSuccess(true);
 

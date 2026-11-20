@@ -4,7 +4,7 @@
 import { useState, useEffect } from 'react';
 import { UserProfile } from '@/types/user';
 import { Post } from '@/types/post';
-import { theGraphService } from '@/services/theGraphService';
+import { searchRepository } from '@/repositories/searchRepository';
 
 export type SearchTab = 'users' | 'posts';
 
@@ -27,7 +27,7 @@ export function useSearch() {
     setLoading(true);
     const timer = setTimeout(async () => {
       try {
-        const { users, posts } = await theGraphService.search(trimmed);
+        const { users, posts } = await searchRepository.search(trimmed);
         setUserResults(users);
         setPostResults(posts);
       } catch (err: any) {

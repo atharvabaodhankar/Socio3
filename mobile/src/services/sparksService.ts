@@ -39,7 +39,7 @@ export const sparksService = {
           welcomeClaimed: Boolean(res.data.welcomeClaimed),
         };
       }
-      throw new Error(res.error || 'Failed to fetch balance');
+      throw new Error(res.error?.message || 'Failed to fetch balance');
     } catch (err) {
       console.warn('[SparksService] getBalance fallback to default state:', err);
       return {
@@ -76,7 +76,7 @@ export const sparksService = {
         return {
           success: false,
           newBalance: 0,
-          error: res.error || 'Failed to claim welcome Sparks',
+          error: res.error?.message || 'Failed to claim welcome Sparks',
         };
       }
 
@@ -124,7 +124,7 @@ export const sparksService = {
       if (!res.ok) {
         return {
           success: false,
-          error: res.error || 'Tip transaction rejected by backend',
+          error: res.error?.message || 'Tip transaction rejected by backend',
         };
       }
 
@@ -210,7 +210,7 @@ export const sparksService = {
       if (!res.ok) {
         return {
           success: false,
-          error: res.error || 'Withdrawal request failed',
+          error: res.error?.message || 'Withdrawal request failed',
         };
       }
 

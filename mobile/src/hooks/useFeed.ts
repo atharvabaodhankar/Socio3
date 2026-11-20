@@ -4,7 +4,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Post } from '@/types/post';
 import { UserProfile } from '@/types/user';
-import { theGraphService } from '@/services/theGraphService';
+import { feedRepository } from '@/repositories/feedRepository';
 
 export function useFeed() {
   const [posts, setPosts] = useState<Post[]>([]);
@@ -17,10 +17,10 @@ export function useFeed() {
     try {
       setError(null);
 
-      // Query exclusively real on-chain data from The Graph Subgraph
+      // Query through repository layer
       const [graphPosts, realCreators] = await Promise.all([
-        theGraphService.getFeedPosts(0, 30),
-        theGraphService.getCreators(20),
+        feedRepository.getFeedPosts(0, 30),
+        feedRepository.getCreators(20),
       ]);
 
       setPosts(graphPosts);

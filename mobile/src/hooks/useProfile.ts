@@ -4,11 +4,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { UserProfile } from '@/types/user';
 import { Post } from '@/types/post';
-import { theGraphService } from '@/services/theGraphService';
+import { profileRepository } from '@/repositories/profileRepository';
+import { followRepository } from '@/repositories/followRepository';
 import { useAuth } from '@/context/AuthContext';
 
 export function useProfile(addressOrUsername?: string) {
-  const { user } = useAuth();
+  const { user, smartAccountClient } = useAuth();
   const currentAddress = user?.address || '0xf5caf845421a21d2326f3ba04fb99ed0f75b8465';
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -25,10 +26,10 @@ export function useProfile(addressOrUsername?: string) {
 
       const targetAddr = isSelf ? currentAddress : addressOrUsername;
 
-      // Query exclusively real on-chain profile & author posts from The Graph Subgraph
+      // Query through repository layer
       const [graphProfile, graphPosts] = await Promise.all([
-        theGraphService.getUserProfile(targetAddr),
-        theGraphService.getPostsByAuthor(targetAddr)
+        profileRepository.getProfile(targetAddr),
+        profileRepository.getPostsByAuthor(targetAddr)
       ]);
 
       if (graphProfile) {
@@ -62,25 +63,31 @@ export function useProfile(addressOrUsername?: string) {
   const handleToggleFollow = async () => {
     if (!profile || isOwnProfile) return;
     try {
-      setIsFollowing((prev) => !prev);
+      const nextFollowing = !isFollowing;
+      setIsFollowing(nextFollowing);
       setProfile((prev) =>
         prev
           ? {
               ...prev,
-              followersCount: isFollowing
-                ? Math.max(0, prev.followersCount - 1)
-                : prev.followersCount + 1,
+              followersCount: nextFollowing
+                ? prev.followersCount + 1
+                : Math.max(0, prev.followersCount - 1),
             }
           : null
       );
+      await followRepository.toggleFollow(profile.address, isFollowing, smartAccountClient);
     } catch (err) {
       console.warn('Follow toggle error:', err);
     }
   };
 
   const handleUpdateProfile = async (updates: Partial<UserProfile>) => {
-    setProfile((prev) => (prev ? { ...prev, ...updates } : null));
-    return true;
+    try {
+      setProfile((prev) => (prev ? { ...prev, ...updates } : null));
+      return await profileRepository.updateProfile(updates, smartAccountClient);
+    } catch {
+      return false;
+    }
   };
 
   return {

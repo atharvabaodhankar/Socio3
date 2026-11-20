@@ -15,3 +15,12 @@ export interface UserProfile {
   totalTipsReceived?: number;
 }
 
+export interface AuthUser {
+  id: string;
+  address: string;
+  smartAccountAddress?: string;
+  username: string;
+  displayName: string;
+  email?: string;
+  avatarUrl: string;
+}
