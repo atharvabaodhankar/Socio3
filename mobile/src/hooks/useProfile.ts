@@ -25,6 +25,7 @@ export function useProfile(addressOrUsername?: string) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [isFollowing, setIsFollowing] = useState(false);
+  const [followLoading, setFollowLoading] = useState(false);
   const [isOwnProfile, setIsOwnProfile] = useState(false);
   const [hasProfile, setHasProfile] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -113,6 +114,7 @@ export function useProfile(addressOrUsername?: string) {
 
     // 2. Execute on-chain transaction via Pimlico
     try {
+      setFollowLoading(true);
       await followRepository.toggleFollow(
         currentAddress,
         profile.address,
@@ -133,6 +135,8 @@ export function useProfile(addressOrUsername?: string) {
             }
           : null
       );
+    } finally {
+      setFollowLoading(false);
     }
   };
 
@@ -201,6 +205,7 @@ export function useProfile(addressOrUsername?: string) {
     loading,
     saving,
     isFollowing,
+    followLoading,
     isOwnProfile,
     hasProfile,
     error,

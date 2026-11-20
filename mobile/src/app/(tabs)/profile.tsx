@@ -56,6 +56,7 @@ export default function ProfileScreen() {
     loading,
     saving,
     isFollowing,
+    followLoading,
     isOwnProfile,
     hasProfile,
     handleToggleFollow,
@@ -255,6 +256,8 @@ export default function ProfileScreen() {
             <>
               <PrimaryButton
                 title={isFollowing ? 'Following' : 'Follow'}
+                loading={followLoading}
+                disabled={followLoading}
                 icon={
                   isFollowing ? (
                     <UserCheck size={16} color="#000000" />
