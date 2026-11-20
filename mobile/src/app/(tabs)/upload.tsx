@@ -16,7 +16,8 @@ import {
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useUpload } from '@/hooks/useUpload';
-import { AppCard, PrimaryButton, InputField, Modal, Toast } from '@/components/ui';
+import { useAuth } from '@/context/AuthContext';
+import { AppCard, PrimaryButton, InputField, Modal, Toast, AuthPrompt } from '@/components/ui';
 import { Palette } from '@/theme/colors';
 import { Typography } from '@/theme/typography';
 import { Spacing, Radii } from '@/theme/spacing';
@@ -56,9 +57,22 @@ export default function UploadScreen() {
     resetStatus,
   } = useUpload();
 
+  const { isAuthenticated } = useAuth();
+
   const onSubmit = async () => {
     await handleUpload();
   };
+
+  if (!isAuthenticated) {
+    return (
+      <View style={styles.screen}>
+        <AuthPrompt
+          title="Sign In to Create Posts"
+          subtitle="You need an active Web3 smart account to upload media to IPFS and publish gasless posts on Polygon Amoy."
+        />
+      </View>
+    );
+  }
 
   return (
     <KeyboardAvoidingView

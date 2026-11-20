@@ -65,7 +65,7 @@ export default function HomeScreen() {
     retry,
   } = useFeed();
 
-  const { user, getAccessToken } = useAuth();
+  const { user, getAccessToken, isAuthenticated, login } = useAuth();
   const [tipModalPost, setTipModalPost] = useState<any | null>(null);
   const [selectedTipAmount, setSelectedTipAmount] = useState<number>(10);
   const [tippingPost, setTippingPost] = useState<boolean>(false);
@@ -136,6 +136,27 @@ export default function HomeScreen() {
         contentContainerStyle={styles.listContent}
         ListHeaderComponent={
           <View style={styles.headerContainer}>
+            {/* Guest Banner if not signed in */}
+            {!isAuthenticated && (
+              <TouchableOpacity
+                style={styles.guestBanner}
+                onPress={login}
+                activeOpacity={0.85}
+                accessibilityLabel="Sign in to Socio3"
+              >
+                <View style={styles.guestBannerLeft}>
+                  <Sparkles size={18} color={Palette.accentGold} />
+                  <View style={styles.guestBannerTexts}>
+                    <Text style={styles.guestBannerTitle}>Join Socio3</Text>
+                    <Text style={styles.guestBannerSub}>Sign in to post gaslessly & claim 10 Sparks</Text>
+                  </View>
+                </View>
+                <View style={styles.guestBannerBtn}>
+                  <Text style={styles.guestBannerBtnText}>Sign In</Text>
+                </View>
+              </TouchableOpacity>
+            )}
+
             {/* Feed Mode Selector Pills */}
             <ScrollView
               horizontal
@@ -470,6 +491,48 @@ const styles = StyleSheet.create({
     fontSize: Typography.sizes.base,
   },
   packTextActive: {
+    color: '#000000',
+  },
+  guestBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: 'rgba(245, 158, 11, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.25)',
+    borderRadius: Radii.lg,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 2,
+    marginBottom: Spacing.md,
+  },
+  guestBannerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    flex: 1,
+  },
+  guestBannerTexts: {
+    flex: 1,
+  },
+  guestBannerTitle: {
+    fontFamily: FontFamily.bodyBold,
+    fontSize: Typography.sizes.sm,
+    color: Palette.accentGold,
+  },
+  guestBannerSub: {
+    fontFamily: FontFamily.bodyRegular,
+    fontSize: 11,
+    color: Palette.textSecondary,
+  },
+  guestBannerBtn: {
+    backgroundColor: '#ffffff',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 6,
+    borderRadius: Radii.full,
+  },
+  guestBannerBtnText: {
+    fontFamily: FontFamily.bodyBold,
+    fontSize: Typography.sizes.xs,
     color: '#000000',
   },
 });

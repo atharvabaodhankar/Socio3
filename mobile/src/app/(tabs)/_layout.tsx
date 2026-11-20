@@ -1,12 +1,15 @@
 import { Tabs, router } from 'expo-router';
-import { TouchableOpacity, StyleSheet, View, Text } from 'react-native';
-import { Home, Compass, PlusSquare, Search, User, Zap } from 'lucide-react-native';
+import { TouchableOpacity, StyleSheet, View, Text, ActivityIndicator } from 'react-native';
+import { Home, Compass, PlusSquare, Search, User, Zap, LogIn } from 'lucide-react-native';
+import { useAuth } from '@/context/AuthContext';
 import { Palette } from '@/theme/colors';
 import { Typography } from '@/theme/typography';
 import { FontFamily } from '@/theme/fonts';
 import { Spacing, Radii } from '@/theme/spacing';
 
 export default function TabLayout() {
+  const { isAuthenticated, login, isLoading } = useAuth();
+
   return (
     <Tabs
       screenOptions={{
@@ -27,16 +30,35 @@ export default function TabLayout() {
         tabBarInactiveTintColor: Palette.tabInactive,
         tabBarShowLabel: true,
         tabBarLabelStyle: styles.tabBarLabel,
-        headerRight: () => (
-          <TouchableOpacity
-            style={styles.sparksPill}
-            onPress={() => router.push('/wallet')}
-            activeOpacity={0.7}
-          >
-            <Zap size={14} color={Palette.accentGold} fill={Palette.accentGold} />
-            <Text style={styles.sparksPillText}>50</Text>
-          </TouchableOpacity>
-        ),
+        headerRight: () =>
+          isAuthenticated ? (
+            <TouchableOpacity
+              style={styles.sparksPill}
+              onPress={() => router.push('/wallet')}
+              activeOpacity={0.7}
+              accessibilityLabel="View wallet and Sparks"
+            >
+              <Zap size={14} color={Palette.accentGold} fill={Palette.accentGold} />
+              <Text style={styles.sparksPillText}>50</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={styles.loginHeaderBtn}
+              onPress={login}
+              disabled={isLoading}
+              activeOpacity={0.8}
+              accessibilityLabel="Sign in with Google"
+            >
+              {isLoading ? (
+                <ActivityIndicator size="small" color="#000000" />
+              ) : (
+                <>
+                  <LogIn size={13} color="#000000" strokeWidth={2.5} />
+                  <Text style={styles.loginHeaderText}>Sign In</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          ),
       }}
     >
       <Tabs.Screen
@@ -113,5 +135,22 @@ const styles = StyleSheet.create({
     color: Palette.accentGold,
     fontFamily: FontFamily.bodyBold,
     fontSize: Typography.sizes.xs,
+  },
+  loginHeaderBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#ffffff',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 6,
+    borderRadius: Radii.full,
+    marginRight: Spacing.lg,
+    minWidth: 78,
+    justifyContent: 'center',
+  },
+  loginHeaderText: {
+    fontFamily: FontFamily.bodyBold,
+    fontSize: Typography.sizes.xs,
+    color: '#000000',
   },
 });

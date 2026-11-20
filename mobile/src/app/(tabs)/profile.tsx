@@ -15,6 +15,7 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams, router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useProfile } from '@/hooks/useProfile';
+import { useAuth } from '@/context/AuthContext';
 import {
   AppCard,
   Avatar,
@@ -25,6 +26,7 @@ import {
   Toast,
   EmptyState,
   SmartAccountStatus,
+  AuthPrompt,
 } from '@/components/ui';
 import { Palette } from '@/theme/colors';
 import { Typography } from '@/theme/typography';
@@ -43,6 +45,7 @@ import {
   X,
   UserPlus,
   UserCheck,
+  LogOut,
 } from 'lucide-react-native';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -50,6 +53,7 @@ const GRID_SIZE = (SCREEN_WIDTH - Spacing.lg * 2 - Spacing.sm * 2) / 3;
 
 export default function ProfileScreen() {
   const { address } = useLocalSearchParams<{ address?: string }>();
+  const { isAuthenticated, logout, isLoading: isAuthLoading } = useAuth();
   const {
     profile,
     posts,
@@ -162,6 +166,18 @@ export default function ProfileScreen() {
     }
   };
 
+  // If user is visiting their own profile tab without being logged in
+  if (!address && !isAuthenticated) {
+    return (
+      <View style={styles.screen}>
+        <AuthPrompt
+          title="Sign In to Socio3"
+          subtitle="Connect your Google account to create your on-chain decentralized profile, earn Sparks, and post gaslessly on Polygon Amoy."
+        />
+      </View>
+    );
+  }
+
   if (loading && !profile) {
     return (
       <View style={[styles.screen, styles.center]}>
@@ -251,6 +267,14 @@ export default function ProfileScreen() {
                 onPress={() => router.push('/wallet')}
                 style={styles.flexBtn}
               />
+              <TouchableOpacity
+                style={styles.logoutBtn}
+                onPress={logout}
+                activeOpacity={0.7}
+                accessibilityLabel="Sign out"
+              >
+                <LogOut size={16} color={Palette.textMuted} />
+              </TouchableOpacity>
             </>
           ) : (
             <>
@@ -720,5 +744,15 @@ const styles = StyleSheet.create({
     color: Palette.error,
     fontFamily: FontFamily.bodyMedium,
     fontSize: Typography.sizes.xs,
+  },
+  logoutBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: Radii.md,
+    backgroundColor: Palette.surface,
+    borderWidth: 1,
+    borderColor: Palette.borderSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
