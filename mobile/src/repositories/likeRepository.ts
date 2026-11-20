@@ -30,3 +30,4 @@ export class LikeRepository implements ILikeRepository {
 }
 
 export const likeRepository = new LikeRepository();
+

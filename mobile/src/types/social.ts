@@ -15,3 +15,4 @@ export interface FollowState {
   followingCount: number;
   isPending?: boolean;
 }
+

@@ -34,3 +34,4 @@ export class ProfileRepository implements IProfileRepository {
 }
 
 export const profileRepository = new ProfileRepository();
+

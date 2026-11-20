@@ -12,3 +12,4 @@ export interface FeedResponse {
 }
 
 export type ExploreCategory = 'trending' | 'recent' | 'tipped';
+

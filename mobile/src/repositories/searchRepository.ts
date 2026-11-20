@@ -16,3 +16,4 @@ export class SearchRepository implements ISearchRepository {
 }
 
 export const searchRepository = new SearchRepository();
+

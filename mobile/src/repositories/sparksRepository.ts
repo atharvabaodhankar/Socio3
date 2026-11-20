@@ -49,3 +49,4 @@ export class SparksRepository implements ISparksRepository {
 }
 
 export const sparksRepository = new SparksRepository();
+

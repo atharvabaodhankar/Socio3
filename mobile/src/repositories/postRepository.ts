@@ -32,3 +32,4 @@ export class PostRepository implements IPostRepository {
 }
 
 export const postRepository = new PostRepository();
+

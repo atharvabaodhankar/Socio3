@@ -34,3 +34,4 @@ export class FollowRepository implements IFollowRepository {
 }
 
 export const followRepository = new FollowRepository();
+

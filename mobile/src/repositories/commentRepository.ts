@@ -48,3 +48,4 @@ export class CommentRepository implements ICommentRepository {
 }
 
 export const commentRepository = new CommentRepository();
+

@@ -57,3 +57,4 @@ export class FeedRepository implements IFeedRepository {
 }
 
 export const feedRepository = new FeedRepository();
+
