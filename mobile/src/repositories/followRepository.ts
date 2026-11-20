@@ -1,12 +1,13 @@
 // mobile/src/repositories/followRepository.ts
-// Follow Interaction Repository Interface & Implementation
+// Follow Interaction Repository Interface & Implementation for Socio3 Mobile
 
 import { FollowState } from '@/types/social';
-import { theGraphService } from '@/services/theGraphService';
+import { profileService } from '@/services/profileService';
 
 export interface IFollowRepository {
   isFollowing(follower: string, followed: string): Promise<boolean>;
   toggleFollow(
+    followerAddress: string,
     followedAddress: string,
     currentFollowing: boolean,
     smartAccountClient?: any
@@ -15,23 +16,30 @@ export interface IFollowRepository {
 
 export class FollowRepository implements IFollowRepository {
   async isFollowing(follower: string, followed: string): Promise<boolean> {
-    return false;
+    return profileService.isFollowing(follower, followed);
   }
 
   async toggleFollow(
+    followerAddress: string,
     followedAddress: string,
     currentFollowing: boolean,
     smartAccountClient?: any
   ): Promise<FollowState> {
-    // Phase 8F will execute gasless SocialContract.followUser/unfollowUser via Pimlico
+    if (smartAccountClient) {
+      if (currentFollowing) {
+        await profileService.unfollowUser(smartAccountClient, followedAddress);
+      } else {
+        await profileService.followUser(smartAccountClient, followedAddress);
+      }
+    }
+
     return {
       userAddress: followedAddress,
       isFollowing: !currentFollowing,
-      followersCount: currentFollowing ? -1 : 1, // Delta
+      followersCount: currentFollowing ? -1 : 1,
       followingCount: 0,
     };
   }
 }
 
 export const followRepository = new FollowRepository();
-

@@ -10,9 +10,11 @@ export interface UserProfile {
   bio?: string;
   avatarIpfsHash?: string;
   avatarUrl?: string;
+  coverImage?: string;
   followersCount: number;
   followingCount: number;
   totalTipsReceived?: number;
+  exists?: boolean;
 }
 
 export interface AuthUser {

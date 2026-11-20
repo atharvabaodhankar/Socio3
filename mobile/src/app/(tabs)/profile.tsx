@@ -1,4 +1,7 @@
-import React, { useState } from 'react';
+// mobile/src/app/(tabs)/profile.tsx
+// Real Socio3 Profile Screen (View, Create, Edit, Follow & Gasless Polygon Amoy Integration)
+
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -6,9 +9,11 @@ import {
   ScrollView,
   TouchableOpacity,
   Dimensions,
+  ActivityIndicator,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, router } from 'expo-router';
+import * as ImagePicker from 'expo-image-picker';
 import { useProfile } from '@/hooks/useProfile';
 import {
   AppCard,
@@ -26,7 +31,19 @@ import { Typography } from '@/theme/typography';
 import { Spacing, Radii } from '@/theme/spacing';
 import { FontFamily } from '@/theme/fonts';
 import { formatAddress } from '@/utils/formatting';
-import { Zap, ShieldCheck, Edit3, Heart, Grid, Wallet } from 'lucide-react-native';
+import {
+  Zap,
+  ShieldCheck,
+  Edit3,
+  Heart,
+  Grid,
+  Wallet,
+  Camera,
+  Check,
+  X,
+  UserPlus,
+  UserCheck,
+} from 'lucide-react-native';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const GRID_SIZE = (SCREEN_WIDTH - Spacing.lg * 2 - Spacing.sm * 2) / 3;
@@ -37,38 +54,131 @@ export default function ProfileScreen() {
     profile,
     posts,
     loading,
+    saving,
     isFollowing,
     isOwnProfile,
+    hasProfile,
     handleToggleFollow,
-    handleUpdateProfile,
+    handleSaveProfile,
+    validateUsername,
   } = useProfile(address);
 
+  // Edit/Create Modal State
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editUsername, setEditUsername] = useState('');
+  const [editDisplayName, setEditDisplayName] = useState('');
   const [editBio, setEditBio] = useState('');
+  const [selectedAvatarUri, setSelectedAvatarUri] = useState<string | null>(null);
+
+  // Real-time Username Availability State
+  const [usernameStatus, setUsernameStatus] = useState<'idle' | 'checking' | 'available' | 'taken' | 'invalid'>('idle');
+  const debounceTimerRef = useRef<any>(null);
+
+  // Toast State
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastType, setToastType] = useState<'success' | 'error'>('success');
 
   const openEditModal = () => {
     if (profile) {
-      setEditUsername(profile.username);
+      setEditUsername(profile.username.replace(/^@/, ''));
+      setEditDisplayName(profile.displayName || '');
       setEditBio(profile.bio || '');
+      setSelectedAvatarUri(null);
+      setUsernameStatus('idle');
       setIsEditModalOpen(true);
     }
   };
 
-  const saveProfileEdits = async () => {
-    await handleUpdateProfile({
-      username: editUsername.trim(),
-      bio: editBio.trim(),
-    });
-    setIsEditModalOpen(false);
-    setToastMessage('Profile updated successfully!');
+  // Real-time debounced username validation
+  const handleUsernameChange = (val: string) => {
+    const clean = val.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+    setEditUsername(clean);
+
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+
+    if (!clean || clean.length < 3 || clean.length > 20) {
+      setUsernameStatus(clean.length > 0 ? 'invalid' : 'idle');
+      return;
+    }
+
+    setUsernameStatus('checking');
+    debounceTimerRef.current = setTimeout(async () => {
+      const isAvail = await validateUsername(clean);
+      setUsernameStatus(isAvail ? 'available' : 'taken');
+    }, 450);
   };
+
+  // Pick avatar from device library
+  const handlePickAvatar = async () => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        setSelectedAvatarUri(result.assets[0].uri);
+      }
+    } catch (err) {
+      console.warn('Avatar pick error:', err);
+    }
+  };
+
+  // Save profile gaslessly
+  const saveProfileEdits = async () => {
+    if (!editUsername || editUsername.length < 3 || editUsername.length > 20) {
+      setToastMessage('Username must be 3-20 alphanumeric characters');
+      setToastType('error');
+      return;
+    }
+
+    if (usernameStatus === 'taken') {
+      setToastMessage('Username is already taken. Please choose another.');
+      setToastType('error');
+      return;
+    }
+
+    const res = await handleSaveProfile({
+      username: editUsername,
+      displayName: editDisplayName.trim() || editUsername,
+      bio: editBio.trim(),
+      avatarUri: selectedAvatarUri || undefined,
+    });
+
+    if (res.success) {
+      setIsEditModalOpen(false);
+      setToastMessage(
+        hasProfile
+          ? 'Profile updated successfully on Polygon Amoy! ⚡️'
+          : 'Welcome to Socio3! Web3 profile created gaslessly! ⚡️'
+      );
+      setToastType('success');
+    } else {
+      setToastMessage(res.error || 'Failed to publish profile transaction');
+      setToastType('error');
+    }
+  };
+
+  if (loading && !profile) {
+    return (
+      <View style={[styles.screen, styles.center]}>
+        <ActivityIndicator size="large" color={Palette.tabActive} />
+        <Text style={styles.loadingText}>Syncing Profile from Polygon Amoy...</Text>
+      </View>
+    );
+  }
 
   if (!profile) {
     return (
       <View style={[styles.screen, styles.center]}>
-        <Text style={styles.loadingText}>Loading Profile...</Text>
+        <EmptyState
+          title="Creator Not Found"
+          description="Could not resolve on-chain account for this address."
+          actionTitle="Back to Feed"
+          onAction={() => router.push('/')}
+        />
       </View>
     );
   }
@@ -91,7 +201,9 @@ export default function ProfileScreen() {
         {/* User Identity Info */}
         <View style={styles.identityContainer}>
           <Text style={styles.displayName}>{profile.displayName || profile.username}</Text>
-          <Text style={styles.handle}>@{profile.username}</Text>
+          <Text style={styles.handle}>
+            {profile.username.startsWith('@') ? profile.username : `@${profile.username}`}
+          </Text>
 
           <View style={styles.addressPill}>
             <Text style={styles.addressText}>{formatAddress(profile.address)}</Text>
@@ -126,9 +238,9 @@ export default function ProfileScreen() {
         <View style={styles.actionRow}>
           {isOwnProfile ? (
             <>
-              <SecondaryButton
-                title="Edit Profile"
-                icon={<Edit3 size={16} color={Palette.textPrimary} />}
+              <PrimaryButton
+                title={hasProfile ? 'Edit Profile' : 'Create Profile'}
+                icon={<Edit3 size={16} color="#000000" />}
                 onPress={openEditModal}
                 style={styles.flexBtn}
               />
@@ -143,6 +255,13 @@ export default function ProfileScreen() {
             <>
               <PrimaryButton
                 title={isFollowing ? 'Following' : 'Follow'}
+                icon={
+                  isFollowing ? (
+                    <UserCheck size={16} color="#000000" />
+                  ) : (
+                    <UserPlus size={16} color="#000000" />
+                  )
+                }
                 onPress={handleToggleFollow}
                 style={styles.flexBtn}
               />
@@ -214,43 +333,115 @@ export default function ProfileScreen() {
           <View style={{ paddingHorizontal: Spacing.xl }}>
             <EmptyState
               title="No Posts Yet"
-              description="Posts shared by this creator will appear in this decentralized gallery."
+              description="Posts shared by this creator on Polygon Amoy will appear here."
             />
           </View>
         )}
       </ScrollView>
 
-      {/* Edit Profile Modal */}
+      {/* Edit / Create Profile Modal */}
       <Modal
         visible={isEditModalOpen}
-        onClose={() => setIsEditModalOpen(false)}
-        title="Edit Profile"
+        onClose={() => !saving && setIsEditModalOpen(false)}
+        title={hasProfile ? 'Edit Profile' : 'Create Web3 Profile'}
       >
-        <InputField
-          label="Username"
-          value={editUsername}
-          onChangeText={setEditUsername}
-          placeholder="your_username"
-        />
-        <InputField
-          label="Bio"
-          value={editBio}
-          onChangeText={setEditBio}
-          placeholder="Write a brief bio..."
-          multiline
-          numberOfLines={3}
-        />
-        <PrimaryButton
-          title="Save Changes"
-          onPress={saveProfileEdits}
-          style={{ marginTop: Spacing.md }}
-        />
+        <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 420 }}>
+          {/* Avatar Upload Preview */}
+          <View style={styles.avatarUploadContainer}>
+            <View style={styles.avatarUploadWrapper}>
+              <Avatar
+                name={editDisplayName || editUsername || 'User'}
+                imageUrl={selectedAvatarUri || profile.avatarUrl}
+                size="xl"
+              />
+              <TouchableOpacity
+                style={styles.cameraBadge}
+                onPress={handlePickAvatar}
+                disabled={saving}
+                accessibilityLabel="Upload avatar photo"
+              >
+                <Camera size={14} color="#000000" />
+              </TouchableOpacity>
+            </View>
+            <TouchableOpacity onPress={handlePickAvatar} disabled={saving}>
+              <Text style={styles.changePhotoText}>Change Profile Photo</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Username Input with Validation Feedback */}
+          <View style={styles.inputGroup}>
+            <InputField
+              label="Username"
+              value={editUsername}
+              onChangeText={handleUsernameChange}
+              placeholder="e.g. satoshi_amoy"
+              autoCapitalize="none"
+              editable={!saving}
+            />
+            <View style={styles.validationRow}>
+              {usernameStatus === 'checking' && (
+                <View style={styles.validationStatusRow}>
+                  <ActivityIndicator size="small" color={Palette.tabActive} />
+                  <Text style={styles.validationCheckingText}>Checking on-chain availability...</Text>
+                </View>
+              )}
+              {usernameStatus === 'available' && (
+                <View style={styles.validationStatusRow}>
+                  <Check size={14} color={Palette.success} strokeWidth={2.5} />
+                  <Text style={styles.validationAvailableText}>Available on Polygon Amoy</Text>
+                </View>
+              )}
+              {usernameStatus === 'taken' && (
+                <View style={styles.validationStatusRow}>
+                  <X size={14} color={Palette.error} strokeWidth={2.5} />
+                  <Text style={styles.validationTakenText}>Username is already registered</Text>
+                </View>
+              )}
+              {usernameStatus === 'invalid' && (
+                <Text style={styles.validationTakenText}>Must be 3-20 letters, numbers, or underscores</Text>
+              )}
+            </View>
+          </View>
+
+          <InputField
+            label="Display Name"
+            value={editDisplayName}
+            onChangeText={setEditDisplayName}
+            placeholder="e.g. Satoshi Nakamoto"
+            editable={!saving}
+          />
+
+          <InputField
+            label="Bio"
+            value={editBio}
+            onChangeText={setEditBio}
+            placeholder="Tell the Socio3 community about yourself..."
+            multiline
+            numberOfLines={3}
+            editable={!saving}
+          />
+
+          <PrimaryButton
+            title={
+              saving
+                ? 'Submitting to Amoy...'
+                : hasProfile
+                ? 'Save Profile Changes'
+                : 'Create Profile (Gasless)'
+            }
+            onPress={saveProfileEdits}
+            loading={saving}
+            disabled={saving || usernameStatus === 'taken' || usernameStatus === 'checking'}
+            style={{ marginTop: Spacing.lg, marginBottom: Spacing.sm }}
+          />
+        </ScrollView>
       </Modal>
 
+      {/* Action Toast */}
       <Toast
         visible={Boolean(toastMessage)}
         message={toastMessage || ''}
-        type="success"
+        type={toastType}
         onDismiss={() => setToastMessage(null)}
       />
     </View>
@@ -265,11 +456,13 @@ const styles = StyleSheet.create({
   center: {
     alignItems: 'center',
     justifyContent: 'center',
+    padding: Spacing.xl,
   },
   loadingText: {
     color: Palette.textMuted,
     fontFamily: FontFamily.bodyRegular,
     fontSize: Typography.sizes.sm,
+    marginTop: Spacing.md,
   },
   container: {
     paddingBottom: Spacing['4xl'],
@@ -300,12 +493,12 @@ const styles = StyleSheet.create({
   },
   displayName: {
     color: Palette.textPrimary,
-    fontFamily: FontFamily.headingBold,
+    fontFamily: FontFamily.bodyBold,
     fontSize: Typography.sizes.xl,
   },
   handle: {
-    color: Palette.accentGold,
-    fontFamily: FontFamily.bodyMedium,
+    color: Palette.textMuted,
+    fontFamily: FontFamily.bodyRegular,
     fontSize: Typography.sizes.sm,
     marginTop: 2,
   },
@@ -313,25 +506,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    marginTop: Spacing.xs,
+    marginTop: Spacing.sm,
   },
   addressText: {
-    color: Palette.textMuted,
-    fontFamily: FontFamily.monoRegular,
+    color: Palette.textSecondary,
+    fontFamily: FontFamily.bodyMedium,
     fontSize: Typography.sizes.xs,
   },
   smartAccountBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    backgroundColor: 'rgba(245, 158, 11, 0.1)',
-    paddingHorizontal: 6,
+    gap: 4,
+    backgroundColor: 'rgba(255, 179, 0, 0.12)',
+    paddingHorizontal: Spacing.sm,
     paddingVertical: 2,
     borderRadius: Radii.full,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 179, 0, 0.3)',
   },
   smartAccountText: {
     color: Palette.accentGold,
-    fontFamily: FontFamily.monoMedium,
+    fontFamily: FontFamily.bodySemiBold,
     fontSize: 10,
   },
   bioText: {
@@ -345,19 +540,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    paddingVertical: Spacing.md,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: Palette.borderSubtle,
     marginHorizontal: Spacing.xl,
+    paddingVertical: Spacing.md,
+    backgroundColor: Palette.surfaceElevated,
+    borderRadius: Radii.lg,
+    borderWidth: 1,
+    borderColor: Palette.borderSubtle,
     marginBottom: Spacing.lg,
   },
   statBox: {
     alignItems: 'center',
+    flex: 1,
   },
   statNumber: {
     color: Palette.textPrimary,
-    fontFamily: FontFamily.headingBold,
+    fontFamily: FontFamily.bodyBold,
     fontSize: Typography.sizes.lg,
   },
   statLabel: {
@@ -375,7 +572,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: Spacing.md,
     paddingHorizontal: Spacing.xl,
-    marginBottom: Spacing.xl,
+    marginBottom: Spacing.lg,
   },
   flexBtn: {
     flex: 1,
@@ -383,19 +580,19 @@ const styles = StyleSheet.create({
   sparksBanner: {
     marginHorizontal: Spacing.xl,
     marginBottom: Spacing.xl,
-    padding: Spacing.md,
   },
   sparksRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
+    padding: Spacing.sm,
   },
   sparksTextGroup: {
     flex: 1,
   },
   sparksHeading: {
-    color: Palette.accentGold,
-    fontFamily: FontFamily.bodySemiBold,
+    color: Palette.textPrimary,
+    fontFamily: FontFamily.bodyBold,
     fontSize: Typography.sizes.sm,
   },
   sparksSub: {
@@ -413,8 +610,10 @@ const styles = StyleSheet.create({
   },
   postsTitle: {
     color: Palette.textPrimary,
-    fontFamily: FontFamily.bodySemiBold,
-    fontSize: Typography.sizes.base,
+    fontFamily: FontFamily.bodyBold,
+    fontSize: Typography.sizes.sm,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   postsGrid: {
     flexDirection: 'row',
@@ -426,8 +625,10 @@ const styles = StyleSheet.create({
     width: GRID_SIZE,
     height: GRID_SIZE,
     borderRadius: Radii.md,
-    backgroundColor: Palette.surfaceElevated,
     overflow: 'hidden',
+    backgroundColor: Palette.surfaceElevated,
+    borderWidth: 1,
+    borderColor: Palette.borderSubtle,
     position: 'relative',
   },
   gridImage: {
@@ -436,14 +637,15 @@ const styles = StyleSheet.create({
   },
   gridCellPlaceholder: {
     flex: 1,
-    padding: Spacing.xs + 2,
+    padding: Spacing.sm,
     justifyContent: 'center',
+    alignItems: 'center',
   },
   gridCellText: {
-    color: Palette.textSecondary,
+    color: Palette.textMuted,
     fontFamily: FontFamily.bodyRegular,
-    fontSize: 10,
-    lineHeight: 14,
+    fontSize: Typography.sizes.xs,
+    textAlign: 'center',
   },
   cellLikesOverlay: {
     position: 'absolute',
@@ -452,14 +654,68 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
     paddingHorizontal: 4,
-    paddingVertical: 1,
-    borderRadius: 4,
+    paddingVertical: 2,
+    borderRadius: Radii.sm,
   },
   cellLikesCount: {
     color: '#ffffff',
     fontFamily: FontFamily.bodyMedium,
     fontSize: 9,
+  },
+  avatarUploadContainer: {
+    alignItems: 'center',
+    marginBottom: Spacing.md,
+  },
+  avatarUploadWrapper: {
+    position: 'relative',
+    marginBottom: Spacing.xs,
+  },
+  cameraBadge: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    backgroundColor: Palette.tabActive,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: Palette.background,
+  },
+  changePhotoText: {
+    color: Palette.tabActive,
+    fontFamily: FontFamily.bodyMedium,
+    fontSize: Typography.sizes.xs,
+  },
+  inputGroup: {
+    marginBottom: Spacing.xs,
+  },
+  validationRow: {
+    marginTop: -Spacing.xs,
+    marginBottom: Spacing.sm,
+    paddingHorizontal: Spacing.xs,
+  },
+  validationStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  validationCheckingText: {
+    color: Palette.textMuted,
+    fontFamily: FontFamily.bodyRegular,
+    fontSize: Typography.sizes.xs,
+  },
+  validationAvailableText: {
+    color: Palette.success,
+    fontFamily: FontFamily.bodyMedium,
+    fontSize: Typography.sizes.xs,
+  },
+  validationTakenText: {
+    color: Palette.error,
+    fontFamily: FontFamily.bodyMedium,
+    fontSize: Typography.sizes.xs,
   },
 });

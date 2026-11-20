@@ -1,21 +1,24 @@
 // mobile/src/repositories/profileRepository.ts
-// Profile Repository Interface & Implementation
+// Profile Repository Interface & Implementation for Socio3 Mobile
 
 import { UserProfile } from '@/types/user';
 import { Post } from '@/types/post';
 import { theGraphService } from '@/services/theGraphService';
-import { apiClient } from '@/services/api/apiClient';
+import { ipfsService, UploadResult } from '@/services/ipfsService';
+import { profileService, SaveProfileParams, SaveProfileResult } from '@/services/profileService';
 
 export interface IProfileRepository {
   getProfile(addressOrUsername: string): Promise<UserProfile | null>;
   getPostsByAuthor(authorAddress: string): Promise<Post[]>;
   isUsernameAvailable(username: string): Promise<boolean>;
-  updateProfile(updates: Partial<UserProfile>, smartAccountClient?: any): Promise<boolean>;
+  hasProfile(userAddress: string): Promise<boolean>;
+  saveProfile(smartAccountClient: any, params: SaveProfileParams, isNew?: boolean): Promise<SaveProfileResult>;
+  uploadAvatar(uri: string): Promise<UploadResult>;
 }
 
 export class ProfileRepository implements IProfileRepository {
   async getProfile(addressOrUsername: string): Promise<UserProfile | null> {
-    return theGraphService.getUserProfile(addressOrUsername);
+    return profileService.getUserProfile(addressOrUsername);
   }
 
   async getPostsByAuthor(authorAddress: string): Promise<Post[]> {
@@ -23,15 +26,24 @@ export class ProfileRepository implements IProfileRepository {
   }
 
   async isUsernameAvailable(username: string): Promise<boolean> {
-    // Phase 8C will hook to ProfileContract.isUsernameAvailable on Polygon Amoy
-    return true;
+    return profileService.isUsernameAvailable(username);
   }
 
-  async updateProfile(updates: Partial<UserProfile>, smartAccountClient?: any): Promise<boolean> {
-    // Phase 8C will execute gasless ProfileContract.updateProfile via Pimlico Smart Account
-    return true;
+  async hasProfile(userAddress: string): Promise<boolean> {
+    return profileService.hasProfile(userAddress);
+  }
+
+  async saveProfile(
+    smartAccountClient: any,
+    params: SaveProfileParams,
+    isNew?: boolean
+  ): Promise<SaveProfileResult> {
+    return profileService.saveUserProfile(smartAccountClient, params, isNew);
+  }
+
+  async uploadAvatar(uri: string): Promise<UploadResult> {
+    return ipfsService.uploadMedia(uri, 'avatar.jpg');
   }
 }
 
 export const profileRepository = new ProfileRepository();
-

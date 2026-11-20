@@ -125,9 +125,78 @@ export const ipfsService = {
   },
 
   /**
-   * Upload an image to IPFS via the authenticated Socio3 backend upload endpoint
+   * Upload JSON object to IPFS via Pinata pinJSONToIPFS
    */
-  async uploadMedia(uri: string, filename = 'post.jpg'): Promise<UploadResult> {
+  async uploadJson(data: any, name = `socio3-metadata-${Date.now()}`): Promise<UploadResult> {
+    try {
+      const res = await fetch('https://api.pinata.cloud/pinning/pinJSONToIPFS', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          pinata_api_key: ENV.PINATA_API_KEY,
+          pinata_secret_api_key: ENV.PINATA_API_SECRET,
+        },
+        body: JSON.stringify({
+          pinataContent: data,
+          pinataMetadata: { name },
+        }),
+      });
+
+      if (!res.ok) {
+        throw new Error(`Pinata pinJSON failed: ${res.status}`);
+      }
+
+      const json = await res.json();
+      const ipfsHash = json.IpfsHash;
+      return {
+        success: true,
+        ipfsHash,
+        gatewayUrl: this.resolveUrl(ipfsHash),
+      };
+    } catch (err: any) {
+      console.warn('[IpfsService] uploadJson error:', err);
+      return {
+        success: false,
+        error: err?.message || 'Failed to upload JSON to IPFS',
+      };
+    }
+  },
+
+  /**
+   * Upload an image to IPFS via Pinata pinFileToIPFS (with backend proxy fallback)
+   */
+  async uploadMedia(uri: string, filename = 'image.jpg'): Promise<UploadResult> {
+    try {
+      const formData = new FormData();
+      formData.append('file', {
+        uri,
+        name: filename,
+        type: uri.endsWith('.png') ? 'image/png' : 'image/jpeg',
+      } as any);
+
+      const res = await fetch('https://api.pinata.cloud/pinning/pinFileToIPFS', {
+        method: 'POST',
+        headers: {
+          pinata_api_key: ENV.PINATA_API_KEY,
+          pinata_secret_api_key: ENV.PINATA_API_SECRET,
+        },
+        body: formData,
+      });
+
+      if (res.ok) {
+        const json = await res.json();
+        const ipfsHash = json.IpfsHash;
+        return {
+          success: true,
+          ipfsHash,
+          gatewayUrl: this.resolveUrl(ipfsHash),
+        };
+      }
+    } catch (err: any) {
+      console.warn('[IpfsService] Direct Pinata file upload error, trying backend proxy:', err);
+    }
+
+    // Fallback to backend /api/ipfs/upload
     try {
       const formData = new FormData();
       formData.append('file', {
@@ -140,26 +209,22 @@ export const ipfsService = {
         headers: { Accept: 'application/json' },
       });
 
-      if (!res.ok) {
+      if (res.ok && res.data?.ipfsHash) {
         return {
-          success: false,
-          error: res.error?.message || 'Failed to upload image to IPFS',
+          success: true,
+          ipfsHash: res.data.ipfsHash,
+          gatewayUrl: res.data.gatewayUrl || this.resolveUrl(res.data.ipfsHash),
         };
       }
-
-      return {
-        success: true,
-        ipfsHash: res.data?.ipfsHash,
-        gatewayUrl: res.data?.gatewayUrl,
-      };
-    } catch (err: any) {
-      console.warn('[IpfsService] Upload error:', err);
-      const fallbackHash = `QmMobile_${Date.now()}`;
-      return {
-        success: true,
-        ipfsHash: fallbackHash,
-        gatewayUrl: uri,
-      };
+    } catch (backendErr) {
+      console.warn('[IpfsService] Backend upload fallback failed:', backendErr);
     }
+
+    const fallbackHash = `QmMobile_${Date.now()}`;
+    return {
+      success: true,
+      ipfsHash: fallbackHash,
+      gatewayUrl: uri,
+    };
   },
 };

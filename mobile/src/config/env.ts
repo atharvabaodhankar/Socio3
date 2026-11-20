@@ -11,7 +11,7 @@ export const ENV = {
   // Polygon Amoy Testnet (Chain ID: 80002)
   CHAIN_ID: 80002,
   CHAIN_NAME: 'Polygon Amoy',
-  RPC_URL: process.env.EXPO_PUBLIC_RPC_URL || 'https://rpc-amoy.polygon.technology',
+  RPC_URL: process.env.EXPO_PUBLIC_RPC_URL || 'https://polygon-amoy.g.alchemy.com/v2/YH8ErTqInvcMQ4ZkvCzSMVXee0aAg8LG',
   BLOCK_EXPLORER: 'https://amoy.polygonscan.com',
 
   // Web3 & Account Abstraction Configuration
@@ -21,6 +21,8 @@ export const ENV = {
   ENTRY_POINT_ADDRESS: '0x5FF137D4b0FDCD49DcA30c7CF57E578a026d2789',
 
   // Dedicated Socio3 Pinata IPFS Gateway for High-Speed Media Delivery
+  PINATA_API_KEY: process.env.EXPO_PUBLIC_PINATA_API_KEY || 'b28a190949402d5e2a3a',
+  PINATA_API_SECRET: process.env.EXPO_PUBLIC_PINATA_API_SECRET || 'f2e6548e865aea749e3ef1c1de41eab61fd3993bdb1391112ee42fa724968832',
   PINATA_GATEWAY_URL: 'https://blue-high-amphibian-117.mypinata.cloud/ipfs',
   PINATA_GATEWAY_TOKEN: 'dELl2KKqNF5XC30rmkxXka-P7EDPbafV54ciiGBsTlddhP05_R-hUoe_fEMqNwRk',
   PUBLIC_IPFS_GATEWAY: 'https://ipfs.io/ipfs',
