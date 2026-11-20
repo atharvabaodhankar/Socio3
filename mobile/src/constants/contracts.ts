@@ -80,6 +80,96 @@ export const PROFILE_CONTRACT_ABI = [
   },
 ] as const;
 
+export const POST_CONTRACT_ABI = [
+  {
+    type: 'function',
+    name: 'createPost',
+    stateMutability: 'nonpayable',
+    inputs: [{ type: 'string', name: '_ipfsHash' }],
+    outputs: [],
+  },
+  {
+    type: 'function',
+    name: 'postCount',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ type: 'uint256', name: '' }],
+  },
+  {
+    type: 'function',
+    name: 'getPost',
+    stateMutability: 'view',
+    inputs: [{ type: 'uint256', name: '_postId' }],
+    outputs: [
+      {
+        components: [
+          { type: 'address', name: 'author' },
+          { type: 'string', name: 'ipfsHash' },
+          { type: 'uint256', name: 'timestamp' },
+          { type: 'uint256', name: 'id' },
+          { type: 'bool', name: 'isRemoved' },
+          { type: 'string', name: 'removalReason' },
+        ],
+        internalType: 'struct PostContract.Post',
+        name: '',
+        type: 'tuple',
+      },
+    ],
+  },
+  {
+    type: 'function',
+    name: 'getAllPosts',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [
+      {
+        components: [
+          { type: 'address', name: 'author' },
+          { type: 'string', name: 'ipfsHash' },
+          { type: 'uint256', name: 'timestamp' },
+          { type: 'uint256', name: 'id' },
+          { type: 'bool', name: 'isRemoved' },
+          { type: 'string', name: 'removalReason' },
+        ],
+        internalType: 'struct PostContract.Post[]',
+        name: '',
+        type: 'tuple[]',
+      },
+    ],
+  },
+  {
+    type: 'function',
+    name: 'getPostsByAuthor',
+    stateMutability: 'view',
+    inputs: [{ type: 'address', name: '_author' }],
+    outputs: [
+      {
+        components: [
+          { type: 'address', name: 'author' },
+          { type: 'string', name: 'ipfsHash' },
+          { type: 'uint256', name: 'timestamp' },
+          { type: 'uint256', name: 'id' },
+          { type: 'bool', name: 'isRemoved' },
+          { type: 'string', name: 'removalReason' },
+        ],
+        internalType: 'struct PostContract.Post[]',
+        name: '',
+        type: 'tuple[]',
+      },
+    ],
+  },
+  {
+    type: 'event',
+    name: 'PostCreated',
+    inputs: [
+      { indexed: true, name: 'postId', type: 'uint256' },
+      { indexed: true, name: 'author', type: 'address' },
+      { indexed: false, name: 'ipfsHash', type: 'string' },
+      { indexed: false, name: 'timestamp', type: 'uint256' },
+    ],
+  },
+] as const;
+
 export const SOCIAL_CONTRACT_ABI = [
   {
     type: 'function',

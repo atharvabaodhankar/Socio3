@@ -1,15 +1,17 @@
 // mobile/src/repositories/postRepository.ts
-// Post Repository Interface & Implementation
+// Post Repository Interface & Implementation for Socio3 Mobile
 
 import { Post } from '@/types/post';
 import { theGraphService } from '@/services/theGraphService';
 import { ipfsService, UploadResult } from '@/services/ipfsService';
-import { apiClient } from '@/services/api/apiClient';
+import { postService, CreatePostParams, CreatePostResult } from '@/services/postService';
 
 export interface IPostRepository {
   getPostById(postId: string): Promise<Post | null>;
-  uploadMedia(imageUri: string): Promise<UploadResult>;
-  createPost(caption: string, ipfsHash: string, smartAccountClient?: any): Promise<{ success: boolean; txHash?: string }>;
+  uploadMedia(imageUri: string, filename?: string): Promise<UploadResult>;
+  uploadMetadata(imageHash: string, caption?: string): Promise<UploadResult>;
+  createPost(params: CreatePostParams): Promise<CreatePostResult>;
+  getPostCount(): Promise<number>;
 }
 
 export class PostRepository implements IPostRepository {
@@ -17,19 +19,21 @@ export class PostRepository implements IPostRepository {
     return theGraphService.getPostById(postId);
   }
 
-  async uploadMedia(imageUri: string): Promise<UploadResult> {
-    return ipfsService.uploadMedia(imageUri);
+  async uploadMedia(imageUri: string, filename = 'post.jpg'): Promise<UploadResult> {
+    return ipfsService.uploadMedia(imageUri, filename);
   }
 
-  async createPost(
-    caption: string,
-    ipfsHash: string,
-    smartAccountClient?: any
-  ): Promise<{ success: boolean; txHash?: string }> {
-    // Phase 8D will execute gasless PostContract.createPost via Pimlico Smart Account
-    return { success: true };
+  async uploadMetadata(imageHash: string, caption = ''): Promise<UploadResult> {
+    return ipfsService.uploadMetadata(imageHash, caption);
+  }
+
+  async createPost(params: CreatePostParams): Promise<CreatePostResult> {
+    return postService.createPost(params);
+  }
+
+  async getPostCount(): Promise<number> {
+    return postService.getPostCount();
   }
 }
 
 export const postRepository = new PostRepository();
-
