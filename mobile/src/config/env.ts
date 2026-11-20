@@ -16,6 +16,7 @@ export const ENV = {
 
   // Web3 & Account Abstraction Configuration
   PRIVY_APP_ID: process.env.EXPO_PUBLIC_PRIVY_APP_ID || 'cmprvszth00n30ci9rpfd42oa',
+  PRIVY_CLIENT_ID: process.env.EXPO_PUBLIC_PRIVY_CLIENT_ID || '',
   PIMLICO_API_KEY: process.env.EXPO_PUBLIC_PIMLICO_API_KEY || 'pim_VDzUKmM9PgZ8Cq8SfaXNMx',
   ENTRY_POINT_ADDRESS: '0x5FF137D4b0FDCD49DcA30c7CF57E578a026d2789',
 

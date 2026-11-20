@@ -3,6 +3,7 @@
 
 import { ENV } from '@/config/env';
 import { SparksBalance, SparksTransaction } from '@/types/sparks';
+import { apiClient } from './apiClient';
 
 export interface TipParams {
   fromAddress: string;
@@ -28,121 +29,137 @@ export const sparksService = {
   async getBalance(userAddress: string): Promise<SparksBalance> {
     const cleanAddr = userAddress.toLowerCase().trim();
     try {
-      const res = await fetch(`${ENV.BACKEND_URL}/api/sparks/balance/${cleanAddr}`, {
-        headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(6000)
-      });
-
-      if (!res.ok) {
-        throw new Error(`Failed to fetch balance: HTTP ${res.status}`);
+      const res = await apiClient.get<SparksBalance>(`/api/sparks/balance/${cleanAddr}`);
+      if (res.ok && res.data) {
+        return {
+          address: cleanAddr,
+          balance: Number(res.data.balance || 0),
+          totalEarned: Number(res.data.totalEarned || 0),
+          totalSpent: Number(res.data.totalSpent || 0),
+          welcomeClaimed: Boolean(res.data.welcomeClaimed),
+        };
       }
-
-      const data = await res.json();
-      return {
-        address: cleanAddr,
-        balance: Number(data.balance || 0),
-        totalEarned: Number(data.totalEarned || 0),
-        totalSpent: Number(data.totalSpent || 0),
-        welcomeClaimed: Boolean(data.welcomeClaimed)
-      };
+      throw new Error(res.error || 'Failed to fetch balance');
     } catch (err) {
-      console.warn('[SparksService] getBalance fallback to local state:', err);
+      console.warn('[SparksService] getBalance fallback to default state:', err);
       return {
         address: cleanAddr,
-        balance: 50,
+        balance: 0,
         totalEarned: 0,
         totalSpent: 0,
-        welcomeClaimed: true
+        welcomeClaimed: false,
       };
     }
   },
 
   /**
-   * Claim 50 Free Welcome Sparks (Protected endpoint)
+   * Claim 50 Free Welcome Sparks (Protected endpoint requiring verified Privy auth token)
    */
-  async claimWelcome(userAddress: string, authToken?: string | null): Promise<{ success: boolean; newBalance: number; error?: string }> {
+  async claimWelcome(
+    userAddress: string,
+    authToken?: string | null
+  ): Promise<{ success: boolean; newBalance: number; error?: string }> {
     const cleanAddr = userAddress.toLowerCase().trim();
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json'
-    };
+    const headers: Record<string, string> = {};
     if (authToken) {
       headers.Authorization = `Bearer ${authToken}`;
     }
 
     try {
-      const res = await fetch(`${ENV.BACKEND_URL}/api/sparks/claim-welcome`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ userAddress: cleanAddr })
-      });
+      const res = await apiClient.post(
+        '/api/sparks/claim-welcome',
+        { userAddress: cleanAddr },
+        headers
+      );
 
-      const data = await res.json();
       if (!res.ok) {
-        return { success: false, newBalance: 0, error: data.error || 'Failed to claim welcome Sparks' };
+        return {
+          success: false,
+          newBalance: 0,
+          error: res.error || 'Failed to claim welcome Sparks',
+        };
       }
 
-      return { success: true, newBalance: Number(data.balance || 50) };
+      return {
+        success: true,
+        newBalance: Number(res.data?.balance || 50),
+      };
     } catch (err: any) {
       console.warn('[SparksService] claimWelcome error:', err);
-      return { success: false, newBalance: 0, error: err.message || 'Network error claiming welcome gift' };
+      return {
+        success: false,
+        newBalance: 0,
+        error: err.message || 'Network error claiming welcome gift',
+      };
     }
   },
 
   /**
    * Tip creator with Sparks (Off-chain instant micro-transaction with zero gas)
    */
-  async tipCreator(params: TipParams, authToken?: string | null): Promise<{ success: boolean; senderBalance?: number; error?: string }> {
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json'
-    };
+  async tipCreator(
+    params: TipParams,
+    authToken?: string | null
+  ): Promise<{ success: boolean; senderBalance?: number; error?: string }> {
+    const headers: Record<string, string> = {};
     if (authToken) {
       headers.Authorization = `Bearer ${authToken}`;
     }
 
     try {
-      const res = await fetch(`${ENV.BACKEND_URL}/api/sparks/tip`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
+      const res = await apiClient.post(
+        '/api/sparks/tip',
+        {
           fromAddress: params.fromAddress.toLowerCase().trim(),
           toAddress: params.toAddress.toLowerCase().trim(),
           amount: params.amount,
           postId: params.postId || null,
           message: params.message || '',
           fromName: params.fromName || '',
-          toName: params.toName || ''
-        })
-      });
+          toName: params.toName || '',
+        },
+        headers
+      );
 
-      const data = await res.json();
       if (!res.ok) {
-        return { success: false, error: data.error || 'Failed to send Sparks tip' };
+        return {
+          success: false,
+          error: res.error || 'Tip transaction rejected by backend',
+        };
       }
 
       return {
         success: true,
-        senderBalance: Number(data.senderBalance || 0)
+        senderBalance: res.data?.senderBalance,
       };
     } catch (err: any) {
       console.warn('[SparksService] tipCreator error:', err);
-      return { success: false, error: err.message || 'Network error sending tip' };
+      return {
+        success: false,
+        error: err.message || 'Failed to dispatch tip to backend',
+      };
     }
   },
 
   /**
-   * Fetch user Sparks activity transactions
+   * Fetch user's Sparks transaction ledger
    */
   async getTransactions(userAddress: string): Promise<SparksTransaction[]> {
     const cleanAddr = userAddress.toLowerCase().trim();
     try {
-      const res = await fetch(`${ENV.BACKEND_URL}/api/sparks/transactions/${cleanAddr}`, {
-        headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(6000)
-      });
-
-      if (!res.ok) return [];
-      const txs = await res.json();
-      return Array.isArray(txs) ? txs : [];
+      const res = await apiClient.get<any>(`/api/sparks/transactions/${cleanAddr}`);
+      if (res.ok && res.data?.transactions) {
+        return res.data.transactions.map((tx: any) => ({
+          id: tx.id || `tx_${Math.random()}`,
+          type: tx.type,
+          amount: Number(tx.amount || 0),
+          fromAddress: tx.fromAddress,
+          toAddress: tx.toAddress,
+          timestamp: tx.timestamp ? new Date(tx.timestamp).getTime() : Date.now(),
+          status: tx.status || 'completed',
+        }));
+      }
+      return [];
     } catch (err) {
       console.warn('[SparksService] getTransactions error:', err);
       return [];
@@ -150,51 +167,63 @@ export const sparksService = {
   },
 
   /**
-   * Fetch top supporters for a creator
+   * Fetch top supporters leaderboard for a creator
    */
-  async getTopSupporters(creatorAddress: string): Promise<any[]> {
+  async getTopSupporters(creatorAddress: string) {
     const cleanAddr = creatorAddress.toLowerCase().trim();
     try {
-      const res = await fetch(`${ENV.BACKEND_URL}/api/sparks/top-supporters/${cleanAddr}`, {
-        headers: { 'Content-Type': 'application/json' }
-      });
-      if (!res.ok) return [];
-      const data = await res.json();
-      return data.supporters || [];
+      const res = await apiClient.get<any>(`/api/sparks/top-supporters/${cleanAddr}`);
+      if (res.ok && res.data?.topSupporters) {
+        return res.data.topSupporters;
+      }
+      return [];
     } catch (err) {
+      console.warn('[SparksService] getTopSupporters error:', err);
       return [];
     }
   },
 
   /**
-   * Withdraw Sparks to UPI (Protected)
+   * Withdraw Sparks balance to UPI (Option B)
    */
-  async withdrawToUpi(params: WithdrawParams, authToken?: string | null): Promise<{ success: boolean; error?: string; remainingBalance?: number }> {
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json'
-    };
+  async withdrawSparks(
+    params: WithdrawParams,
+    authToken?: string | null
+  ): Promise<{ success: boolean; payoutId?: string; error?: string }> {
+    const headers: Record<string, string> = {};
     if (authToken) {
       headers.Authorization = `Bearer ${authToken}`;
     }
 
     try {
-      const res = await fetch(`${ENV.BACKEND_URL}/api/sparks/withdraw`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(params)
-      });
+      const res = await apiClient.post(
+        '/api/sparks/withdraw',
+        {
+          userAddress: params.userAddress.toLowerCase().trim(),
+          sparksAmount: params.sparksAmount,
+          upiId: params.upiId.trim(),
+          userName: params.userName || '',
+        },
+        headers
+      );
 
-      const data = await res.json();
       if (!res.ok) {
-        return { success: false, error: data.error || 'Failed to withdraw Sparks' };
+        return {
+          success: false,
+          error: res.error || 'Withdrawal request failed',
+        };
       }
 
       return {
         success: true,
-        remainingBalance: data.remainingBalance
+        payoutId: res.data?.payoutId,
       };
     } catch (err: any) {
-      return { success: false, error: err.message || 'Network error processing withdrawal' };
+      console.warn('[SparksService] withdrawSparks error:', err);
+      return {
+        success: false,
+        error: err.message || 'Network error processing withdrawal',
+      };
     }
-  }
+  },
 };

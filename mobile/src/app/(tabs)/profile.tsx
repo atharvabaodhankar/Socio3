@@ -19,6 +19,7 @@ import {
   InputField,
   Toast,
   EmptyState,
+  SmartAccountStatus,
 } from '@/components/ui';
 import { Palette } from '@/theme/colors';
 import { Typography } from '@/theme/typography';
@@ -154,6 +155,9 @@ export default function ProfileScreen() {
             </>
           )}
         </View>
+
+        {/* Web3 Smart Account Card */}
+        {isOwnProfile && <SmartAccountStatus />}
 
         {/* Sparks Ledger Banner */}
         <AppCard style={styles.sparksBanner} variant="accent">

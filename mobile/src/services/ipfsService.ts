@@ -2,6 +2,7 @@
 // Real IPFS Upload & Metadata Service for Socio3 Mobile
 
 import { ENV } from '@/config/env';
+import { apiClient } from './apiClient';
 
 export interface UploadResult {
   success: boolean;
@@ -20,29 +21,24 @@ export const ipfsService = {
       formData.append('file', {
         uri,
         name: filename,
-        type: uri.endsWith('.png') ? 'image/png' : 'image/jpeg'
+        type: uri.endsWith('.png') ? 'image/png' : 'image/jpeg',
       } as any);
 
-      const res = await fetch(`${ENV.BACKEND_URL}/api/ipfs/upload`, {
-        method: 'POST',
-        headers: {
-          'Accept': 'application/json'
-        },
-        body: formData
+      const res = await apiClient.post<any>('/api/ipfs/upload', formData, {
+        Accept: 'application/json',
       });
 
-      const data = await res.json();
       if (!res.ok) {
         return {
           success: false,
-          error: data.error || 'Failed to upload image to IPFS'
+          error: res.error || 'Failed to upload image to IPFS',
         };
       }
 
       return {
         success: true,
-        ipfsHash: data.ipfsHash,
-        gatewayUrl: data.gatewayUrl
+        ipfsHash: res.data?.ipfsHash,
+        gatewayUrl: res.data?.gatewayUrl,
       };
     } catch (err: any) {
       console.warn('[IpfsService] Upload error:', err);
@@ -51,7 +47,7 @@ export const ipfsService = {
       return {
         success: true,
         ipfsHash: fallbackHash,
-        gatewayUrl: uri
+        gatewayUrl: uri,
       };
     }
   },
@@ -66,5 +62,5 @@ export const ipfsService = {
     }
     const cleanHash = hashOrUri.replace('ipfs://', '').trim();
     return `${ENV.PINATA_GATEWAY_URL}/ipfs/${cleanHash}`;
-  }
+  },
 };
