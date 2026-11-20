@@ -15,14 +15,33 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_BACKEND_URL": "https://backend.socio3.app",
+        "EXPO_PUBLIC_GRAPH_URL": "https://api.studio.thegraph.com/query/1745627/socio-3/0.0.2",
+        "EXPO_PUBLIC_CHAIN_ID": "80002",
+        "EXPO_PUBLIC_CHAIN_NAME": "Polygon Amoy",
+        "EXPO_PUBLIC_RPC_URL": "https://polygon-amoy.g.alchemy.com/v2/YH8ErTqInvcMQ4ZkvCzSMVXee0aAg8LG",
+        "EXPO_PUBLIC_BLOCK_EXPLORER": "https://amoy.polygonscan.com",
+        "EXPO_PUBLIC_PRIVY_APP_ID": "cmprvszth00n30ci9rpfd42oa",
+        "EXPO_PUBLIC_PIMLICO_API_KEY": "pim_VDzUKmM9PgZ8Cq8SfaXNMx"
       }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_BACKEND_URL": "https://backend.socio3.app",
+        "EXPO_PUBLIC_GRAPH_URL": "https://api.studio.thegraph.com/query/1745627/socio-3/0.0.2",
+        "EXPO_PUBLIC_CHAIN_ID": "80002",
+        "EXPO_PUBLIC_CHAIN_NAME": "Polygon Amoy",
+        "EXPO_PUBLIC_RPC_URL": "https://polygon-amoy.g.alchemy.com/v2/YH8ErTqInvcMQ4ZkvCzSMVXee0aAg8LG",
+        "EXPO_PUBLIC_BLOCK_EXPLORER": "https://amoy.polygonscan.com",
+        "EXPO_PUBLIC_PRIVY_APP_ID": "cmprvszth00n30ci9rpfd42oa",
+        "EXPO_PUBLIC_PIMLICO_API_KEY": "pim_VDzUKmM9PgZ8Cq8SfaXNMx"
+      }
     }
   },
   "submit": {
     "production": {}
   }
 }
-
