@@ -1,3 +1,6 @@
+// mobile/src/app/wallet.tsx
+// Real Sparks In-App Economy & Smart Account Wallet Screen
+
 import React, { useState, useCallback } from 'react';
 import {
   View,
@@ -23,6 +26,7 @@ import { Typography } from '@/theme/typography';
 import { Spacing, Radii } from '@/theme/spacing';
 import { FontFamily } from '@/theme/fonts';
 import { formatAddress, formatRelativeTime, formatSparks } from '@/utils/formatting';
+import { isValidAddress } from '@/services/sparksService';
 import {
   Zap,
   Gift,
@@ -32,6 +36,10 @@ import {
   ArrowDownLeft,
   Check,
   Send,
+  Award,
+  Users,
+  AlertCircle,
+  CheckCircle2,
 } from 'lucide-react-native';
 
 const PREDEFINED_SPARKS = ['10', '25', '50', '100', '250', '500'];
@@ -40,9 +48,12 @@ export default function WalletScreen() {
   const {
     balanceData,
     transactions,
+    topSupporters,
     loading,
     claiming,
+    tipping,
     message,
+    error,
     claimWelcome,
     sendTip,
     clearMessage,
@@ -54,7 +65,8 @@ export default function WalletScreen() {
   const [isSendModalOpen, setIsSendModalOpen] = useState(false);
   const [recipient, setRecipient] = useState('');
   const [amount, setAmount] = useState('25');
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [tipMessage, setTipMessage] = useState('');
+  const [localFeedback, setLocalFeedback] = useState<string | null>(null);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -64,34 +76,63 @@ export default function WalletScreen() {
 
   const copyToClipboard = (text: string, key: string) => {
     setCopiedKey(key);
-    setToastMessage(`Copied: ${formatAddress(text)}`);
+    setLocalFeedback(`Copied address: ${formatAddress(text)}`);
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
   const handleSendTip = async () => {
     Keyboard.dismiss();
-    if (!recipient.trim() || !amount) return;
+    const cleanTo = recipient.trim();
+    if (!cleanTo || !amount) return;
+
+    if (!isValidAddress(cleanTo)) {
+      setLocalFeedback('Please enter a valid 40-character Ethereum address');
+      return;
+    }
+
     const numAmount = parseInt(amount, 10);
-    if (isNaN(numAmount) || numAmount <= 0) return;
+    if (isNaN(numAmount) || numAmount <= 0) {
+      setLocalFeedback('Please enter a positive amount of Sparks');
+      return;
+    }
+
+    if (balanceData && balanceData.balance < numAmount) {
+      setLocalFeedback(
+        `Insufficient Sparks. You have ${balanceData.balance} Sparks, but need ${numAmount}.`
+      );
+      return;
+    }
 
     const success = await sendTip({
-      toAddress: recipient.trim(),
-      amount: numAmount
+      toAddress: cleanTo,
+      amount: numAmount,
+      message: tipMessage.trim() || undefined,
     });
 
     if (success) {
-      setToastMessage(`Sent ${numAmount} Sparks to ${formatAddress(recipient.trim())}! ⚡️`);
+      setLocalFeedback(`Sent ${numAmount} Sparks to ${formatAddress(cleanTo)}! ⚡️`);
       setIsSendModalOpen(false);
       setRecipient('');
       setAmount('25');
+      setTipMessage('');
     }
   };
+
+  const numAmount = parseInt(amount, 10);
+  const isInsufficient = Boolean(
+    balanceData && !isNaN(numAmount) && numAmount > balanceData.balance
+  );
+  const isRecipientSelf = Boolean(
+    balanceData &&
+      recipient.trim().toLowerCase() === balanceData.address.toLowerCase()
+  );
+  const isValidRecipient = isValidAddress(recipient.trim());
 
   if (loading && !refreshing && !balanceData) {
     return (
       <View style={[styles.screen, styles.center]}>
         <ActivityIndicator size="large" color={Palette.accentGold} />
-        <Text style={styles.loadingText}>Syncing Sparks ledger...</Text>
+        <Text style={styles.loadingText}>Syncing Sparks ledger & smart account...</Text>
       </View>
     );
   }
@@ -127,40 +168,131 @@ export default function WalletScreen() {
             Gasless Web3 social currency. Tip creators and post Super Comments with 0 gas fees.
           </Text>
 
+          {/* Balance stats */}
+          <View style={styles.statsRow}>
+            <View style={styles.statBox}>
+              <Text style={styles.statLabel}>Total Earned</Text>
+              <Text style={styles.statValue}>
+                +{balanceData?.totalEarned ? formatSparks(balanceData.totalEarned) : '0'} ⚡️
+              </Text>
+            </View>
+            <View style={styles.statDivider} />
+            <View style={styles.statBox}>
+              <Text style={styles.statLabel}>Total Spent</Text>
+              <Text style={styles.statValue}>
+                -{balanceData?.totalSpent ? formatSparks(balanceData.totalSpent) : '0'} ⚡️
+              </Text>
+            </View>
+          </View>
+
           <View style={styles.heroActions}>
             <PrimaryButton
               title="Tip a Creator"
               icon={<Send size={16} color="#ffffff" />}
               onPress={() => setIsSendModalOpen(true)}
               style={styles.heroBtn}
-              accessibilityLabel="Tip a Creator"
+              accessibilityLabel="Tip a Creator with Sparks"
             />
           </View>
         </AppCard>
 
         {/* Claim 50 Welcome Sparks Card */}
-        {balanceData && !balanceData.welcomeClaimed ? (
-          <AppCard style={styles.welcomeCard} variant="glass">
-            <View style={styles.welcomeHeader}>
-              <View style={styles.welcomeIconCircle}>
-                <Gift size={24} color={Palette.accentGold} />
+        {balanceData ? (
+          !balanceData.welcomeClaimed ? (
+            <AppCard style={styles.welcomeCard} variant="glass">
+              <View style={styles.welcomeHeader}>
+                <View style={styles.welcomeIconCircle}>
+                  <Gift size={24} color={Palette.accentGold} />
+                </View>
+                <View style={styles.welcomeText}>
+                  <Text style={styles.welcomeTitle}>Claim 50 Welcome Sparks</Text>
+                  <Text style={styles.welcomeSubtitle}>
+                    Get started with 50 free Sparks to tip your favorite creators!
+                  </Text>
+                </View>
               </View>
-              <View style={styles.welcomeText}>
-                <Text style={styles.welcomeTitle}>Claim 50 Welcome Sparks</Text>
-                <Text style={styles.welcomeSubtitle}>
-                  Get started with free Sparks to tip your favorite creators!
-                </Text>
+              <PrimaryButton
+                title={claiming ? 'Claiming Sparks...' : 'Claim 50 Free Sparks'}
+                onPress={claimWelcome}
+                loading={claiming}
+                disabled={claiming}
+                accessibilityLabel="Claim 50 Free Welcome Sparks"
+              />
+            </AppCard>
+          ) : (
+            <AppCard style={styles.claimedCard} variant="subtle">
+              <View style={styles.claimedRow}>
+                <CheckCircle2 size={20} color={Palette.success} />
+                <View style={styles.claimedTextGroup}>
+                  <Text style={styles.claimedTitle}>Welcome Gift Claimed</Text>
+                  <Text style={styles.claimedSub}>
+                    50 Welcome Sparks credited to your account.
+                  </Text>
+                </View>
+                <Badge label="+50 Sparks" variant="success" />
               </View>
-            </View>
-            <PrimaryButton
-              title={claiming ? 'Claiming Sparks...' : 'Claim 50 Free Sparks'}
-              onPress={claimWelcome}
-              loading={claiming}
-              disabled={claiming}
-              accessibilityLabel="Claim 50 Free Welcome Sparks"
-            />
-          </AppCard>
+            </AppCard>
+          )
         ) : null}
+
+        {/* Top Supporters / Patrons Section */}
+        <View style={styles.sectionHeader}>
+          <View style={styles.sectionTitleRow}>
+            <Award size={18} color={Palette.accentGold} />
+            <Text style={styles.sectionTitle}>Top Supporters</Text>
+          </View>
+          <Badge label="Patron Leaderboard" variant="subtle" />
+        </View>
+
+        {topSupporters.length > 0 ? (
+          <AppCard style={styles.supportersCard} variant="elevated">
+            {topSupporters.map((s, idx) => (
+              <View
+                key={s.address || `supporter_${idx}`}
+                style={[
+                  styles.supporterRow,
+                  idx < topSupporters.length - 1 && styles.supporterBorder,
+                ]}
+              >
+                <View style={styles.rankCircle}>
+                  <Text style={styles.rankNum}>{s.rank || idx + 1}</Text>
+                </View>
+                <View style={styles.supporterInfo}>
+                  <Text style={styles.supporterName} numberOfLines={1}>
+                    {s.name || formatAddress(s.address)}
+                  </Text>
+                  <Text style={styles.supporterAddress}>
+                    {formatAddress(s.address, 6, 4)} • {s.tipCount} tip{s.tipCount !== 1 ? 's' : ''}
+                  </Text>
+                </View>
+                <View style={styles.supporterSparksGroup}>
+                  <Text style={styles.supporterSparks}>{formatSparks(s.totalSparks)}</Text>
+                  <Text style={styles.supporterSparksLabel}>SPARKS</Text>
+                  <Badge
+                    label={s.tier}
+                    variant={
+                      s.tier === 'Gold'
+                        ? 'gold'
+                        : s.tier === 'Silver'
+                        ? 'subtle'
+                        : s.tier === 'Bronze'
+                        ? 'primary'
+                        : 'subtle'
+                    }
+                  />
+                </View>
+              </View>
+            ))}
+          </AppCard>
+        ) : (
+          <AppCard style={styles.emptyCard} variant="subtle">
+            <Users size={28} color={Palette.textMuted} />
+            <Text style={styles.emptyText}>No supporters yet</Text>
+            <Text style={styles.emptySubtext}>
+              Share content to earn Sparks tips and build your patron leaderboard!
+            </Text>
+          </AppCard>
+        )}
 
         {/* Web3 Account Details Card */}
         {balanceData ? (
@@ -173,9 +305,11 @@ export default function WalletScreen() {
                 <View style={styles.accountIcon}>
                   <ShieldCheck size={18} color={Palette.accentGold} />
                 </View>
-                <View>
+                <View style={{ flex: 1 }}>
                   <Text style={styles.accountLabel}>ERC-4337 Smart Account</Text>
-                  <Text style={styles.accountValue}>{formatAddress(balanceData.address, 10, 8)}</Text>
+                  <Text style={styles.accountValue} numberOfLines={1}>
+                    {formatAddress(balanceData.address, 10, 8)}
+                  </Text>
                 </View>
               </View>
               <TouchableOpacity
@@ -192,22 +326,43 @@ export default function WalletScreen() {
                 )}
               </TouchableOpacity>
             </View>
+            <Text style={styles.gaslessNotice}>
+              ✨ Gasless transactions sponsored by Pimlico Paymaster on Polygon Amoy
+            </Text>
           </AppCard>
         ) : null}
 
         {/* Sparks Activity Ledger */}
-        <View style={styles.historyHeader}>
-          <Text style={styles.historyTitle}>Activity History</Text>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Activity History</Text>
           <Badge label="Amoy Verified" variant="subtle" />
         </View>
 
         {transactions.length > 0 ? (
           transactions.map((tx) => {
-            const isCredit = tx.amount > 0;
+            const isWelcome = tx.type === 'welcome';
+            const isCredit =
+              tx.type === 'credit' ||
+              isWelcome ||
+              (balanceData &&
+                tx.toAddress &&
+                tx.toAddress.toLowerCase() === balanceData.address.toLowerCase());
+
             return (
               <AppCard key={tx.id} style={styles.txCard} variant="subtle">
-                <View style={[styles.txIcon, isCredit ? styles.txCreditIcon : styles.txDebitIcon]}>
-                  {isCredit ? (
+                <View
+                  style={[
+                    styles.txIcon,
+                    isWelcome
+                      ? styles.txWelcomeIcon
+                      : isCredit
+                      ? styles.txCreditIcon
+                      : styles.txDebitIcon,
+                  ]}
+                >
+                  {isWelcome ? (
+                    <Gift size={18} color={Palette.accentGold} />
+                  ) : isCredit ? (
                     <ArrowDownLeft size={18} color={Palette.success} />
                   ) : (
                     <ArrowUpRight size={18} color={Palette.error} />
@@ -215,18 +370,28 @@ export default function WalletScreen() {
                 </View>
                 <View style={styles.txInfo}>
                   <Text style={styles.txTitle}>
-                    {tx.type === 'welcome'
+                    {isWelcome
                       ? 'Welcome Gift'
                       : tx.type === 'tip'
                       ? isCredit
-                        ? 'Tip Received'
-                        : 'Tip Sent'
+                        ? `Tip Received${tx.fromName ? ` from ${tx.fromName}` : ''}`
+                        : `Tip Sent${tx.toName ? ` to ${tx.toName}` : ''}`
                       : 'Sparks Transaction'}
                   </Text>
+                  {tx.message ? (
+                    <Text style={styles.txMessage} numberOfLines={1}>
+                      &ldquo;{tx.message}&rdquo;
+                    </Text>
+                  ) : null}
                   <Text style={styles.txDate}>{formatRelativeTime(tx.timestamp)}</Text>
                 </View>
-                <Text style={[styles.txAmount, isCredit ? styles.txAmountCredit : styles.txAmountDebit]}>
-                  {isCredit ? `+${tx.amount}` : tx.amount} Sparks
+                <Text
+                  style={[
+                    styles.txAmount,
+                    isCredit ? styles.txAmountCredit : styles.txAmountDebit,
+                  ]}
+                >
+                  {isCredit ? `+${tx.amount}` : `-${tx.amount}`} Sparks
                 </Text>
               </AppCard>
             );
@@ -245,15 +410,37 @@ export default function WalletScreen() {
         title="Send Sparks Tip"
       >
         <InputField
-          label="Recipient Address or Username"
-          placeholder="0x... or @username"
+          label="Recipient Address"
+          placeholder="0x... (40 hex characters)"
           value={recipient}
           onChangeText={setRecipient}
           autoCapitalize="none"
           autoCorrect={false}
         />
 
-        <Text style={styles.quickLabel}>Select Amount (Sparks)</Text>
+        {recipient.trim().length > 0 && !isValidRecipient ? (
+          <View style={styles.warningRow}>
+            <AlertCircle size={14} color={Palette.error} />
+            <Text style={styles.warningText}>
+              Must be a valid 40-character 0x Ethereum address
+            </Text>
+          </View>
+        ) : null}
+
+        {isRecipientSelf ? (
+          <View style={styles.warningRow}>
+            <AlertCircle size={14} color={Palette.error} />
+            <Text style={styles.warningText}>Cannot tip your own account</Text>
+          </View>
+        ) : null}
+
+        <View style={styles.balancePromptRow}>
+          <Text style={styles.quickLabel}>Select Amount (Sparks)</Text>
+          <Text style={styles.availableBalanceText}>
+            Available: {balanceData ? formatSparks(balanceData.balance) : '0'} ⚡️
+          </Text>
+        </View>
+
         <View style={styles.chipRow}>
           {PREDEFINED_SPARKS.map((preset) => {
             const isSelected = amount === preset;
@@ -265,7 +452,9 @@ export default function WalletScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={`${preset} Sparks`}
               >
-                <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
+                <Text
+                  style={[styles.chipText, isSelected && styles.chipTextSelected]}
+                >
                   {preset}
                 </Text>
               </TouchableOpacity>
@@ -281,21 +470,45 @@ export default function WalletScreen() {
           keyboardType="numeric"
         />
 
+        {isInsufficient ? (
+          <View style={styles.warningRow}>
+            <AlertCircle size={14} color={Palette.error} />
+            <Text style={styles.warningText}>
+              Insufficient balance. You need {amount} Sparks.
+            </Text>
+          </View>
+        ) : null}
+
+        <InputField
+          label="Message to Creator (Optional)"
+          placeholder="Add an encouraging note..."
+          value={tipMessage}
+          onChangeText={setTipMessage}
+        />
+
         <PrimaryButton
-          title={`Send ${amount || '0'} Sparks ⚡️`}
+          title={tipping ? 'Sending Tip...' : `Send ${amount || '0'} Sparks ⚡️`}
           onPress={handleSendTip}
-          disabled={!recipient.trim() || !amount || Number(amount) <= 0}
+          loading={tipping}
+          disabled={
+            tipping ||
+            !isValidRecipient ||
+            isRecipientSelf ||
+            isInsufficient ||
+            !amount ||
+            Number(amount) <= 0
+          }
           style={{ marginTop: Spacing.md }}
           accessibilityLabel={`Confirm sending ${amount || '0'} Sparks`}
         />
       </Modal>
 
       <Toast
-        visible={Boolean(toastMessage || message)}
-        message={toastMessage || message || ''}
-        type="info"
+        visible={Boolean(localFeedback || message || error)}
+        message={error || localFeedback || message || ''}
+        type={error ? 'error' : 'info'}
         onDismiss={() => {
-          setToastMessage(null);
+          setLocalFeedback(null);
           clearMessage();
         }}
       />
@@ -362,7 +575,39 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.bodyRegular,
     fontSize: Typography.sizes.xs,
     lineHeight: 18,
+    marginBottom: Spacing.md,
+  },
+  statsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Palette.surfaceDark,
+    borderRadius: Radii.md,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
     marginBottom: Spacing.lg,
+    borderWidth: 1,
+    borderColor: Palette.borderSubtle,
+  },
+  statBox: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  statDivider: {
+    width: 1,
+    height: 28,
+    backgroundColor: Palette.borderSubtle,
+  },
+  statLabel: {
+    color: Palette.textMuted,
+    fontFamily: FontFamily.bodyRegular,
+    fontSize: 10,
+    textTransform: 'uppercase',
+    marginBottom: 2,
+  },
+  statValue: {
+    color: Palette.textPrimary,
+    fontFamily: FontFamily.monoMedium,
+    fontSize: Typography.sizes.sm,
   },
   heroActions: {
     flexDirection: 'row',
@@ -401,6 +646,101 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.bodyRegular,
     fontSize: Typography.sizes.xs,
     marginTop: 2,
+  },
+  claimedCard: {
+    marginBottom: Spacing.xl,
+    padding: Spacing.md,
+    borderColor: 'rgba(16, 185, 129, 0.25)',
+  },
+  claimedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  claimedTextGroup: {
+    flex: 1,
+  },
+  claimedTitle: {
+    color: Palette.success,
+    fontFamily: FontFamily.bodySemiBold,
+    fontSize: Typography.sizes.sm,
+  },
+  claimedSub: {
+    color: Palette.textMuted,
+    fontFamily: FontFamily.bodyRegular,
+    fontSize: Typography.sizes.xs,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.md,
+    marginTop: Spacing.xs,
+  },
+  sectionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+  },
+  sectionTitle: {
+    color: Palette.textPrimary,
+    fontFamily: FontFamily.headingBold,
+    fontSize: Typography.sizes.base,
+  },
+  supportersCard: {
+    marginBottom: Spacing.xl,
+    padding: Spacing.md,
+  },
+  supporterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: Spacing.sm,
+    gap: Spacing.md,
+  },
+  supporterBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: Palette.borderSubtle,
+  },
+  rankCircle: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: Palette.surfaceElevated,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rankNum: {
+    color: Palette.accentGold,
+    fontFamily: FontFamily.headingBold,
+    fontSize: Typography.sizes.xs,
+  },
+  supporterInfo: {
+    flex: 1,
+  },
+  supporterName: {
+    color: Palette.textPrimary,
+    fontFamily: FontFamily.bodySemiBold,
+    fontSize: Typography.sizes.sm,
+  },
+  supporterAddress: {
+    color: Palette.textMuted,
+    fontFamily: FontFamily.bodyRegular,
+    fontSize: Typography.sizes.xs,
+    marginTop: 1,
+  },
+  supporterSparksGroup: {
+    alignItems: 'flex-end',
+    gap: 2,
+  },
+  supporterSparks: {
+    color: Palette.accentGold,
+    fontFamily: FontFamily.headingBold,
+    fontSize: Typography.sizes.sm,
+  },
+  supporterSparksLabel: {
+    color: Palette.textMuted,
+    fontFamily: FontFamily.bodyRegular,
+    fontSize: 9,
   },
   accountCard: {
     marginBottom: Spacing.xl,
@@ -451,16 +791,11 @@ const styles = StyleSheet.create({
   copyBtn: {
     padding: Spacing.sm,
   },
-  historyHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: Spacing.md,
-  },
-  historyTitle: {
-    color: Palette.textPrimary,
-    fontFamily: FontFamily.headingBold,
-    fontSize: Typography.sizes.base,
+  gaslessNotice: {
+    color: Palette.textSecondary,
+    fontFamily: FontFamily.bodyRegular,
+    fontSize: Typography.sizes.xs,
+    marginTop: Spacing.sm,
   },
   txCard: {
     flexDirection: 'row',
@@ -476,6 +811,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: Spacing.md,
   },
+  txWelcomeIcon: {
+    backgroundColor: 'rgba(245, 158, 11, 0.12)',
+  },
   txCreditIcon: {
     backgroundColor: 'rgba(16, 185, 129, 0.1)',
   },
@@ -489,6 +827,13 @@ const styles = StyleSheet.create({
     color: Palette.textPrimary,
     fontFamily: FontFamily.bodyMedium,
     fontSize: Typography.sizes.sm,
+  },
+  txMessage: {
+    color: Palette.textSecondary,
+    fontFamily: FontFamily.bodyRegular,
+    fontSize: Typography.sizes.xs,
+    fontStyle: 'italic',
+    marginTop: 1,
   },
   txDate: {
     color: Palette.textMuted,
@@ -509,18 +854,37 @@ const styles = StyleSheet.create({
   emptyCard: {
     alignItems: 'center',
     paddingVertical: Spacing.xl,
+    gap: Spacing.xs,
+    marginBottom: Spacing.xl,
   },
   emptyText: {
     color: Palette.textMuted,
-    fontFamily: FontFamily.bodyRegular,
+    fontFamily: FontFamily.bodyMedium,
     fontSize: Typography.sizes.sm,
+  },
+  emptySubtext: {
+    color: Palette.textMuted,
+    fontFamily: FontFamily.bodyRegular,
+    fontSize: Typography.sizes.xs,
+    textAlign: 'center',
+    paddingHorizontal: Spacing.lg,
+  },
+  balancePromptRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: Spacing.xs,
+    marginTop: Spacing.xs,
   },
   quickLabel: {
     color: Palette.textSecondary,
     fontFamily: FontFamily.bodyMedium,
     fontSize: Typography.sizes.xs,
-    marginBottom: Spacing.xs,
-    marginTop: Spacing.xs,
+  },
+  availableBalanceText: {
+    color: Palette.accentGold,
+    fontFamily: FontFamily.monoMedium,
+    fontSize: Typography.sizes.xs,
   },
   chipRow: {
     flexDirection: 'row',
@@ -548,5 +912,17 @@ const styles = StyleSheet.create({
   chipTextSelected: {
     color: Palette.accentGold,
     fontFamily: FontFamily.bodyBold,
+  },
+  warningRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    marginTop: -Spacing.sm,
+    marginBottom: Spacing.sm,
+  },
+  warningText: {
+    color: Palette.error,
+    fontFamily: FontFamily.bodyRegular,
+    fontSize: Typography.sizes.xs,
   },
 });

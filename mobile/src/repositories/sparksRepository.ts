@@ -1,16 +1,28 @@
 // mobile/src/repositories/sparksRepository.ts
 // Sparks Repository Interface & Implementation
 
-import { SparksBalance, SparksTransaction } from '@/types/sparks';
-import { sparksService, TipParams, WithdrawParams } from '@/services/sparksService';
+import {
+  SparksBalance,
+  SparksTransaction,
+  TopSupporter,
+  TipResult,
+  ClaimWelcomeResult,
+} from '@/types/sparks';
+import { sparksService, TipParams } from '@/services/sparksService';
 
 export interface ISparksRepository {
   getBalance(userAddress: string): Promise<SparksBalance>;
-  claimWelcome(userAddress: string, authToken?: string | null): Promise<{ success: boolean; newBalance: number; error?: string }>;
-  tipCreator(params: TipParams, authToken?: string | null): Promise<{ success: boolean; senderBalance?: number; error?: string }>;
+  claimWelcome(
+    userAddress: string,
+    authToken?: string | null
+  ): Promise<ClaimWelcomeResult>;
+  tipCreator(
+    params: TipParams,
+    authToken?: string | null
+  ): Promise<TipResult>;
   getTransactions(userAddress: string): Promise<SparksTransaction[]>;
-  getTopSupporters(creatorAddress: string): Promise<any[]>;
-  withdraw(params: WithdrawParams, authToken?: string | null): Promise<{ success: boolean; payoutId?: string; error?: string }>;
+  getTopSupporters(creatorAddress: string): Promise<TopSupporter[]>;
+  withdraw(): Promise<{ success: boolean; error: string }>;
 }
 
 export class SparksRepository implements ISparksRepository {
@@ -21,14 +33,14 @@ export class SparksRepository implements ISparksRepository {
   async claimWelcome(
     userAddress: string,
     authToken?: string | null
-  ): Promise<{ success: boolean; newBalance: number; error?: string }> {
+  ): Promise<ClaimWelcomeResult> {
     return sparksService.claimWelcome(userAddress, authToken);
   }
 
   async tipCreator(
     params: TipParams,
     authToken?: string | null
-  ): Promise<{ success: boolean; senderBalance?: number; error?: string }> {
+  ): Promise<TipResult> {
     return sparksService.tipCreator(params, authToken);
   }
 
@@ -36,17 +48,13 @@ export class SparksRepository implements ISparksRepository {
     return sparksService.getTransactions(userAddress);
   }
 
-  async getTopSupporters(creatorAddress: string): Promise<any[]> {
+  async getTopSupporters(creatorAddress: string): Promise<TopSupporter[]> {
     return sparksService.getTopSupporters(creatorAddress);
   }
 
-  async withdraw(
-    params: WithdrawParams,
-    authToken?: string | null
-  ): Promise<{ success: boolean; payoutId?: string; error?: string }> {
-    return sparksService.withdrawSparks(params, authToken);
+  async withdraw(): Promise<{ success: boolean; error: string }> {
+    return sparksService.withdrawSparks();
   }
 }
 
 export const sparksRepository = new SparksRepository();
-

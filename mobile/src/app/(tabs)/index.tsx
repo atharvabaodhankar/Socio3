@@ -14,6 +14,8 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { useFeed } from '@/hooks/useFeed';
+import { useAuth } from '@/context/AuthContext';
+import { sparksRepository } from '@/repositories/sparksRepository';
 import { FeedMode } from '@/types/feed';
 import {
   PostCard,
@@ -63,14 +65,52 @@ export default function HomeScreen() {
     retry,
   } = useFeed();
 
+  const { user, getAccessToken } = useAuth();
   const [tipModalPost, setTipModalPost] = useState<any | null>(null);
   const [selectedTipAmount, setSelectedTipAmount] = useState<number>(10);
+  const [tippingPost, setTippingPost] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const confirmTip = () => {
-    if (tipModalPost) {
-      setToastMessage(`Tipped ${selectedTipAmount} Sparks to creator! ⚡️`);
-      setTipModalPost(null);
+  const confirmTip = async () => {
+    if (!tipModalPost) return;
+    const currentAddress =
+      user?.smartAccountAddress || user?.address || '0xf5caf845421a21d2326f3ba04fb99ed0f75b8465';
+
+    if (
+      tipModalPost.author &&
+      tipModalPost.author.toLowerCase() === currentAddress.toLowerCase()
+    ) {
+      setToastMessage('Cannot tip your own post');
+      return;
+    }
+
+    try {
+      setTippingPost(true);
+      const token = await getAccessToken();
+      const res = await sparksRepository.tipCreator(
+        {
+          fromAddress: currentAddress,
+          toAddress: tipModalPost.author,
+          amount: selectedTipAmount,
+          postId: tipModalPost.id,
+          fromName: user?.username || undefined,
+          toName: tipModalPost.authorName || undefined,
+        },
+        token
+      );
+
+      if (res.success) {
+        setToastMessage(
+          `Tipped ${selectedTipAmount} Sparks to ${tipModalPost.authorName || 'creator'}! ⚡️`
+        );
+        setTipModalPost(null);
+      } else {
+        setToastMessage(res.error || 'Failed to send Sparks tip');
+      }
+    } catch (err: any) {
+      setToastMessage(err?.message || 'Failed to dispatch tip');
+    } finally {
+      setTippingPost(false);
     }
   };
 
@@ -288,8 +328,14 @@ export default function HomeScreen() {
         </View>
 
         <PrimaryButton
-          title={`Confirm Tip (${selectedTipAmount} Sparks)`}
+          title={
+            tippingPost
+              ? 'Sending Tip...'
+              : `Confirm Tip (${selectedTipAmount} Sparks)`
+          }
           onPress={confirmTip}
+          loading={tippingPost}
+          disabled={tippingPost}
           style={{ marginTop: Spacing.xl }}
         />
       </Modal>

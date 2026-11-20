@@ -179,7 +179,11 @@ export function usePostDetails(postId: string) {
         },
         token
       );
-      return res.success;
+      if (!res.success) {
+        setError(res.error || 'Failed to send Sparks tip');
+        return false;
+      }
+      return true;
     } catch (err: any) {
       setError(err?.message || 'Failed to send Sparks tip');
       return false;
