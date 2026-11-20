@@ -6,4 +6,5 @@ export * from './useSearch';
 export * from './useUpload';
 export * from './useProfile';
 export * from './usePostDetails';
+export * from './useSocialInteractions';
 export * from './useWallet';

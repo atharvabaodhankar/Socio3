@@ -45,10 +45,13 @@ export function useFeed() {
 
         const currentPage = isRefresh ? 0 : pageRef.current;
 
-        // Fetch posts and trending creators in parallel
-        const [postsResult, creatorsResult] = await Promise.all([
+        // Fetch posts, creators, and user liked posts in parallel
+        const [postsResult, creatorsResult, userLikedIds] = await Promise.all([
           feedRepository.getFeedPosts(mode, currentAddress, currentPage, PAGE_SIZE),
           feedRepository.getCreators(20),
+          currentAddress
+            ? likeRepository.getUserLikedPostIds(currentAddress)
+            : Promise.resolve(new Set<string>()),
         ]);
 
         if (mode === 'following' && currentAddress) {
@@ -56,13 +59,18 @@ export function useFeed() {
           setHasFollowingUsers(followCheck.hasFollowing);
         }
 
-        setPosts(postsResult);
+        const reconciledPosts = postsResult.map((p) => ({
+          ...p,
+          hasLiked: userLikedIds.has(p.id) || Boolean(p.hasLiked),
+        }));
+
+        setPosts(reconciledPosts);
         setCreators(creatorsResult);
         setHasMore(postsResult.length >= PAGE_SIZE);
 
         // Telemetry: Log 'view' interactions for top 3 visible posts
-        if (currentAddress && postsResult.length > 0) {
-          postsResult.slice(0, 3).forEach((p) => {
+        if (currentAddress && reconciledPosts.length > 0) {
+          reconciledPosts.slice(0, 3).forEach((p) => {
             feedRepository.logInteraction(currentAddress, p.id, 'view').catch(() => {});
           });
         }
@@ -114,21 +122,26 @@ export function useFeed() {
     try {
       setLoadingMore(true);
       const nextPage = pageRef.current + 1;
-      const nextPosts = await feedRepository.getFeedPosts(
-        modeRef.current,
-        currentAddress,
-        nextPage,
-        PAGE_SIZE
-      );
+      const [nextPosts, userLikedIds] = await Promise.all([
+        feedRepository.getFeedPosts(modeRef.current, currentAddress, nextPage, PAGE_SIZE),
+        currentAddress
+          ? likeRepository.getUserLikedPostIds(currentAddress)
+          : Promise.resolve(new Set<string>()),
+      ]);
 
       if (nextPosts.length === 0) {
         setHasMore(false);
         return;
       }
 
+      const reconciledNext = nextPosts.map((p) => ({
+        ...p,
+        hasLiked: userLikedIds.has(p.id) || Boolean(p.hasLiked),
+      }));
+
       setPosts((current) => {
         const existingIds = new Set(current.map((p) => p.id));
-        const uniqueNext = nextPosts.filter((p) => !existingIds.has(p.id));
+        const uniqueNext = reconciledNext.filter((p) => !existingIds.has(p.id));
         return [...current, ...uniqueNext];
       });
 
@@ -147,6 +160,7 @@ export function useFeed() {
   const handleLike = useCallback(
     async (postId: string) => {
       const targetPost = posts.find((p) => p.id === postId);
+      if (!targetPost) return;
       const wasLiked = Boolean(targetPost?.hasLiked);
 
       // 1. Optimistic UI update
@@ -164,10 +178,17 @@ export function useFeed() {
 
       // 2. Dispatch to repository & log telemetry
       try {
-        await likeRepository.toggleLike(postId, wasLiked, smartAccountClient);
-        if (currentAddress) {
-          await feedRepository.logInteraction(currentAddress, postId, 'like');
-        }
+        await likeRepository.toggleLike(
+          postId,
+          wasLiked,
+          currentAddress,
+          smartAccountClient,
+          targetPost.author,
+          {
+            caption: targetPost.caption,
+            imageUrl: targetPost.imageUrl,
+          }
+        );
       } catch (err) {
         // Rollback optimistic update on failure
         console.warn('[useFeed] handleLike error, rolling back:', err);

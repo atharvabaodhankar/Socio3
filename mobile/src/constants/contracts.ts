@@ -172,6 +172,22 @@ export const POST_CONTRACT_ABI = [
 
 export const SOCIAL_CONTRACT_ABI = [
   {
+    type: 'event',
+    name: 'PostLiked',
+    inputs: [
+      { indexed: true, name: 'postId', type: 'uint256' },
+      { indexed: true, name: 'liker', type: 'address' },
+    ],
+  },
+  {
+    type: 'event',
+    name: 'PostUnliked',
+    inputs: [
+      { indexed: true, name: 'postId', type: 'uint256' },
+      { indexed: true, name: 'unliker', type: 'address' },
+    ],
+  },
+  {
     type: 'function',
     name: 'followUser',
     stateMutability: 'nonpayable',
@@ -232,5 +248,19 @@ export const SOCIAL_CONTRACT_ABI = [
       { type: 'address', name: '' },
     ],
     outputs: [{ type: 'bool', name: '' }],
+  },
+  {
+    type: 'function',
+    name: 'likesCount',
+    stateMutability: 'view',
+    inputs: [{ type: 'uint256', name: '' }],
+    outputs: [{ type: 'uint256', name: '' }],
+  },
+  {
+    type: 'function',
+    name: 'getLikesCount',
+    stateMutability: 'view',
+    inputs: [{ type: 'uint256', name: '_postId' }],
+    outputs: [{ type: 'uint256', name: '' }],
   },
 ] as const;

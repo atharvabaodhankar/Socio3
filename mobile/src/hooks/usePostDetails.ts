@@ -26,14 +26,20 @@ export function usePostDetails(postId: string) {
       setLoading(true);
       setError(null);
 
-      // Attempt to load post via postRepository
-      const [graphPost, fetchedComments] = await Promise.all([
+      // Load post, comments, on-chain like status, and live count in parallel
+      const [graphPost, fetchedComments, hasLikedPost, onChainLikesCount] = await Promise.all([
         postRepository.getPostById(postId),
         commentRepository.getComments(postId),
+        currentAddress ? likeRepository.hasLiked(postId, currentAddress) : Promise.resolve(false),
+        likeRepository.getLikesCount(postId),
       ]);
 
       if (graphPost) {
-        setPost(graphPost);
+        setPost({
+          ...graphPost,
+          hasLiked: hasLikedPost,
+          likesCount: onChainLikesCount > 0 ? onChainLikesCount : graphPost.likesCount,
+        });
       } else {
         setError('Post not found on Polygon Amoy');
       }
@@ -45,7 +51,7 @@ export function usePostDetails(postId: string) {
     } finally {
       setLoading(false);
     }
-  }, [postId]);
+  }, [postId, currentAddress]);
 
   useEffect(() => {
     loadDetails();
@@ -54,19 +60,46 @@ export function usePostDetails(postId: string) {
   const handleLike = async () => {
     if (!post) return;
     const currentLikes = post.likesCount ?? 0;
-    const nextLiked = !post.hasLiked;
+    const wasLiked = Boolean(post.hasLiked);
+    const nextLiked = !wasLiked;
+    const nextLikes = nextLiked ? currentLikes + 1 : Math.max(0, currentLikes - 1);
 
+    // 1. Optimistic UI update
     setPost((prev) =>
       prev
         ? {
             ...prev,
             hasLiked: nextLiked,
-            likesCount: nextLiked ? currentLikes + 1 : Math.max(0, currentLikes - 1),
+            likesCount: nextLikes,
           }
         : null
     );
 
-    await likeRepository.toggleLike(post.id, Boolean(post.hasLiked), smartAccountClient);
+    // 2. Dispatch to repository with automatic rollback on error
+    try {
+      await likeRepository.toggleLike(
+        post.id,
+        wasLiked,
+        currentAddress,
+        smartAccountClient,
+        post.author,
+        {
+          caption: post.caption,
+          imageUrl: post.imageUrl,
+        }
+      );
+    } catch (err) {
+      console.warn(`[usePostDetails] handleLike failed for #${post.id}, rolling back:`, err);
+      setPost((prev) =>
+        prev
+          ? {
+              ...prev,
+              hasLiked: wasLiked,
+              likesCount: currentLikes,
+            }
+          : null
+      );
+    }
   };
 
   const handleAddComment = async (): Promise<boolean> => {
