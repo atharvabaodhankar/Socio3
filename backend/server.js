@@ -33,48 +33,9 @@ app.use(helmet({
   crossOriginEmbedderPolicy: false
 }));
 
-// ─── Rate Limiting (Fix 9) ────────────────────────────────────────────────────
-
-// Global rate limiter: 200 requests per 15 minutes per IP
-// Render sits behind Cloudflare: key on the real client IP Cloudflare reports,
-// otherwise many users behind one Cloudflare edge would share one bucket.
-const clientKey = (req) => ipKeyGenerator(req.get('cf-connecting-ip') || req.ip || '');
-
-const globalLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 200,
-  keyGenerator: clientKey,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: 'Too many requests from this IP, please try again later', code: 'RATE_LIMIT_EXCEEDED' }
-});
-app.use('/api/', globalLimiter);
-
-// Sensitive Sparks operations limiter: 40 requests per 5 minutes
-const sparksLimiter = rateLimit({
-  windowMs: 5 * 60 * 1000,
-  max: 40,
-  keyGenerator: clientKey,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: 'Too many Sparks operations, please slow down', code: 'SPARKS_RATE_LIMIT' }
-});
-app.use('/api/sparks/', sparksLimiter);
-
-// Payment initiation/callback limiter: 30 requests per 5 minutes
-const payuLimiter = rateLimit({
-  windowMs: 5 * 60 * 1000,
-  max: 30,
-  keyGenerator: clientKey,
-  // PayU's own server-to-server webhook calls share PayU's IPs: don't throttle them here.
-  skip: (req) => req.path === '/webhook',
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: 'Too many payment requests, please try again later', code: 'PAYU_RATE_LIMIT' }
-});
-app.use('/api/payu/', payuLimiter);
-
 // ─── CORS Configuration ───────────────────────────────────────────────────────
+// Runs before the rate limiters so every response, a 429 included, carries the
+// CORS headers: otherwise the browser shows a CORS error instead of the 429.
 const allowedOrigins = [
   process.env.FRONTEND_ORIGIN,
   'https://socio3.app',
@@ -110,8 +71,59 @@ app.use(cors({
   },
   methods: ['GET', 'POST', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
+  exposedHeaders: ['RateLimit-Reset', 'Retry-After'],
   credentials: true
 }));
+
+// ─── Rate Limiting (Fix 9) ────────────────────────────────────────────────────
+
+// Global rate limiter: 600 requests per 15 minutes per IP.
+// Many Indian mobile users share one IP (carrier NAT), so keep this roomy;
+// the tighter limits below guard the endpoints that move money.
+// Render sits behind Cloudflare: key on the real client IP Cloudflare reports,
+// otherwise many users behind one Cloudflare edge would share one bucket.
+const clientKey = (req) => ipKeyGenerator(req.get('cf-connecting-ip') || req.ip || '');
+
+// CORS preflights are not real work: never count them.
+const isPreflight = (req) => req.method === 'OPTIONS';
+
+const globalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 600,
+  keyGenerator: clientKey,
+  skip: isPreflight,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests from this IP, please try again later', code: 'RATE_LIMIT_EXCEEDED' }
+});
+app.use('/api/', globalLimiter);
+
+// Sensitive Sparks operations limiter: 40 requests per 5 minutes.
+// Only writes (tip, withdraw, claim) count here: balance and history reads are
+// polled by the app and are covered by the global limiter.
+const sparksLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000,
+  max: 40,
+  keyGenerator: clientKey,
+  skip: (req) => isPreflight(req) || req.method === 'GET',
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many Sparks operations, please slow down', code: 'SPARKS_RATE_LIMIT' }
+});
+app.use('/api/sparks/', sparksLimiter);
+
+// Payment initiation/callback limiter: 30 requests per 5 minutes
+const payuLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000,
+  max: 30,
+  keyGenerator: clientKey,
+  // PayU's own server-to-server webhook calls share PayU's IPs: don't throttle them here.
+  skip: (req) => isPreflight(req) || req.path === '/webhook',
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many payment requests, please try again later', code: 'PAYU_RATE_LIMIT' }
+});
+app.use('/api/payu/', payuLimiter);
 
 // Request body parsing limits (Fix 9: prevent payload flooding)
 app.use(express.json({ limit: '2mb' }));

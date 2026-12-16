@@ -2,6 +2,7 @@
 // Unified Web3 & Privy Authentication Provider for Socio3 Mobile
 
 import React, { createContext, useContext, useState, useEffect, ReactNode, useMemo } from 'react';
+import { Alert } from 'react-native';
 import {
   usePrivy,
   useLoginWithOAuth,
@@ -123,8 +124,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     try {
       setIsLoggingIn(true);
       await loginWithOAuth({ provider: 'google' });
-    } catch (err) {
+    } catch (err: any) {
       console.error('[AuthContext] Google login failed:', err);
+      // Show why: a silent failure looks like a button that does nothing.
+      const message = err?.message || String(err);
+      if (!/cancel/i.test(message)) {
+        Alert.alert('Sign-in failed', message);
+      }
     } finally {
       setIsLoggingIn(false);
     }
