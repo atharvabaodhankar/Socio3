@@ -749,7 +749,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: Radii.md,
-    backgroundColor: Palette.surface,
+    backgroundColor: Palette.surfaceCard,
     borderWidth: 1,
     borderColor: Palette.borderSubtle,
     alignItems: 'center',
