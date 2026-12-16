@@ -229,16 +229,17 @@ const TipModal = ({
           }
         } catch (_) {}
 
+        // Field names must match saveTipMessage (fromAddress, toAddress, ...);
+        // with the old names it threw and the tip never reached the inbox.
         await saveTipMessage({
-          senderAddress: account,
-          senderName,
-          recipientAddress,
-          recipientName: recipientName || 'Creator',
+          fromAddress: account,
+          fromName: senderName,
+          toAddress: recipientAddress,
+          toName: recipientName || 'Creator',
           amount,
           message: message.trim(),
-          txHash,
+          transactionHash: txHash,
           postId: postId ? String(postId) : null,
-          token: 'POL'
         });
       } catch (saveErr) {
         console.warn('Tip notification save error:', saveErr);
