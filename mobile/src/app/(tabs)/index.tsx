@@ -65,7 +65,7 @@ export default function HomeScreen() {
     retry,
   } = useFeed();
 
-  const { user, getAccessToken, isAuthenticated, login } = useAuth();
+  const { user, account, getAccessToken, isAuthenticated, login } = useAuth();
   const [tipModalPost, setTipModalPost] = useState<any | null>(null);
   const [selectedTipAmount, setSelectedTipAmount] = useState<number>(10);
   const [tippingPost, setTippingPost] = useState<boolean>(false);
@@ -73,8 +73,11 @@ export default function HomeScreen() {
 
   const confirmTip = async () => {
     if (!tipModalPost) return;
-    const currentAddress =
-      user?.smartAccountAddress || user?.address || '0xf5caf845421a21d2326f3ba04fb99ed0f75b8465';
+    const currentAddress = account;
+    if (!currentAddress) {
+      setToastMessage('Please sign in to send Sparks');
+      return;
+    }
 
     if (
       tipModalPost.author &&

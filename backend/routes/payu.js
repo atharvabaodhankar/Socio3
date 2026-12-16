@@ -1,15 +1,24 @@
 // backend/routes/payu.js
 // Hardened PayU Payment Gateway Integration for Socio3 Sparks
+//
+// Payment lifecycle (payment_intents/{txnid}.status):
+//   initiated --(verified success, amount matches)--> credited
+//   initiated --(verified failure)------------------> failed
+//   initiated --(paid amount != intent amount)------> amount_mismatch (manual review)
+//   initiated --(PayU never saw it, > 1 day)--------> abandoned
+// Every transition goes through settlePaymentIntent(), one Firestore transaction,
+// so the browser callback, the webhook and the reconciliation job can race safely.
 
 import express from 'express';
-import cors from 'cors';
 import { generatePayuHash, verifyPayuReverseHash, getPayuConfig } from '../services/payu.js';
-import { creditSparks } from '../services/sparksService.js';
+import { creditSparks, settlePaymentIntent } from '../services/sparksService.js';
+import { confirmWithPayu } from '../services/payuReconcile.js';
 import { db } from '../services/firebaseAdmin.js';
+import { findSparkPack, packTotalSparks } from '../config/sparksPacks.js';
 
 const router = express.Router();
 
-const ALLOWED_REDIRECT_ORIGINS = [
+const DEFAULT_REDIRECT_ORIGINS = [
   'https://socio3.app',
   'https://www.socio3.app',
   'https://socio3.vercel.app',
@@ -18,27 +27,34 @@ const ALLOWED_REDIRECT_ORIGINS = [
   'http://localhost:8081'
 ];
 
+const getAllowedRedirectOrigins = () => {
+  const configured = (process.env.FRONTEND_ORIGIN || '')
+    .split(',')
+    .map((o) => o.trim().replace(/\/$/, ''))
+    .filter(Boolean);
+  return [...DEFAULT_REDIRECT_ORIGINS, ...configured];
+};
+
+const getDefaultOrigin = () => {
+  const configured = (process.env.FRONTEND_ORIGIN || '').split(',').map((o) => o.trim()).filter(Boolean);
+  return (configured[0] || 'http://localhost:5173').replace(/\/$/, '');
+};
+
 /**
  * Validates and safely resolves frontend origin for redirects.
  * Prevents open redirect attacks by checking against allowlist.
  */
 export const resolveSafeOrigin = (requestedOrigin) => {
-  if (process.env.FRONTEND_ORIGIN) {
-    const configuredOrigins = process.env.FRONTEND_ORIGIN.split(',').map(o => o.trim()).filter(Boolean);
-    ALLOWED_REDIRECT_ORIGINS.push(...configuredOrigins);
-  }
-
   if (typeof requestedOrigin === 'string' && requestedOrigin.trim()) {
     const clean = requestedOrigin.trim().replace(/\/$/, '');
-    const isAllowed = ALLOWED_REDIRECT_ORIGINS.some(allowed => 
-      clean === allowed ||
-      clean.endsWith('.socio3.app') ||
-      /^https:\/\/socio3(-[a-zA-Z0-9_-]+)?\.vercel\.app$/.test(clean)
-    );
+    const isAllowed =
+      getAllowedRedirectOrigins().includes(clean) ||
+      /^https:\/\/[a-z0-9-]+\.socio3\.app$/.test(clean) ||
+      /^https:\/\/socio3(-[a-zA-Z0-9_-]+)?\.vercel\.app$/.test(clean);
     if (isAllowed) return clean;
   }
 
-  return process.env.FRONTEND_ORIGIN || 'http://localhost:5173';
+  return getDefaultOrigin();
 };
 
 /**
@@ -52,71 +68,68 @@ export const resolveBackendUrl = (req) => {
   const forwardedHost = req?.headers?.['x-forwarded-host'];
   const host = forwardedHost || req?.headers?.host;
   const forwardedProto = req?.headers?.['x-forwarded-proto'];
-  const proto = forwardedProto || (req?.secure ? 'https' : 'http');
 
   if (host) {
-    return `${proto}://${host}`;
+    const protocol = forwardedProto ? forwardedProto.split(',')[0].trim() : (req.secure ? 'https' : 'http');
+    return `${protocol}://${host}`;
   }
 
   return `http://localhost:${process.env.PORT || 3001}`;
 };
 
+const walletRedirect = (origin, params) => {
+  const query = new URLSearchParams(params).toString();
+  return `${origin}/wallet?${query}`;
+};
+
 /**
  * POST /api/payu/initiate
- * Initiate PayU payment for Sparks Pack and record server-side intent
+ * Starts a PayU payment for a Sparks pack and records the server-side intent.
+ * The price comes from config/sparksPacks.js; the client only chooses a pack.
  */
 router.post('/initiate', async (req, res) => {
   try {
     const {
       userAddress,
+      packId,
       sparksCount,
       inrAmount,
       firstname = 'Socio3 User',
       email = 'user@socio3.app',
       phone = '9999999999'
-    } = req.body;
+    } = req.body || {};
 
-    if (!userAddress || !sparksCount || !inrAmount) {
-      return res.status(400).json({ error: 'Missing userAddress, sparksCount, or inrAmount' });
-    }
-
-    const cleanAddr = userAddress.toLowerCase().trim();
+    const cleanAddr = String(userAddress || '').toLowerCase().trim();
     if (!/^0x[a-fA-F0-9]{40}$/.test(cleanAddr)) {
       return res.status(400).json({ error: 'Invalid user wallet address' });
     }
 
-    const sparks = parseInt(sparksCount, 10);
-    const amount = parseFloat(inrAmount);
-
-    if (isNaN(sparks) || sparks <= 0 || isNaN(amount) || amount <= 0) {
-      return res.status(400).json({ error: 'sparksCount and inrAmount must be positive numbers' });
+    const pack = findSparkPack({ packId, sparksCount });
+    if (!pack) {
+      return res.status(400).json({ error: 'Unknown Sparks pack', code: 'UNKNOWN_PACK' });
     }
 
+    // A client that still sends a price must agree with ours (catches stale apps).
+    if (inrAmount !== undefined && inrAmount !== null && inrAmount !== '' &&
+        Math.abs(parseFloat(inrAmount) - pack.priceInr) > 0.01) {
+      return res.status(400).json({
+        error: 'Price has changed. Please refresh and try again.',
+        code: 'PRICE_MISMATCH'
+      });
+    }
+
+    const sparks = packTotalSparks(pack);
+    const amount = pack.priceInr;
     const txnid = `S3_${Date.now()}_${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
-    const safeClientOrigin = resolveSafeOrigin(req.body.origin || req.headers.origin);
+    const safeClientOrigin = resolveSafeOrigin(req.body?.origin || req.headers.origin);
     const backendBaseUrl = resolveBackendUrl(req);
     const productinfo = `Socio3 ${sparks} Sparks Pack`;
     const config = getPayuConfig();
 
-    // Callbacks target backend callback handler
     const surl = `${backendBaseUrl}/api/payu/callback`;
     const furl = `${backendBaseUrl}/api/payu/callback`;
 
-    // ── Save server-side payment intent in Firestore for validation on callback ──
-    await db.collection('payment_intents').doc(txnid).set({
-      txnid,
-      userAddress: cleanAddr,
-      sparksCount: sparks,
-      inrAmount: amount,
-      clientOrigin: safeClientOrigin,
-      status: 'initiated',
-      createdAt: String(Date.now())
-    });
-
-    // PayU UDF fields:
-    // udf1 = userAddress
-    // udf2 = sparksCount
-    // udf3 = clientOrigin
+    // PayU UDF fields: udf1 = userAddress, udf2 = sparksCount, udf3 = clientOrigin
     const { hash, formattedAmount, key } = generatePayuHash({
       txnid,
       amount,
@@ -128,10 +141,23 @@ router.post('/initiate', async (req, res) => {
       udf3: safeClientOrigin
     });
 
+    // Record the intent only once the hash is ready (missing live credentials throw above).
+    await db.collection('payment_intents').doc(txnid).set({
+      txnid,
+      userAddress: cleanAddr,
+      packId: pack.id,
+      sparksCount: sparks,
+      inrAmount: amount,
+      clientOrigin: safeClientOrigin,
+      status: 'initiated',
+      createdAt: String(Date.now())
+    });
+
     res.status(200).json({
       success: true,
       actionUrl: config.baseUrl,
       mode: config.mode,
+      pack: { id: pack.id, sparks, priceInr: amount },
       params: {
         key,
         txnid,
@@ -156,97 +182,104 @@ router.post('/initiate', async (req, res) => {
 
 /**
  * POST /api/payu/callback
- * PayU redirects user via HTTP POST after payment completion.
- * Hardened with: reverse hash check, server-side intent verification, replay protection, and safe redirect.
+ * PayU redirects the user's browser here (surl/furl) after payment.
+ * Verified by PayU's reverse hash; settles the intent, then redirects to /wallet.
+ * If this never happens (tab closed), the webhook / reconciliation job settles it.
  */
 router.post('/callback', async (req, res) => {
-  try {
-    const {
-      status,
-      txnid,
-      amount,
-      error_Message
-    } = req.body;
+  const body = req.body || {};
+  const { status, txnid, amount, error_Message } = body;
 
+  try {
     if (!txnid) {
       return res.status(400).send('Missing transaction id in callback');
     }
 
-    // ── 1. Fetch server-side payment intent ─────────────────────────────────
     const intentDoc = await db.collection('payment_intents').doc(txnid).get();
     if (!intentDoc.exists) {
       console.warn(`[PayU Callback] Unknown transaction intent: ${txnid}`);
-      const fallbackOrigin = resolveSafeOrigin(req.body?.udf3);
-      return res.redirect(`${fallbackOrigin}/wallet?payment=failed&msg=Unknown+transaction`);
+      return res.redirect(walletRedirect(getDefaultOrigin(), { payment: 'failed', msg: 'Unknown transaction' }));
     }
 
     const intent = intentDoc.data();
     const targetOrigin = resolveSafeOrigin(intent.clientOrigin);
 
-    // ── 2. Replay Protection: Check if already processed ────────────────────
-    if (intent.status === 'credited') {
-      console.log(`[PayU Callback] Idempotency: txnid ${txnid} was already credited. Redirecting safely.`);
-      return res.redirect(`${targetOrigin}/wallet?payment=success&sparks=${intent.sparksCount}&txnid=${txnid}`);
-    }
-
-    // ── 3. Verify reverse hash from PayU ───────────────────────────────────
-    const verification = verifyPayuReverseHash(req.body);
-    const isSuccess = status === 'success';
-
+    // Unsigned or forged posts must not change anything: anyone can POST here.
+    const verification = verifyPayuReverseHash(body);
     if (!verification.isValid) {
-      console.warn(`[PayU Callback] Security alert: Invalid reverse hash signature for txnid ${txnid}`);
-      await db.collection('payment_intents').doc(txnid).update({
-        status: 'signature_failed',
-        failedAt: String(Date.now())
-      });
-      return res.redirect(`${targetOrigin}/wallet?payment=failed&txnid=${txnid}&msg=Invalid+signature`);
-    }
-
-    // ── 4. Verify amount against server-side intent ─────────────────────────
-    const receivedAmount = parseFloat(amount);
-    if (Math.abs(receivedAmount - intent.inrAmount) > 0.01) {
-      console.warn(`[PayU Callback] Security alert: Amount mismatch for ${txnid}. Expected ₹${intent.inrAmount}, received ₹${receivedAmount}`);
-      await db.collection('payment_intents').doc(txnid).update({
-        status: 'amount_mismatch',
-        failedAt: String(Date.now())
-      });
-      return res.redirect(`${targetOrigin}/wallet?payment=failed&txnid=${txnid}&msg=Amount+tampering+detected`);
-    }
-
-    if (isSuccess) {
-      console.log(`[PayU Callback] Payment verified! Crediting ${intent.sparksCount} Sparks to ${intent.userAddress}`);
-
-      // Credit sparks atomically using SERVER-SIDE intent parameters
-      await creditSparks({
-        userAddress: intent.userAddress,
-        sparksAmount: intent.sparksCount,
-        inrAmount: intent.inrAmount,
+      console.warn(`[PayU Callback] Invalid reverse hash for ${txnid}; ignoring and leaving intent open`);
+      if (intent.status === 'credited') {
+        return res.redirect(walletRedirect(targetOrigin, { payment: 'success', sparks: intent.sparksCount, txnid }));
+      }
+      return res.redirect(walletRedirect(targetOrigin, {
+        payment: 'pending',
         txnid,
-        source: 'payu_upi',
-        description: `Purchased ${intent.sparksCount} Sparks via PayU UPI`
-      });
+        msg: 'We are confirming your payment with PayU'
+      }));
+    }
 
-      // Mark intent as credited
-      await db.collection('payment_intents').doc(txnid).update({
-        status: 'credited',
-        creditedAt: String(Date.now())
-      });
+    const settled = await settlePaymentIntent({
+      txnid,
+      outcome: status === 'success' ? 'success' : 'failure',
+      paidAmount: parseFloat(amount),
+      via: 'callback',
+      errorMessage: error_Message
+    });
 
-      return res.redirect(`${targetOrigin}/wallet?payment=success&sparks=${intent.sparksCount}&txnid=${txnid}`);
-    } else {
-      console.warn(`[PayU Callback] Payment failed (status: ${status}) for ${txnid}`);
-      await db.collection('payment_intents').doc(txnid).update({
-        status: 'failed',
-        failedAt: String(Date.now()),
-        error: error_Message || 'Payment failed'
-      });
-      const reason = encodeURIComponent(error_Message || 'Payment cancelled or declined');
-      return res.redirect(`${targetOrigin}/wallet?payment=failed&txnid=${txnid}&msg=${reason}`);
+    switch (settled.result) {
+      case 'credited':
+      case 'already_credited':
+        return res.redirect(walletRedirect(targetOrigin, { payment: 'success', sparks: intent.sparksCount, txnid }));
+      case 'amount_mismatch':
+        console.warn(`[PayU Callback] Amount mismatch for ${txnid}: expected ₹${intent.inrAmount}, PayU reported ₹${amount}`);
+        return res.redirect(walletRedirect(targetOrigin, {
+          payment: 'failed',
+          txnid,
+          msg: 'Payment amount did not match. Contact support with this transaction id.'
+        }));
+      default:
+        return res.redirect(walletRedirect(targetOrigin, {
+          payment: 'failed',
+          txnid,
+          msg: error_Message || 'Payment cancelled or declined'
+        }));
     }
   } catch (err) {
     console.error('[PayU Callback] Error handling callback:', err);
-    const fallbackOrigin = resolveSafeOrigin(req.body?.udf3);
-    return res.redirect(`${fallbackOrigin}/wallet?payment=error&msg=${encodeURIComponent('Internal error processing payment')}`);
+    return res.redirect(walletRedirect(getDefaultOrigin(), {
+      payment: 'pending',
+      txnid: txnid || '',
+      msg: 'We are confirming your payment with PayU'
+    }));
+  }
+});
+
+/**
+ * POST /api/payu/webhook
+ * Server-to-server notification from PayU (configure in PayU Dashboard → Webhooks).
+ * The body is only used to learn the txnid; the actual status is fetched from
+ * PayU's verify_payment API, so a spoofed or unexpected payload cannot credit anything.
+ * Always answers 200 for unknown/irrelevant events (PayU's test ping included);
+ * answers 500 only on an internal error so PayU retries.
+ */
+router.post('/webhook', async (req, res) => {
+  const txnid = String(req.body?.txnid || '').trim();
+
+  if (!txnid || !/^[A-Za-z0-9_-]{1,64}$/.test(txnid)) {
+    return res.status(200).json({ received: true, action: 'ignored' });
+  }
+
+  try {
+    const intentDoc = await db.collection('payment_intents').doc(txnid).get();
+    if (!intentDoc.exists || intentDoc.data().status !== 'initiated') {
+      return res.status(200).json({ received: true, action: 'none' });
+    }
+
+    const outcome = await confirmWithPayu(txnid, 'webhook');
+    return res.status(200).json({ received: true, action: outcome.result });
+  } catch (err) {
+    console.error(`[PayU Webhook] Error settling ${txnid}:`, err.message);
+    return res.status(500).json({ received: false });
   }
 });
 
@@ -275,29 +308,32 @@ router.post('/simulate-success', async (req, res) => {
   }
 
   try {
-    const { userAddress, sparksCount, inrAmount } = req.body;
-    if (!userAddress || !sparksCount) {
-      return res.status(400).json({ error: 'Missing parameters' });
+    const { userAddress, packId, sparksCount } = req.body || {};
+    const pack = findSparkPack({ packId, sparksCount });
+    if (!userAddress || !pack) {
+      return res.status(400).json({ error: 'Missing userAddress or unknown Sparks pack' });
     }
 
+    const sparks = packTotalSparks(pack);
     const txnid = `SIM_${Date.now()}_${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
     const result = await creditSparks({
       userAddress,
-      sparksAmount: parseInt(sparksCount, 10),
-      inrAmount: parseFloat(inrAmount || 0),
+      sparksAmount: sparks,
+      inrAmount: pack.priceInr,
       txnid,
       source: 'payu_sandbox_simulation',
-      description: `Test Sandbox: ${sparksCount} Sparks credited`
+      description: `Test Sandbox: ${sparks} Sparks credited`
     });
 
     res.status(200).json({
       success: true,
-      message: `Successfully credited ${sparksCount} Sparks (Sandbox Mode)`,
+      message: `Successfully credited ${sparks} Sparks (Sandbox Mode)`,
       newBalance: result.newBalance,
       txnid
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[PayU Route] Simulation error:', err.message);
+    res.status(500).json({ error: 'Simulation failed' });
   }
 });
 

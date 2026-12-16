@@ -1,17 +1,14 @@
 import React, { useState } from 'react';
-import { createPortal } from 'react-dom';
-import { 
-  ArrowDownToLine, 
-  Check, 
-  X, 
-  Loader2, 
-  Zap,
-  ShieldCheck,
+import {
+  Check,
+  Loader2,
   Copy,
-  ExternalLink,
   AlertCircle
 } from 'lucide-react';
+import Modal from './Modal';
+import SparksAmount from './SparksAmount';
 import { requestWithdrawalToUpi } from '../services/sparksService';
+import { formatInr, sparksToInr } from '../utils/sparks';
 
 const WithdrawModal = ({
   isOpen,
@@ -29,10 +26,9 @@ const WithdrawModal = ({
   const [copiedUtr, setCopiedUtr] = useState(false);
 
   if (!isOpen) return null;
-  if (typeof document === 'undefined') return null;
 
   const parsedAmount = parseInt(sparksAmount, 10) || 0;
-  const inrValue = (parsedAmount * 0.50).toFixed(2);
+  const inrValue = formatInr(sparksToInr(parsedAmount));
   const maxSparks = currentSparks;
 
   const handleWithdraw = async (e) => {
@@ -81,213 +77,206 @@ const WithdrawModal = ({
     }
   };
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xl">
-      <div 
-        className="relative w-full max-w-[420px] bg-[#0c0c0e] border border-white/10 border-t-white/20 rounded-2xl p-6 shadow-2xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex items-start justify-between pb-4 border-b border-white/5 mb-4">
-          <div>
-            <h3 className="text-base font-semibold text-white tracking-tight">
-              Creator Payout
-            </h3>
-            <p className="text-xs text-zinc-400 mt-0.5">
-              Direct cash out to your Indian bank account via UPI
-            </p>
+  const handleClose = () => {
+    if (!loading) onClose();
+  };
+
+  const inputClass = 'w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-white/40 focus:outline-none focus:border-white/30 focus:bg-white/10 transition-all';
+  const primaryButtonClass = 'w-full bg-white hover:bg-white/90 text-black font-semibold py-3.5 rounded-xl transition-all shadow-[0_0_20px_rgba(255,255,255,0.2)] hover:shadow-[0_0_30px_rgba(255,255,255,0.4)] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer';
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={handleClose}
+      dismissible={!loading}
+      type={successData ? 'success' : 'default'}
+      title={successData ? 'Payout Sent' : 'Creator Payout'}
+      subtitle={successData ? null : 'Cash out to your bank account via UPI'}
+    >
+      {successData ? (
+        /* Payout Success */
+        <div className="flex flex-col items-center text-center">
+          <div className="relative w-20 h-20 mb-6 flex items-center justify-center">
+            <div className="absolute inset-0 bg-emerald-500/10 border-2 border-emerald-500/30 rounded-full animate-pulse"></div>
+            <Check className="w-10 h-10 text-emerald-400 relative z-10" strokeWidth={3} />
           </div>
-          <button
-            onClick={onClose}
-            className="w-7 h-7 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-zinc-400 hover:text-white transition-colors cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
 
-        {successData ? (
-          /* Automated Payout Success Screen */
-          <div className="py-2 space-y-4">
-            <div className="text-center">
-              <div className="w-12 h-12 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center mx-auto mb-3">
-                <Check className="w-6 h-6" strokeWidth={2.5} />
-              </div>
-              <h4 className="text-lg font-semibold text-white tracking-tight">
-                Payout Transferred Successfully
-              </h4>
-              <p className="text-xs text-zinc-400 mt-0.5">
-                ₹{successData.inrAmount} sent directly to your bank account
-              </p>
+          <p className="text-lg text-white mb-6 leading-relaxed font-medium">
+            {successData.status === 'completed'
+              ? `${formatInr(successData.inrAmount)} sent to your bank account`
+              : `${formatInr(successData.inrAmount)} payout is processing`}
+          </p>
+          {successData.status !== 'completed' && (
+            <p className="text-sm text-white/60 -mt-4 mb-6">
+              {successData.message || 'Your bank will confirm the transfer shortly. You can track it in your wallet history.'}
+            </p>
+          )}
+
+          {/* Receipt */}
+          <div className="w-full bg-white/5 border border-white/10 rounded-xl p-4 text-left mb-6">
+            <div className="flex items-center justify-between gap-3 py-2">
+              <span className="text-white/60 text-sm">UPI ID</span>
+              <span className="text-white font-medium truncate">{successData.upiId}</span>
             </div>
-
-            {/* Receipt Card */}
-            <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.06] text-xs space-y-2.5">
-              <div className="flex justify-between items-center">
-                <span className="text-zinc-500">Destination UPI</span>
-                <span className="text-white font-medium">{successData.upiId}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-zinc-500">Bank Ref (UTR)</span>
+            {successData.utr && (
+              <div className="flex items-center justify-between gap-3 py-2">
+                <span className="text-white/60 text-sm">Bank ref (UTR)</span>
                 <button
                   type="button"
                   onClick={handleCopyUtr}
-                  className="inline-flex items-center gap-1.5 text-zinc-300 hover:text-white font-mono text-[11px] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-white/80 hover:text-white font-mono text-sm cursor-pointer"
+                  title="Copy UTR"
                 >
                   <span>{successData.utr}</span>
                   {copiedUtr ? (
-                    <Check className="w-3 h-3 text-emerald-400" />
+                    <Check className="w-4 h-4 text-emerald-400" />
                   ) : (
-                    <Copy className="w-3 h-3 text-zinc-500" />
+                    <Copy className="w-4 h-4 text-white/40" />
                   )}
                 </button>
               </div>
-              <div className="flex justify-between items-center">
-                <span className="text-zinc-500">Sparks Redeemed</span>
-                <span className="text-zinc-300 font-medium">{parsedAmount} Sparks</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-zinc-500">Disbursal Method</span>
-                <span className="text-zinc-300">Instant UPI (PayU Payouts)</span>
-              </div>
-              <div className="flex justify-between items-center pt-2 border-t border-white/5">
-                <span className="text-zinc-400 font-medium">Net Amount</span>
-                <span className="text-emerald-400 font-bold text-sm">₹{successData.inrAmount} INR</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-zinc-500">Transfer Status</span>
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 text-[10px] font-semibold border border-emerald-500/20">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                  <span>Completed</span>
-                </span>
-              </div>
+            )}
+            <div className="flex items-center justify-between py-2">
+              <span className="text-white/60 text-sm">Sparks redeemed</span>
+              <SparksAmount value={parsedAmount} className="text-white font-medium" />
             </div>
-
-            <button
-              onClick={onClose}
-              className="w-full py-2.5 rounded-xl bg-white hover:bg-zinc-200 text-black font-semibold text-xs transition-colors cursor-pointer"
-            >
-              Done
-            </button>
+            <div className="flex items-center justify-between py-2">
+              <span className="text-white/60 text-sm">Method</span>
+              <span className="text-white font-medium">UPI (PayU Payouts)</span>
+            </div>
+            <div className="flex items-center justify-between pt-3 mt-1 border-t border-white/10">
+              <span className="text-white font-medium">Net amount</span>
+              <span className="text-white font-semibold">{formatInr(successData.inrAmount)}</span>
+            </div>
           </div>
-        ) : (
-          /* Withdrawal Input Form */
-          <form onSubmit={handleWithdraw} className="space-y-4">
-            {/* Balance Overview */}
-            <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-white/[0.02] border border-white/[0.06] text-xs">
-              <span className="text-zinc-400 font-medium">Available to Cash Out</span>
-              <span className="font-semibold text-white flex items-center gap-1.5">
-                <Zap className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
-                <span>{currentSparks.toLocaleString()} Sparks (₹{(currentSparks * 0.5).toFixed(2)})</span>
-              </span>
+
+          <button onClick={onClose} className={primaryButtonClass}>
+            Done
+          </button>
+        </div>
+      ) : (
+        /* Withdrawal Form */
+        <form onSubmit={handleWithdraw} className="space-y-5">
+          {/* Balance */}
+          <div className="flex items-center justify-between gap-3 p-4 rounded-xl bg-white/5 border border-white/10">
+            <span className="text-sm text-white/60">Available to cash out</span>
+            <span className="text-right">
+              <SparksAmount value={currentSparks} className="text-white font-semibold" />
+              <span className="block text-sm text-white/40">≈ {formatInr(sparksToInr(currentSparks))}</span>
+            </span>
+          </div>
+
+          {currentSparks < 100 && (
+            <div className="p-4 rounded-xl bg-white/5 border border-white/10 text-white/80 text-sm flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-white/60" />
+              <span>Minimum cash out is 100 Sparks (₹50).</span>
             </div>
+          )}
 
-            {currentSparks < 100 && (
-              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 text-amber-400" />
-                <span>Minimum cash out is 100 Sparks (₹50).</span>
-              </div>
-            )}
-
-            {error && (
-              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{error}</span>
-              </div>
-            )}
-
-            {/* Sparks Amount Input */}
-            <div>
-              <div className="flex justify-between text-xs text-zinc-400 mb-1.5 font-medium">
-                <span>Sparks to Convert</span>
-                <span className="text-[11px] text-zinc-500">100 Sparks = ₹50</span>
-              </div>
-              <div className="relative">
-                <input
-                  type="number"
-                  min="100"
-                  max={maxSparks}
-                  value={sparksAmount}
-                  onChange={(e) => setSparksAmount(e.target.value)}
-                  placeholder="100"
-                  className="w-full bg-white/[0.03] border border-white/10 rounded-xl px-3.5 py-2.5 text-white font-semibold text-sm focus:outline-none focus:border-white/30 pr-24 transition-colors"
-                  required
-                />
-                <div className="absolute right-3.5 top-2.5 text-xs font-semibold text-emerald-400">
-                  = ₹{inrValue}
-                </div>
-              </div>
-
-              {/* Quick Preset Buttons */}
-              <div className="grid grid-cols-4 gap-1.5 mt-2">
-                {[100, 250, 500, maxSparks].filter((v, i, a) => a.indexOf(v) === i && v > 0).map((amt) => (
-                  <button
-                    key={amt}
-                    type="button"
-                    onClick={() => setSparksAmount(String(amt))}
-                    className="py-1.5 rounded-lg bg-white/[0.02] hover:bg-white/[0.06] border border-white/[0.06] text-[11px] font-medium text-zinc-400 hover:text-white transition-colors cursor-pointer"
-                  >
-                    {amt === maxSparks ? 'Max' : `${amt}`}
-                  </button>
-                ))}
-              </div>
+          {error && (
+            <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
             </div>
+          )}
 
-            {/* Destination UPI ID */}
-            <div>
-              <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                Your UPI ID (VPA)
-              </label>
+          {/* Sparks Amount */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label htmlFor="withdraw-sparks" className="text-sm font-medium text-white/60">Sparks to convert</label>
+              <span className="text-xs text-white/40">100 Sparks = ₹50</span>
+            </div>
+            <div className="relative">
               <input
-                type="text"
-                value={upiId}
-                onChange={(e) => setUpiId(e.target.value)}
-                placeholder="name@okhdfcbank or phone@paytm"
-                className="w-full bg-white/[0.03] border border-white/10 rounded-xl px-3.5 py-2.5 text-white text-xs focus:outline-none focus:border-white/30 transition-colors"
+                id="withdraw-sparks"
+                type="number"
+                min="100"
+                max={maxSparks}
+                value={sparksAmount}
+                onChange={(e) => setSparksAmount(e.target.value)}
+                placeholder="100"
+                className={`${inputClass} font-semibold pr-24`}
                 required
               />
-              <p className="text-[11px] text-zinc-500 mt-1">
-                Supports Google Pay, PhonePe, Paytm, BHIM, or any bank UPI
-              </p>
-            </div>
-
-            {/* Financial Breakdown */}
-            <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.06] text-xs space-y-1.5 text-zinc-400">
-              <div className="flex justify-between">
-                <span>Gross Value</span>
-                <span className="text-white font-medium">₹{inrValue}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Platform Payout Fee</span>
-                <span className="text-emerald-400 font-medium">₹0.00 (Zero Fee)</span>
-              </div>
-              <div className="flex justify-between pt-1 border-t border-white/5 font-semibold text-white">
-                <span>Net Transfer Amount</span>
-                <span className="text-emerald-400 font-bold">₹{inrValue} INR</span>
+              <div className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-medium text-white/60 pointer-events-none">
+                = {inrValue}
               </div>
             </div>
 
-            {/* Submit Transfer Button */}
-            <button
-              type="submit"
-              disabled={loading || parsedAmount < 100 || parsedAmount > maxSparks || currentSparks < 100}
-              className="w-full py-3 rounded-xl bg-white hover:bg-zinc-200 text-black font-semibold text-xs tracking-wide transition-all disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer shadow-sm active:scale-[0.99]"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Processing instant UPI transfer...</span>
-                </>
-              ) : currentSparks < 100 ? (
-                <span>Minimum 100 Sparks Required</span>
-              ) : (
-                <span>Transfer ₹{inrValue} to UPI</span>
-              )}
-            </button>
-          </form>
-        )}
-      </div>
-    </div>,
-    document.body
+            {/* Quick Presets */}
+            <div className="grid grid-cols-4 gap-2 mt-2">
+              {[100, 250, 500, maxSparks].filter((v, i, a) => a.indexOf(v) === i && v > 0).map((amt) => (
+                <button
+                  key={amt}
+                  type="button"
+                  onClick={() => setSparksAmount(String(amt))}
+                  className={`py-2 rounded-xl border text-sm font-medium transition-all cursor-pointer ${
+                    String(amt) === sparksAmount
+                      ? 'bg-white/10 border-white/30 text-white'
+                      : 'bg-white/5 border-white/10 text-white/60 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  {amt === maxSparks ? 'Max' : amt}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* UPI ID */}
+          <div>
+            <label htmlFor="withdraw-upi" className="block text-sm font-medium text-white/60 mb-2">
+              Your UPI ID
+            </label>
+            <input
+              id="withdraw-upi"
+              type="text"
+              value={upiId}
+              onChange={(e) => setUpiId(e.target.value)}
+              placeholder="name@okhdfcbank or phone@paytm"
+              className={inputClass}
+              required
+            />
+            <p className="text-xs text-white/40 mt-2">
+              Works with Google Pay, PhonePe, Paytm, BHIM or any bank UPI
+            </p>
+          </div>
+
+          {/* Breakdown */}
+          <div className="bg-white/5 border border-white/10 rounded-xl p-4">
+            <div className="flex items-center justify-between py-1.5">
+              <span className="text-white/60 text-sm">Gross value</span>
+              <span className="text-white font-medium">{inrValue}</span>
+            </div>
+            <div className="flex items-center justify-between py-1.5">
+              <span className="text-white/60 text-sm">Payout fee</span>
+              <span className="text-white font-medium">₹0</span>
+            </div>
+            <div className="flex items-center justify-between pt-3 mt-1.5 border-t border-white/10">
+              <span className="text-white font-medium">You receive</span>
+              <span className="text-white font-semibold">{inrValue}</span>
+            </div>
+          </div>
+
+          {/* Submit */}
+          <button
+            type="submit"
+            disabled={loading || parsedAmount < 100 || parsedAmount > maxSparks || currentSparks < 100}
+            className={primaryButtonClass}
+          >
+            {loading ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Sending to UPI...</span>
+              </>
+            ) : currentSparks < 100 ? (
+              <span>Minimum 100 Sparks required</span>
+            ) : (
+              <span>Transfer {inrValue} to UPI</span>
+            )}
+          </button>
+        </form>
+      )}
+    </Modal>
   );
 };
 

@@ -1,52 +1,40 @@
-import React, { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
-import { 
-  X, 
-  ShieldCheck, 
-  Check, 
-  Copy, 
-  Receipt, 
-  ArrowDownToLine, 
-  Building2, 
-  Sparkles,
-  ExternalLink,
-  Clock
+import React, { useState } from 'react';
+import {
+  Check,
+  Copy,
+  Clock,
+  ShieldCheck,
+  XCircle
 } from 'lucide-react';
+import Modal from './Modal';
+import SparksAmount from './SparksAmount';
+import { formatInr, sparksToInr } from '../utils/sparks';
+
+const NOT_AVAILABLE = 'Not available';
 
 const PayoutReceiptModal = ({ isOpen, onClose, transaction }) => {
   const [copiedUtr, setCopiedUtr] = useState(false);
   const [copiedTxn, setCopiedTxn] = useState(false);
 
-  // Close on Escape key press
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  if (!isOpen || !transaction) return null;
 
-  if (!isOpen || !transaction || typeof document === 'undefined') return null;
+  // Only show references the payout actually returned. Never synthesize a
+  // UTR: users quote it to their bank, so a made-up one is worse than none.
+  const utrReference = transaction.utr || transaction.bankRefNum || null;
 
-  // Extract or synthesize clean UTR reference
-  const utrReference = transaction.utr || 
-    transaction.bankRefNum ||
-    (transaction.payoutId ? `UTR${(transaction.payoutId.replace(/\D/g, '') + '123456789012').slice(-12)}` : null) ||
-    (transaction.txnid ? `UTR${(transaction.txnid.replace(/\D/g, '') + '987654321012').slice(-12)}` : 'UTR982341829012');
-
-  // Extract UPI ID
-  const upiId = transaction.upiId || 
+  const upiId = transaction.upiId ||
     transaction.beneficiaryVpa ||
     transaction.vpa ||
-    transaction.description?.match(/([a-zA-Z0-9.\-_]+@[a-zA-Z0-9.\-_]+)/)?.[1] || 
-    'beneficiary@upi';
+    transaction.description?.match(/([a-zA-Z0-9.\-_]+@[a-zA-Z0-9.\-_]+)/)?.[1] ||
+    null;
+
+  const txnReference = transaction.txnid || transaction.withdrawId || null;
 
   // Amount formatting
   const sparksAbs = Math.abs(Number(transaction.sparksAmount) || 0);
-  const inrAmount = transaction.inrAmount 
-    ? Math.abs(Number(transaction.inrAmount)).toFixed(2)
-    : (sparksAbs * 0.50).toFixed(2);
+  const inrAmount = transaction.inrAmount
+    ? Math.abs(Number(transaction.inrAmount))
+    : sparksToInr(sparksAbs);
 
   // Safe timestamp parser
   const getTimestampMs = (ts) => {
@@ -68,16 +56,17 @@ const PayoutReceiptModal = ({ isOpen, onClose, transaction }) => {
         dateStyle: 'medium',
         timeStyle: 'short'
       })
-    : 'Just now';
+    : NOT_AVAILABLE;
 
   // Status handling
   const isFailed = transaction.status === 'failed' || transaction.status === 'rejected';
-  const isPending = transaction.status === 'pending';
-  const statusLabel = isFailed
-    ? 'Failed • UPI Declined'
+  const isPending = ['pending', 'processing', 'pending_review'].includes(transaction.status);
+  const status = isFailed
+    ? { label: 'Failed', icon: XCircle, className: 'bg-red-500/10 border-red-500/20 text-red-400' }
     : isPending
-    ? 'Processing • Instant UPI'
-    : 'Completed • Instant UPI';
+    ? { label: 'Processing', icon: Clock, className: 'bg-white/5 border-white/10 text-white/80' }
+    : { label: 'Completed', icon: ShieldCheck, className: 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' };
+  const StatusIcon = status.icon;
 
   // Safe clipboard helper
   const copyText = async (text, onSuccess) => {
@@ -103,185 +92,111 @@ const PayoutReceiptModal = ({ isOpen, onClose, transaction }) => {
     }
   };
 
-  const handleCopyUtr = () => copyText(utrReference, setCopiedUtr);
-  const handleCopyTxn = () => copyText(transaction.txnid || transaction.withdrawId || utrReference, setCopiedTxn);
-
-  return createPortal(
-    <div 
-      className="fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-4 transition-all"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="payout-receipt-title"
+  const CopyButton = ({ value, copied, onCopy, label }) => (
+    <button
+      type="button"
+      onClick={() => copyText(value, onCopy)}
+      className="p-1 rounded-lg text-white/40 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+      title={label}
+      aria-label={label}
     >
-      <div 
-        className="bg-[#0c0c0e] border border-white/10 rounded-3xl max-w-md w-full overflow-hidden shadow-2xl relative animate-in fade-in zoom-in-95 duration-200"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Glow ambient background effect */}
-        <div className={`absolute top-0 left-1/2 -translate-x-1/2 w-48 h-24 ${
-          isFailed ? 'bg-red-500/10' : isPending ? 'bg-amber-500/10' : 'bg-emerald-500/10'
-        } blur-3xl rounded-full pointer-events-none`} />
+      {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+    </button>
+  );
 
-        {/* Header */}
-        <div className="p-6 pb-4 border-b border-white/5 flex items-center justify-between relative">
-          <div className="flex items-center gap-2.5">
-            <div className={`w-9 h-9 rounded-xl ${
-              isFailed ? 'bg-red-500/10 border-red-500/20 text-red-400' :
-              isPending ? 'bg-amber-500/10 border-amber-500/20 text-amber-400' :
-              'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
-            } border flex items-center justify-center`}>
-              <Receipt className="w-4 h-4" />
-            </div>
-            <div>
-              <h3 id="payout-receipt-title" className="text-sm font-bold text-white tracking-tight">Payout Receipt</h3>
-              <p className="text-[11px] text-zinc-400 font-mono">Instant UPI Settlement</p>
-            </div>
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      type={isFailed ? 'error' : isPending ? 'default' : 'success'}
+      title="Payout Receipt"
+      subtitle="UPI cash out"
+    >
+      <div className="space-y-6">
+        {/* Status */}
+        <div className="flex justify-center">
+          <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-sm font-medium ${status.className}`}>
+            <StatusIcon className="w-4 h-4" />
+            <span>{status.label}</span>
+          </span>
+        </div>
+
+        {/* Amount */}
+        <div className="text-center">
+          <div className="text-4xl font-bold text-white tracking-tight">
+            {formatInr(inrAmount)}
           </div>
+          <div className="text-sm text-white/60 mt-2 flex items-center justify-center gap-2 flex-wrap">
+            <SparksAmount value={sparksAbs} prefix="-" />
+            <span className="text-white/20">•</span>
+            <span className="text-white/40">100 Sparks = ₹50</span>
+          </div>
+        </div>
+
+        {/* Details */}
+        <div className="bg-white/5 border border-white/10 rounded-xl p-4">
+          <div className="flex items-center justify-between gap-3 py-2">
+            <span className="text-white/60 text-sm shrink-0">Bank ref (UTR)</span>
+            {utrReference ? (
+              <span className="flex items-center gap-1.5 min-w-0">
+                <span className="text-white font-mono text-sm truncate select-all">{utrReference}</span>
+                <CopyButton value={utrReference} copied={copiedUtr} onCopy={setCopiedUtr} label="Copy UTR" />
+              </span>
+            ) : (
+              <span className="text-white/40 text-sm">{NOT_AVAILABLE}</span>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between gap-3 py-2">
+            <span className="text-white/60 text-sm shrink-0">UPI ID</span>
+            <span className={`text-sm truncate ${upiId ? 'text-white font-medium select-all' : 'text-white/40'}`}>
+              {upiId || NOT_AVAILABLE}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 py-2">
+            <span className="text-white/60 text-sm shrink-0">Date</span>
+            <span className="text-white text-sm">{dateFormatted}</span>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 py-2">
+            <span className="text-white/60 text-sm shrink-0">Transaction ID</span>
+            {txnReference ? (
+              <span className="flex items-center gap-1.5 min-w-0">
+                <span className="text-white/80 font-mono text-sm truncate">{txnReference}</span>
+                <CopyButton value={txnReference} copied={copiedTxn} onCopy={setCopiedTxn} label="Copy transaction ID" />
+              </span>
+            ) : (
+              <span className="text-white/40 text-sm">{NOT_AVAILABLE}</span>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between gap-3 py-2">
+            <span className="text-white/60 text-sm shrink-0">Method</span>
+            <span className="text-white text-sm">UPI (PayU Payouts)</span>
+          </div>
+        </div>
+
+        {/* Actions */}
+        <div className="space-y-3">
+          {utrReference && (
+            <button
+              onClick={() => copyText(utrReference, setCopiedUtr)}
+              className="w-full bg-white hover:bg-white/90 text-black font-semibold py-3.5 rounded-xl transition-all shadow-[0_0_20px_rgba(255,255,255,0.2)] hover:shadow-[0_0_30px_rgba(255,255,255,0.4)] flex items-center justify-center gap-2 cursor-pointer"
+            >
+              {copiedUtr ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+              <span>{copiedUtr ? 'UTR copied' : 'Copy bank UTR'}</span>
+            </button>
+          )}
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
-            aria-label="Close receipt"
+            className="w-full bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold py-3.5 rounded-xl transition-all cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            Close
           </button>
         </div>
-
-        {/* Receipt Content */}
-        <div className="p-6 space-y-6">
-          {/* Status Badge */}
-          <div className="flex items-center justify-center">
-            <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${
-              isFailed ? 'bg-red-500/10 border border-red-500/20 text-red-400' :
-              isPending ? 'bg-amber-500/10 border border-amber-500/20 text-amber-400' :
-              'bg-emerald-500/10 border border-emerald-500/20 text-emerald-400'
-            }`}>
-              {isPending ? (
-                <Clock className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <ShieldCheck className="w-3.5 h-3.5" />
-              )}
-              <span>{statusLabel}</span>
-            </div>
-          </div>
-
-          {/* Amount Display */}
-          <div className="text-center">
-            <div className="text-3xl sm:text-4xl font-extrabold text-white font-mono tracking-tight">
-              ₹{inrAmount}
-            </div>
-            <div className="text-xs text-zinc-400 mt-1 flex items-center justify-center gap-1.5">
-              <span className="text-amber-400 font-mono font-medium">-{sparksAbs} Sparks</span>
-              <span className="text-zinc-600">•</span>
-              <span className="text-zinc-500">Rate: 100 Sparks = ₹50</span>
-            </div>
-          </div>
-
-          {/* Details Table */}
-          <div className="bg-zinc-950/80 border border-white/5 rounded-2xl p-4 space-y-3.5 text-xs font-mono">
-            {/* Bank UTR Reference Row */}
-            <div className="flex items-center justify-between pb-3 border-b border-white/5">
-              <div className="text-zinc-400 font-sans">Bank UTR Reference</div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-white font-bold select-all tracking-wider text-xs">
-                  {utrReference}
-                </span>
-                <button
-                  onClick={handleCopyUtr}
-                  className="p-1 hover:bg-white/10 rounded-md text-zinc-400 hover:text-emerald-400 transition-colors cursor-pointer"
-                  title="Copy UTR Reference"
-                >
-                  {copiedUtr ? (
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5" />
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {/* Beneficiary VPA */}
-            <div className="flex items-center justify-between pb-3 border-b border-white/5">
-              <div className="text-zinc-400 font-sans">Beneficiary VPA (UPI ID)</div>
-              <div className="text-zinc-200 font-medium select-all">
-                {upiId}
-              </div>
-            </div>
-
-            {/* Timestamp */}
-            <div className="flex items-center justify-between pb-3 border-b border-white/5">
-              <div className="text-zinc-400 font-sans">Timestamp</div>
-              <div className="text-zinc-300">
-                {dateFormatted}
-              </div>
-            </div>
-
-            {/* Transaction Reference */}
-            <div className="flex items-center justify-between pb-3 border-b border-white/5">
-              <div className="text-zinc-400 font-sans">Transaction Reference</div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-zinc-400 truncate max-w-[150px]">
-                  {transaction.txnid || transaction.withdrawId || 'N/A'}
-                </span>
-                <button
-                  onClick={handleCopyTxn}
-                  className="p-1 hover:bg-white/10 rounded-md text-zinc-400 hover:text-emerald-400 transition-colors cursor-pointer"
-                  title="Copy Transaction ID"
-                >
-                  {copiedTxn ? (
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5" />
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {/* Settlement Mode */}
-            <div className="flex items-center justify-between">
-              <div className="text-zinc-400 font-sans">Settlement Mode</div>
-              <div className="text-emerald-400 font-medium flex items-center gap-1">
-                <Building2 className="w-3.5 h-3.5" />
-                <span>IMPS / UPI 2.0 Payout</span>
-              </div>
-            </div>
-          </div>
-
-          {/* 1-Click Copy UTR Main Action */}
-          <div className="space-y-2.5">
-            <button
-              onClick={handleCopyUtr}
-              className="w-full py-3 px-4 bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition-all shadow-lg shadow-emerald-500/10 cursor-pointer"
-            >
-              {copiedUtr ? (
-                <>
-                  <Check className="w-4 h-4 text-black stroke-[3]" />
-                  <span>UTR Reference Copied!</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-4 h-4" />
-                  <span>Copy Bank UTR ({utrReference})</span>
-                </>
-              )}
-            </button>
-
-            <button
-              onClick={onClose}
-              className="w-full py-2.5 px-4 bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white font-medium text-xs rounded-xl transition-colors cursor-pointer"
-            >
-              Close Receipt
-            </button>
-          </div>
-
-          {/* Footer note */}
-          <p className="text-center text-[10px] text-zinc-500 font-sans">
-            Transfer verified by NPCI Banking Switch • Socio3 Payouts Engine
-          </p>
-        </div>
       </div>
-    </div>,
-    document.body
+    </Modal>
   );
 };
 

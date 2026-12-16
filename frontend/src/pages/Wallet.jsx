@@ -3,7 +3,6 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useWeb3 } from "../context/Web3Context";
 import { ethers } from "ethers";
 import { 
-  Zap, 
   Coins, 
   QrCode, 
   ArrowDownToLine, 
@@ -21,6 +20,7 @@ import {
   ArrowRight,
   TrendingUp,
   Receipt,
+  Clock,
   Layers
 } from "lucide-react";
 import { 
@@ -44,6 +44,8 @@ import SparksModal from "../components/SparksModal";
 import UpiQrModal from "../components/UpiQrModal";
 import WithdrawModal from "../components/WithdrawModal";
 import PayoutReceiptModal from "../components/PayoutReceiptModal";
+import SparksAmount, { SparksIcon } from "../components/SparksAmount";
+import { formatInr, sparksToInr } from "../utils/sparks";
 
 const Wallet = () => {
   const navigate = useNavigate();
@@ -121,6 +123,14 @@ const Wallet = () => {
         type: 'error',
         title: 'Payment Failed',
         message: msg ? decodeURIComponent(msg) : 'PayU payment was declined or cancelled.',
+        txnid
+      });
+      window.history.replaceState({}, '', '/wallet');
+    } else if (paymentStatus === 'pending') {
+      setPaymentFeedback({
+        type: 'pending',
+        title: 'Confirming Payment',
+        message: msg ? decodeURIComponent(msg) : 'We are confirming your payment with PayU. Your Sparks will appear here once it clears.',
         txnid
       });
       window.history.replaceState({}, '', '/wallet');
@@ -328,13 +338,13 @@ const Wallet = () => {
   if (!isConnected) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-4">
-        <div className="w-16 h-16 bg-zinc-900 border border-zinc-800 rounded-2xl flex items-center justify-center mb-5 text-zinc-400">
+        <div className="w-16 h-16 bg-white/5 border border-white/10 rounded-2xl flex items-center justify-center mb-5 text-white/60">
           <WalletIcon className="w-8 h-8" />
         </div>
         <h2 className="text-xl font-bold mb-2 text-white tracking-tight">
           Connect Wallet to View Account
         </h2>
-        <p className="text-zinc-400 max-w-sm mb-6 text-xs leading-relaxed">
+        <p className="text-white/60 max-w-sm mb-6 text-sm leading-relaxed">
           Connect your Web3 smart account or Privy login to view balances, in-app Sparks, and transaction history.
         </p>
         <div className="w-full max-w-xs">
@@ -344,22 +354,42 @@ const Wallet = () => {
     );
   }
 
+  const primaryButtonClass = 'bg-white hover:bg-white/90 text-black font-semibold text-sm rounded-xl transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer';
+  const secondaryButtonClass = 'bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold text-sm rounded-xl transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer';
+  const cardClass = 'bg-white/5 border border-white/10 rounded-2xl';
+  const rowClass = 'flex items-center justify-between gap-3 p-4 rounded-xl bg-white/5 border border-white/10 transition-colors';
+  const tabClass = (active) => `px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+    active ? 'bg-white/20 text-white' : 'text-white/60 hover:text-white'
+  }`;
+  const statusPill = (status) => {
+    if (status === 'success' || status === 'completed') {
+      return { label: 'Completed', className: 'text-emerald-400 bg-emerald-500/10' };
+    }
+    if (status === 'failed' || status === 'rejected') {
+      return { label: 'Failed', className: 'text-red-400 bg-red-500/10' };
+    }
+    if (status === 'pending' || status === 'processing' || status === 'pending_review') {
+      return { label: 'Processing', className: 'text-white/60 bg-white/10' };
+    }
+    return { label: status, className: 'text-white/60 bg-white/10' };
+  };
+
   return (
     <div className="max-w-5xl mx-auto px-4 py-8">
       {/* Top Header */}
-      <div className="flex items-center justify-between mb-8 pb-4 border-b border-zinc-900">
+      <div className="flex items-center justify-between gap-4 mb-8 pb-6 border-b border-white/10">
         <div>
           <h1 className="text-2xl font-bold text-white tracking-tight">Account &amp; Balances</h1>
-          <p className="text-zinc-400 text-xs mt-0.5">
-            Manage your in-app Sparks (UPI) and Polygon Amoy on-chain balances
+          <p className="text-white/60 text-sm mt-1">
+            Manage your in-app Sparks and Polygon Amoy on-chain balances
           </p>
         </div>
         <button
           onClick={handleRefresh}
           disabled={loading}
-          className="bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2 text-zinc-300 disabled:opacity-50 cursor-pointer"
+          className={`${secondaryButtonClass} px-4 py-2 shrink-0`}
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           <span>Refresh</span>
         </button>
       </div>
@@ -368,20 +398,24 @@ const Wallet = () => {
       {paymentFeedback && (
         <div className={`p-4 rounded-2xl border mb-6 flex items-start justify-between gap-3 ${
           paymentFeedback.type === 'success'
-            ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300'
-            : 'bg-red-500/10 border-red-500/20 text-red-300'
+            ? 'bg-emerald-500/10 border-emerald-500/20'
+            : paymentFeedback.type === 'pending'
+            ? 'bg-white/5 border-white/10'
+            : 'bg-red-500/10 border-red-500/20'
         }`}>
           <div className="flex items-start gap-3">
             {paymentFeedback.type === 'success' ? (
               <Check className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+            ) : paymentFeedback.type === 'pending' ? (
+              <Clock className="w-5 h-5 text-white/60 shrink-0 mt-0.5" />
             ) : (
               <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
             )}
             <div>
-              <div className="text-xs font-bold text-white">{paymentFeedback.title}</div>
-              <div className="text-xs text-zinc-300 mt-0.5">{paymentFeedback.message}</div>
+              <div className="text-sm font-semibold text-white">{paymentFeedback.title}</div>
+              <div className="text-sm text-white/80 mt-0.5">{paymentFeedback.message}</div>
               {paymentFeedback.txnid && (
-                <div className="text-[11px] font-mono text-zinc-400 mt-1">
+                <div className="text-xs font-mono text-white/60 mt-1">
                   Txn ID: {paymentFeedback.txnid}
                 </div>
               )}
@@ -389,7 +423,7 @@ const Wallet = () => {
           </div>
           <button
             onClick={() => setPaymentFeedback(null)}
-            className="text-xs text-zinc-400 hover:text-white"
+            className="text-sm text-white/60 hover:text-white shrink-0 cursor-pointer"
           >
             Dismiss
           </button>
@@ -398,31 +432,31 @@ const Wallet = () => {
 
       {/* Welcome Gift Banner */}
       {!sparksData.welcomeClaimed && (
-        <div className="bg-zinc-900/80 border border-amber-500/30 rounded-2xl p-5 mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-start gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
+        <div className={`${cardClass} p-5 mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4`}>
+          <div className="flex items-start gap-4">
+            <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-white shrink-0">
               <Sparkles className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold text-white">Claim 50 Welcome Sparks</h3>
-                <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                  ₹25 Value
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-base font-semibold text-white">Claim 50 Welcome Sparks</h3>
+                <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-white/10 text-white/80">
+                  {formatInr(sparksToInr(50))} value
                 </span>
               </div>
-              <p className="text-xs text-zinc-400 mt-1 max-w-xl">
-                Get started with free off-chain tipping credits. Send micro-tips to creators with instant confirmation and zero gas fees.
+              <p className="text-sm text-white/60 mt-1 max-w-xl">
+                Free tipping credits to get you started. Tip creators instantly with zero gas fees.
               </p>
             </div>
           </div>
           <button
             onClick={handleClaimWelcome}
             disabled={claimingWelcome}
-            className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs rounded-xl transition-all shrink-0 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+            className={`${primaryButtonClass} px-5 py-3 shrink-0`}
           >
             {claimingWelcome ? (
               <>
-                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                <RefreshCw className="w-4 h-4 animate-spin" />
                 <span>Claiming...</span>
               </>
             ) : (
@@ -430,7 +464,7 @@ const Wallet = () => {
             )}
           </button>
           {welcomeMessage && (
-            <div className={`mt-2 text-xs font-medium ${
+            <div className={`mt-2 text-sm font-medium ${
               welcomeMessage.type === 'success' ? 'text-emerald-400' : 'text-red-400'
             }`}>
               {welcomeMessage.text}
@@ -439,46 +473,46 @@ const Wallet = () => {
         </div>
       )}
 
-      {/* Primary Balance Cards Grid: Sparks (UPI) + POL (On-Chain) */}
+      {/* Balance Cards: Sparks + POL */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-8">
-        
-        {/* CARD 1: Socio3 Sparks */}
-        <div className="bg-zinc-900/60 border border-zinc-800 rounded-3xl p-6 flex flex-col justify-between">
+
+        {/* CARD 1: Sparks */}
+        <div className={`${cardClass} p-6 flex flex-col justify-between`}>
           <div>
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
-                  <Zap className="w-4 h-4" />
+            <div className="flex items-center justify-between gap-3 mb-5">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-white">
+                  <SparksIcon className="w-5 h-5" />
                 </div>
                 <div>
-                  <div className="text-xs font-bold text-white tracking-tight">Sparks Balance</div>
-                  <div className="text-[10px] text-zinc-500">In-App Off-Chain Economy</div>
+                  <div className="text-sm font-semibold text-white">Sparks Balance</div>
+                  <div className="text-xs text-white/40">In-app tipping credits</div>
                 </div>
               </div>
-              <span className="text-[11px] font-mono text-zinc-400 bg-zinc-800/80 px-2 py-0.5 rounded-lg border border-zinc-700/60">
+              <span className="text-xs text-white/60 bg-white/5 px-2 py-1 rounded-lg border border-white/10 shrink-0">
                 100 Sparks = ₹50
               </span>
             </div>
 
-            <div className="text-3xl font-extrabold text-white tracking-tight font-mono mb-1">
-              {sparksData.balance.toLocaleString()} <span className="text-sm font-semibold text-amber-400">Sparks</span>
+            <div className="text-4xl font-bold text-white tracking-tight">
+              {sparksData.balance.toLocaleString()} <span className="text-base font-medium text-white/60">Sparks</span>
             </div>
 
-            <div className="text-xs text-zinc-400 font-mono mb-5">
-              ≈ ₹{(sparksData.balance * 0.5).toFixed(2)} INR
+            <div className="text-sm text-white/60 mt-1 mb-6">
+              ≈ {formatInr(sparksToInr(sparksData.balance))}
             </div>
 
             {/* Sub-metrics */}
-            <div className="grid grid-cols-2 gap-2.5 mb-6">
-              <div className="p-3 bg-zinc-950/60 border border-zinc-800/80 rounded-xl">
-                <div className="text-[11px] text-zinc-500 mb-0.5">Total Earned</div>
-                <div className="text-sm font-bold text-amber-400 font-mono">
+            <div className="grid grid-cols-2 gap-3 mb-6">
+              <div className="p-4 bg-white/5 border border-white/10 rounded-xl">
+                <div className="text-xs text-white/60 mb-1">Total earned</div>
+                <div className="text-base font-semibold text-white">
                   {sparksData.totalEarned.toLocaleString()} Sparks
                 </div>
               </div>
-              <div className="p-3 bg-zinc-950/60 border border-zinc-800/80 rounded-xl">
-                <div className="text-[11px] text-zinc-500 mb-0.5">Total Spent</div>
-                <div className="text-sm font-bold text-zinc-300 font-mono">
+              <div className="p-4 bg-white/5 border border-white/10 rounded-xl">
+                <div className="text-xs text-white/60 mb-1">Total spent</div>
+                <div className="text-base font-semibold text-white">
                   {sparksData.totalSpent.toLocaleString()} Sparks
                 </div>
               </div>
@@ -489,61 +523,61 @@ const Wallet = () => {
           <div className="grid grid-cols-3 gap-2">
             <button
               onClick={() => setIsSparksModalOpen(true)}
-              className="py-2.5 px-2 bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+              className={`${primaryButtonClass} py-3 px-2`}
             >
-              <CreditCard className="w-3.5 h-3.5" />
-              <span>Buy (UPI)</span>
+              <CreditCard className="w-4 h-4" />
+              <span>Buy</span>
             </button>
 
             <button
               onClick={() => setIsWithdrawModalOpen(true)}
-              className="py-2.5 px-2 bg-zinc-800 hover:bg-zinc-700 text-white font-semibold text-xs rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+              className={`${secondaryButtonClass} py-3 px-2`}
             >
-              <ArrowDownToLine className="w-3.5 h-3.5" />
+              <ArrowDownToLine className="w-4 h-4" />
               <span>Withdraw</span>
             </button>
 
             <button
               onClick={() => setIsQrModalOpen(true)}
-              className="py-2.5 px-2 bg-zinc-800 hover:bg-zinc-700 text-white font-semibold text-xs rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+              className={`${secondaryButtonClass} py-3 px-2`}
             >
-              <QrCode className="w-3.5 h-3.5" />
+              <QrCode className="w-4 h-4" />
               <span>Pay QR</span>
             </button>
           </div>
         </div>
 
-        {/* CARD 2: Polygon Amoy POL */}
-        <div className="bg-zinc-900/60 border border-zinc-800 rounded-3xl p-6 flex flex-col justify-between">
+        {/* CARD 2: POL */}
+        <div className={`${cardClass} p-6 flex flex-col justify-between`}>
           <div>
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
-                  <Coins className="w-4 h-4" />
+            <div className="flex items-center justify-between gap-3 mb-5">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-white">
+                  <Coins className="w-5 h-5" />
                 </div>
                 <div>
-                  <div className="text-xs font-bold text-white tracking-tight">POL Balance</div>
-                  <div className="text-[10px] text-zinc-500">Polygon Amoy (Chain ID 80002)</div>
+                  <div className="text-sm font-semibold text-white">POL Balance</div>
+                  <div className="text-xs text-white/40">Polygon Amoy (Chain ID 80002)</div>
                 </div>
               </div>
-              <span className="text-[11px] font-mono text-zinc-400 bg-zinc-800/80 px-2 py-0.5 rounded-lg border border-zinc-700/60">
-                Testnet Token
+              <span className="text-xs text-white/60 bg-white/5 px-2 py-1 rounded-lg border border-white/10 shrink-0">
+                Testnet token
               </span>
             </div>
 
-            <div className="text-3xl font-extrabold text-white tracking-tight font-mono mb-1">
-              {parseFloat(balance).toFixed(4)} <span className="text-sm font-semibold text-purple-400">POL</span>
+            <div className="text-4xl font-bold text-white tracking-tight">
+              {parseFloat(balance).toFixed(4)} <span className="text-base font-medium text-white/60">POL</span>
             </div>
 
-            <div className="text-xs text-zinc-400 font-mono mb-5">
-              Smart Account Gasless Balance
+            <div className="text-sm text-white/60 mt-1 mb-6">
+              Smart account (gasless) balance
             </div>
 
-            {/* Privy EOA Indicator */}
-            <div className="p-3 bg-zinc-950/60 border border-zinc-800/80 rounded-xl mb-6">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-zinc-500">Privy Owner (EOA):</span>
-                <span className="font-mono text-zinc-200">{parseFloat(eoaBalance).toFixed(4)} POL</span>
+            {/* Privy EOA */}
+            <div className="p-4 bg-white/5 border border-white/10 rounded-xl mb-6">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs text-white/60">Privy owner wallet (EOA)</span>
+                <span className="text-sm font-medium text-white">{parseFloat(eoaBalance).toFixed(4)} POL</span>
               </div>
             </div>
           </div>
@@ -552,20 +586,20 @@ const Wallet = () => {
           <div className="grid grid-cols-2 gap-2">
             <button
               onClick={() => window.open(getEtherscanLink(account), '_blank')}
-              className="py-2.5 px-3 bg-zinc-800 hover:bg-zinc-700 text-white rounded-xl font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+              className={`${secondaryButtonClass} py-3 px-3`}
             >
-              <ExternalLink className="w-3.5 h-3.5" />
+              <ExternalLink className="w-4 h-4" />
               <span>Explorer</span>
             </button>
 
             <button
               onClick={handleRequestFaucet}
               disabled={requestingFaucet}
-              className="py-2.5 px-3 bg-purple-600/20 hover:bg-purple-600/30 border border-purple-500/40 text-purple-300 rounded-xl font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+              className={`${primaryButtonClass} py-3 px-3`}
             >
               {requestingFaucet ? (
                 <>
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  <RefreshCw className="w-4 h-4 animate-spin" />
                   <span>Requesting...</span>
                 </>
               ) : (
@@ -574,7 +608,7 @@ const Wallet = () => {
             </button>
           </div>
           {faucetMessage && (
-            <div className={`mt-2 text-xs font-medium ${
+            <div className={`mt-2 text-sm font-medium ${
               faucetMessage.type === 'success' ? 'text-emerald-400' : 'text-red-400'
             }`}>
               {faucetMessage.text}
@@ -585,81 +619,73 @@ const Wallet = () => {
 
       {/* EOA Balance Transfer Banner */}
       {smartAccountAddress && privyUserAddress && parseFloat(eoaBalance) > 0.005 && (
-        <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-4 mb-8 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className={`${cardClass} p-5 mb-8 flex flex-col md:flex-row md:items-center justify-between gap-3`}>
           <div>
-            <div className="text-xs font-bold text-white flex items-center gap-2">
-              <span>Owner EOA Balance Available ({parseFloat(eoaBalance).toFixed(4)} POL)</span>
+            <div className="text-sm font-semibold text-white">
+              Owner wallet has {parseFloat(eoaBalance).toFixed(4)} POL
             </div>
-            <p className="text-zinc-400 text-xs mt-0.5">
-              Transfer funds from raw Privy owner wallet into your Smart Account for gasless operations.
+            <p className="text-white/60 text-sm mt-0.5">
+              Move it into your smart account to use it for gasless actions.
             </p>
           </div>
           <button
             onClick={handleTransferEoa}
             disabled={transferringEoa}
-            className="px-3.5 py-2 bg-zinc-100 hover:bg-white text-zinc-950 font-bold text-xs rounded-xl transition-colors disabled:opacity-50 shrink-0 cursor-pointer"
+            className={`${primaryButtonClass} px-4 py-2.5 shrink-0`}
           >
             {transferringEoa ? "Transferring..." : "Move to Smart Account"}
           </button>
-          {transferSuccess && <div className="text-xs text-emerald-400">{transferSuccess}</div>}
-          {transferError && <div className="text-xs text-red-400">{transferError}</div>}
+          {transferSuccess && <div className="text-sm text-emerald-400">{transferSuccess}</div>}
+          {transferError && <div className="text-sm text-red-400">{transferError}</div>}
         </div>
       )}
 
-      {/* Web3 Address Card */}
-      <div className="bg-zinc-900/40 border border-zinc-800/80 rounded-2xl p-4 mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <div className="text-xs font-semibold text-zinc-400">Smart Account Address</div>
-          <div className="font-mono text-xs text-zinc-200 select-all break-all mt-0.5">
+      {/* Address Card */}
+      <div className={`${cardClass} p-5 mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-3`}>
+        <div className="min-w-0">
+          <div className="text-sm font-medium text-white/60">Smart Account Address</div>
+          <div className="font-mono text-sm text-white select-all break-all mt-1">
             {account}
           </div>
         </div>
         <button
           onClick={handleCopyAddress}
-          className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-xl text-xs font-medium transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer"
+          className={`${secondaryButtonClass} px-4 py-2 shrink-0`}
         >
           {copiedAddress ? (
             <>
-              <Check className="w-3.5 h-3.5 text-emerald-400" />
+              <Check className="w-4 h-4 text-emerald-400" />
               <span>Copied</span>
             </>
           ) : (
             <>
-              <Copy className="w-3.5 h-3.5" />
+              <Copy className="w-4 h-4" />
               <span>Copy Address</span>
             </>
           )}
         </button>
       </div>
 
-      {/* Activity & Transaction History */}
-      <div className="bg-zinc-900/50 border border-zinc-800 rounded-3xl p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 mb-4 border-b border-zinc-800 gap-3">
+      {/* Transaction History */}
+      <div className={`${cardClass} p-6`}>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-5 mb-5 border-b border-white/10 gap-3">
           <div>
-            <h3 className="text-base font-bold text-white tracking-tight">Transaction History</h3>
-            <p className="text-xs text-zinc-400">View in-app Sparks and on-chain POL transfers</p>
+            <h3 className="text-lg font-semibold text-white tracking-tight">Transaction History</h3>
+            <p className="text-sm text-white/60">In-app Sparks and on-chain POL transfers</p>
           </div>
 
-          <div className="flex bg-zinc-950 p-1 rounded-xl border border-zinc-800/80">
+          <div className="flex bg-white/5 p-1 rounded-xl border border-white/10 self-start sm:self-auto">
             <button
               onClick={() => setActivityTab('sparks')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                activityTab === 'sparks'
-                  ? 'bg-zinc-800 text-amber-400 shadow-sm border border-zinc-700/60'
-                  : 'text-zinc-400 hover:text-white'
-              }`}
+              className={tabClass(activityTab === 'sparks')}
             >
-              Sparks Activity
+              Sparks
             </button>
             <button
               onClick={() => setActivityTab('pol')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                activityTab === 'pol'
-                  ? 'bg-zinc-800 text-purple-400 shadow-sm border border-zinc-700/60'
-                  : 'text-zinc-400 hover:text-white'
-              }`}
+              className={tabClass(activityTab === 'pol')}
             >
-              POL Activity
+              POL
             </button>
           </div>
         </div>
@@ -669,34 +695,38 @@ const Wallet = () => {
           <div>
             {sparksTransactions.length === 0 ? (
               <div className="text-center py-10">
-                <div className="w-12 h-12 bg-zinc-900 rounded-2xl flex items-center justify-center mx-auto mb-2 text-zinc-500">
+                <div className="w-12 h-12 bg-white/5 rounded-2xl flex items-center justify-center mx-auto mb-3 text-white/40">
                   <Receipt className="w-6 h-6" />
                 </div>
-                <div className="text-xs font-semibold text-white mb-1">No Sparks Activity</div>
-                <p className="text-[11px] text-zinc-500 mb-3 max-w-xs mx-auto">
+                <div className="text-sm font-semibold text-white mb-1">No Sparks activity yet</div>
+                <p className="text-sm text-white/60 mb-4 max-w-xs mx-auto">
                   Buy Sparks with UPI or claim your welcome gift to see transactions here.
                 </p>
-                <button
-                  onClick={() => setIsSparksModalOpen(true)}
-                  className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-black text-xs font-bold rounded-xl transition-colors cursor-pointer"
-                >
-                  Buy Sparks
-                </button>
+                <div className="flex justify-center">
+                  <button
+                    onClick={() => setIsSparksModalOpen(true)}
+                    className={`${primaryButtonClass} px-4 py-2.5`}
+                  >
+                    Buy Sparks
+                  </button>
+                </div>
               </div>
             ) : (
               <div className="space-y-2">
                 {sparksTransactions.map((tx, idx) => {
                   const isTip = tx.type === 'tip';
                   const isWithdrawal = tx.type === 'withdrawal' || tx.type === 'upi_withdrawal' || tx.type === 'withdraw';
+                  const isPurchase = tx.type === 'payu_purchase' || tx.type === 'payu_upi' || tx.type === 'payu_sandbox_simulation';
                   const isPositive = isTip
                     ? (tx.toAddress?.toLowerCase() === account?.toLowerCase())
                     : isWithdrawal
                       ? false
                       : (Number(tx.sparksAmount) > 0);
                   const displaySparks = Math.abs(Number(tx.sparksAmount) || 0);
+                  const pill = tx.status ? statusPill(tx.status) : null;
 
                   const defaultDescription = () => {
-                    if (tx.type === 'payu_purchase' || tx.type === 'payu_upi' || tx.type === 'payu_sandbox_simulation') {
+                    if (isPurchase) {
                       return 'Purchased Sparks (PayU UPI)';
                     }
                     if (tx.type === 'welcome_gift') {
@@ -729,56 +759,48 @@ const Wallet = () => {
                           setSelectedReceiptTx(tx);
                         }
                       }}
-                      className={`flex items-center justify-between p-3 rounded-2xl bg-zinc-950/60 border border-zinc-800/60 hover:border-zinc-700 transition-all ${
-                        isWithdrawal ? 'cursor-pointer hover:bg-zinc-900/70 hover:border-blue-500/30 group' : ''
+                      className={`${rowClass} ${
+                        isWithdrawal ? 'cursor-pointer hover:bg-white/10 hover:border-white/20' : ''
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-xs shrink-0 ${
-                          tx.type === 'payu_purchase' || tx.type === 'payu_upi' || tx.type === 'payu_sandbox_simulation' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' :
-                          tx.type === 'welcome_gift' ? 'bg-amber-500/10 text-amber-300 border border-amber-500/20' :
-                          isWithdrawal ? 'bg-blue-500/10 text-blue-400 border border-blue-500/20 group-hover:bg-blue-500/20' :
-                          isPositive ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 
-                          'bg-zinc-800 text-zinc-300 border border-zinc-700/60'
-                        }`}>
-                          {tx.type === 'payu_purchase' || tx.type === 'payu_upi' || tx.type === 'payu_sandbox_simulation' ? <CreditCard className="w-4 h-4" /> :
+                        <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-white/80 shrink-0">
+                          {isPurchase ? <CreditCard className="w-4 h-4" /> :
                            tx.type === 'welcome_gift' ? <Sparkles className="w-4 h-4" /> :
                            isWithdrawal ? <ArrowDownToLine className="w-4 h-4" /> :
-                           isPositive ? <ArrowDownLeft className="w-4 h-4" /> : 
+                           isPositive ? <ArrowDownLeft className="w-4 h-4" /> :
                            <ArrowUpRight className="w-4 h-4" />}
                         </div>
                         <div className="min-w-0">
-                          <div className="font-semibold text-white text-xs truncate flex items-center gap-2">
-                            <span>{tx.description || defaultDescription()}</span>
+                          <div className="text-sm font-medium text-white flex items-center gap-2 min-w-0">
+                            <span className="truncate">{tx.description || defaultDescription()}</span>
                             {isWithdrawal && (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-sans font-medium px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 group-hover:bg-blue-500/20 transition-colors">
-                                <Receipt className="w-2.5 h-2.5" />
+                              <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-white/10 text-white/80 border border-white/10 shrink-0">
+                                <Receipt className="w-3 h-3" />
                                 <span>Receipt</span>
                               </span>
                             )}
                           </div>
-                          <div className="text-[11px] text-zinc-500 font-mono mt-0.5">
-                            {tx.timestamp ? formatRelativeTime(Math.floor(Number(tx.timestamp) / 1000)) : 'Recent'}
-                            {tx.status && (
-                              <span className={`ml-2 px-1.5 py-0.2 rounded text-[10px] uppercase font-bold ${
-                                tx.status === 'success' || tx.status === 'completed' ? 'text-emerald-400 bg-emerald-500/10' : 'text-amber-400 bg-amber-500/10'
-                              }`}>
-                                {tx.status === 'completed' ? 'COMPLETED' : tx.status}
+                          <div className="text-xs text-white/40 mt-1 flex items-center gap-2">
+                            <span>{tx.timestamp ? formatRelativeTime(Math.floor(Number(tx.timestamp) / 1000)) : 'Recent'}</span>
+                            {pill && (
+                              <span className={`px-2 py-0.5 rounded-full text-xs font-medium capitalize ${pill.className}`}>
+                                {pill.label}
                               </span>
                             )}
                           </div>
                         </div>
                       </div>
 
-                      <div className="text-right shrink-0 ml-3 font-mono">
-                        <div className={`font-bold text-xs ${
-                          isPositive ? 'text-emerald-400' : 'text-zinc-300'
-                        }`}>
-                          {isPositive ? '+' : '-'}{displaySparks} Sparks
-                        </div>
+                      <div className="text-right shrink-0 ml-3">
+                        <SparksAmount
+                          value={displaySparks}
+                          prefix={isPositive ? '+' : '-'}
+                          className={`text-sm font-semibold ${isPositive ? 'text-emerald-400' : 'text-white'}`}
+                        />
                         {tx.inrAmount ? (
-                          <div className="text-[10px] text-zinc-500">
-                            ₹{Math.abs(Number(tx.inrAmount))} INR
+                          <div className="text-xs text-white/40 mt-0.5">
+                            {formatInr(Math.abs(Number(tx.inrAmount)))}
                           </div>
                         ) : null}
                       </div>
@@ -795,11 +817,11 @@ const Wallet = () => {
           <div>
             {transactions.length === 0 ? (
               <div className="text-center py-10">
-                <div className="w-12 h-12 bg-zinc-900 rounded-2xl flex items-center justify-center mx-auto mb-2 text-zinc-500">
+                <div className="w-12 h-12 bg-white/5 rounded-2xl flex items-center justify-center mx-auto mb-3 text-white/40">
                   <Coins className="w-6 h-6" />
                 </div>
-                <div className="text-xs font-semibold text-white mb-1">No POL Transactions</div>
-                <p className="text-[11px] text-zinc-500">
+                <div className="text-sm font-semibold text-white mb-1">No POL transactions yet</div>
+                <p className="text-sm text-white/60">
                   On-chain POL tips and transfers will appear here.
                 </p>
               </div>
@@ -808,26 +830,24 @@ const Wallet = () => {
                 {displayedTransactions.map((tx) => (
                   <div
                     key={tx.id || tx.hash}
-                    className="flex items-center justify-between p-3 rounded-2xl bg-zinc-950/60 border border-zinc-800/60 hover:border-zinc-700 transition-colors"
+                    className={rowClass}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-xs shrink-0 ${
-                        tx.type === 'received' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-zinc-800 text-zinc-300'
-                      }`}>
+                      <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-white/80 shrink-0">
                         {tx.type === 'received' ? <ArrowDownLeft className="w-4 h-4" /> : <ArrowUpRight className="w-4 h-4" />}
                       </div>
                       <div className="min-w-0">
-                        <div className="font-semibold text-white text-xs truncate">
+                        <div className="text-sm font-medium text-white truncate">
                           {tx.type === 'received' ? `Received from ${tx.from}` : `Sent to ${tx.to}`}
                         </div>
-                        <div className="text-[11px] text-zinc-500 font-mono mt-0.5">
+                        <div className="text-xs text-white/40 mt-1">
                           {formatRelativeTime(tx.timestamp)}
                         </div>
                       </div>
                     </div>
-                    <div className="text-right shrink-0 ml-3 font-mono">
-                      <div className={`font-bold text-xs ${
-                        tx.type === 'received' ? 'text-emerald-400' : 'text-zinc-300'
+                    <div className="text-right shrink-0 ml-3">
+                      <div className={`text-sm font-semibold ${
+                        tx.type === 'received' ? 'text-emerald-400' : 'text-white'
                       }`}>
                         {tx.type === 'received' ? '+' : '-'}{tx.amount} POL
                       </div>
@@ -836,10 +856,10 @@ const Wallet = () => {
                           href={getEtherscanLink(tx.hash)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-[10px] text-purple-400 hover:underline flex items-center gap-1 justify-end"
+                          className="text-xs text-white/60 hover:text-white flex items-center gap-1 justify-end mt-0.5"
                         >
-                          <span>Scan</span>
-                          <ExternalLink className="w-2.5 h-2.5" />
+                          <span>View</span>
+                          <ExternalLink className="w-3 h-3" />
                         </a>
                       )}
                     </div>

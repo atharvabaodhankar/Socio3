@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { useWeb3 } from '../context/Web3Context';
 import { useContracts } from '../hooks/useContracts';
-import { uploadToPinata, uploadMetadataToPinata, unpinFile, getIPFSUrl } from '../config/pinata';
+import { uploadImageToIPFS, uploadMetadataToPinata } from '../config/pinata';
 import { savePostSettings } from '../services/postSettingsService';
 import { indexPostForSearch } from '../services/postSearchService';
 import LoadingModal from '../components/LoadingModal';
@@ -63,56 +63,43 @@ const Upload = () => {
     }
   };
 
+  // Increments on every file pick so a slow check for an old file can't
+  // overwrite the result for the file now selected.
+  const selectionIdRef = useRef(0);
+
   const handleFileSelect = async (event) => {
     const file = event.target.files[0];
     if (file) {
+      const selectionId = ++selectionIdRef.current;
       setSelectedFile(file);
       updateValidationStatus('validating');
       setPinataResult(null);
-      
+
       // Create preview URL
       const url = URL.createObjectURL(file);
       setPreviewUrl(url);
 
-      // Start background scanning
+      // Upload in the background; the backend pins it and runs the NSFW check.
       validationPromiseRef.current = (async () => {
         try {
-          console.log('Background: Uploading to IPFS...');
-          const result = await uploadToPinata(file, ''); // Temporary caption
-          
+          const result = await uploadImageToIPFS(file);
+          if (selectionId !== selectionIdRef.current) return; // user picked another file
+
           if (result.success) {
-            setPinataResult(result);
-            console.log('Background: Validating content safety...');
-            const imageUrl = getIPFSUrl(result.imageHash);
-            
-            const jigsawResponse = await fetch('https://api.jigsawstack.com/v1/validate/nsfw', {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'x-api-key': import.meta.env.VITE_JIGSAWSTACK_API_KEY
-              },
-              body: JSON.stringify({ url: imageUrl })
-            });
-
-            const validation = await jigsawResponse.json();
-            console.log('Background: NSFW Result:', validation);
-
-            if (validation.nsfw) {
-              updateValidationStatus('unsafe');
-              setErrorMessage('NSFW content detected. This content violates our community guidelines and cannot be posted.');
-              setShowErrorModal(true);
-              // Cleanup immediately
-              await unpinFile(result.imageHash);
-              await unpinFile(result.ipfsHash);
-            } else {
-              updateValidationStatus('safe');
-              // Fetch AI suggestions in background (Scenario C/D)
-              fetchAiSuggestions(result.imageHash, caption);
-            }
+            setPinataResult({ imageHash: result.imageHash });
+            updateValidationStatus('safe');
+            // Fetch AI suggestions in background (Scenario C/D)
+            fetchAiSuggestions(result.imageHash, caption);
+          } else if (result.nsfw) {
+            updateValidationStatus('unsafe');
+            setErrorMessage('NSFW content detected. This content violates our community guidelines and cannot be posted.');
+            setShowErrorModal(true);
           } else {
+            console.error('Background upload/validation failed:', result.error);
             updateValidationStatus('error');
           }
         } catch (err) {
+          if (selectionId !== selectionIdRef.current) return;
           console.error('Background validation error:', err);
           updateValidationStatus('error');
         }
@@ -151,21 +138,23 @@ const Upload = () => {
     setShowLoadingModal(true);
     
     try {
-      let finalPinataResult = pinataResult;
-      
-      // If for some reason we don't have a result yet (e.g. background task failed but we want to retry here)
-      if (!finalPinataResult) {
-        console.log('Uploading to IPFS...');
-        const result = await uploadToPinata(selectedFile, caption);
-        if (!result.success) throw new Error(result.error);
-        finalPinataResult = result;
-      } else {
-        // We already have the image uploaded, but we need to upload the metadata WITH the caption
-        console.log('Uploading metadata to IPFS...');
-        const metadataResult = await uploadMetadataToPinata(finalPinataResult.imageHash, caption);
-        if (!metadataResult.success) throw new Error(metadataResult.error);
-        finalPinataResult = metadataResult;
+      let imageHash = pinataResult?.imageHash;
+
+      // Background upload didn't finish with a result: upload (and moderate) now.
+      if (!imageHash) {
+        console.log('Uploading image to IPFS...');
+        const image = await uploadImageToIPFS(selectedFile);
+        if (!image.success) {
+          if (image.nsfw) updateValidationStatus('unsafe');
+          throw new Error(image.nsfw ? 'NSFW content detected. This content cannot be posted.' : image.error);
+        }
+        imageHash = image.imageHash;
       }
+
+      // Upload the post metadata WITH the caption
+      console.log('Uploading metadata to IPFS...');
+      const finalPinataResult = await uploadMetadataToPinata(imageHash, caption);
+      if (!finalPinataResult.success) throw new Error(finalPinataResult.error);
 
       // Create post on blockchain
       console.log('Creating post on blockchain...');
@@ -352,9 +341,11 @@ const Upload = () => {
                 )}
                 <button
                   onClick={() => {
+                    selectionIdRef.current++; // ignore the in-flight check for this file
+                    validationPromiseRef.current = null;
                     setSelectedFile(null);
                     setPreviewUrl(null);
-                    setValidationStatus('idle');
+                    updateValidationStatus('idle');
                     setPinataResult(null);
                   }}
                   className="absolute top-4 right-4 bg-black/50 backdrop-blur-sm hover:bg-black/70 text-white rounded-full w-10 h-10 flex items-center justify-center transition-all duration-200"

@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: Spacing.xl,
-    paddingVertical: Spacing.xxl,
+    paddingVertical: Spacing['2xl'],
     backgroundColor: Palette.background,
   },
   iconCircle: {
@@ -153,14 +153,14 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   title: {
-    ...Typography.h2,
+    fontSize: Typography.sizes['2xl'],
     color: Palette.textPrimary,
     fontFamily: FontFamily.headingBold,
     textAlign: 'center',
     marginBottom: Spacing.xs,
   },
   subtitle: {
-    ...Typography.bodyMedium,
+    fontSize: Typography.sizes.sm,
     color: Palette.textSecondary,
     fontFamily: FontFamily.bodyRegular,
     textAlign: 'center',
@@ -176,7 +176,7 @@ const styles = StyleSheet.create({
   featureItem: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: Palette.surface,
+    backgroundColor: Palette.surfaceCard,
     borderWidth: 1,
     borderColor: Palette.borderSubtle,
     borderRadius: Radii.lg,

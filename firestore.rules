@@ -1,31 +1,35 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // ── Sparks In-App Economy Security (Privileged backend operations only) ──
-    // Users can observe their balance via onSnapshot, but NEVER modify it directly
+    // IMPORTANT: Firestore allows a request if ANY matching rule allows it.
+    // There is deliberately NO catch-all `match /{document=**}` that allows
+    // reads, because it would override the denies below. Every collection the
+    // apps use is listed explicitly; anything unlisted is denied by default.
+
+    // ── Sparks economy (written only by the backend Admin SDK) ──
+    // Balances: clients may observe their balance via onSnapshot, never write.
     match /users_sparks/{userId} {
       allow read: if true;
       allow write: if false;
     }
 
-    // Spark ledger transactions are append-only by backend Admin SDK
+    // Ledger: served to clients through the backend API only.
     match /spark_transactions/{txId} {
-      allow read: if true;
-      allow write: if false;
+      allow read, write: if false;
     }
 
-    // Creator withdrawals & UPI references are strictly server-side
+    // Withdrawals hold UPI IDs: backend only.
     match /spark_withdrawals/{withdrawId} {
       allow read, write: if false;
     }
 
-    // Payment gateway intents & verification hashes
+    // Payment intents: backend only.
     match /payment_intents/{txnid} {
       allow read, write: if false;
     }
 
-    // ── Existing Social & Community Collections ──
-    // Retain client read/write access for existing website social interactions
+    // ── Social collections used by the web app ──
+    // Still open: these need per-user rules once clients sign in to Firebase.
     match /likes/{likeId} {
       allow read, write: if true;
     }
@@ -46,8 +50,17 @@ service cloud.firestore {
       }
     }
 
+    match /messageReadStatus/{statusId} {
+      allow read, write: if true;
+    }
+
     match /users/{userId} {
       allow read, write: if true;
+    }
+
+    match /followers/{id} {
+      allow read: if true;
+      allow write: if false;
     }
 
     match /tips/{tipId} {
@@ -92,12 +105,6 @@ service cloud.firestore {
 
     match /postMetadata/{postId} {
       allow read, write: if true;
-    }
-
-    // Fallback: Disallow unlisted collection writes
-    match /{document=**} {
-      allow read: if true;
-      allow write: if false;
     }
   }
 }

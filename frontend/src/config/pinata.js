@@ -1,159 +1,106 @@
 import imageCompression from 'browser-image-compression';
 
-// Pinata configuration for IPFS uploads
-export const PINATA_CONFIG = {
-  apiKey: import.meta.env.VITE_PINATA_API_KEY,
-  apiSecret: import.meta.env.VITE_PINATA_API_SECRET,
-  jwt: import.meta.env.VITE_PINATA_JWT
+import { authHeaders, SERVER_URL } from '../services/authToken';
+
+// Uploads go through the backend (/api/ipfs/upload): it holds the Pinata and
+// JigsawStack keys, checks the user's login, and runs NSFW moderation.
+// The browser never sees those keys.
+
+/**
+ * Upload a File/Blob to IPFS via the backend.
+ * Returns { success: true, ipfsHash } or { success: false, error, nsfw? }.
+ */
+export const uploadFileToIPFS = async (file, filename) => {
+  try {
+    const formData = new FormData();
+    formData.append('file', file, filename || file.name || 'upload.bin');
+
+    const response = await fetch(`${SERVER_URL}/api/ipfs/upload`, {
+      method: 'POST',
+      headers: await authHeaders(),
+      body: formData
+    });
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.ipfsHash) {
+      return {
+        success: false,
+        nsfw: data.code === 'NSFW_DETECTED',
+        error: data.error || `Upload failed (HTTP ${response.status})`
+      };
+    }
+
+    return { success: true, ipfsHash: data.ipfsHash };
+  } catch (error) {
+    console.error('Error uploading to IPFS:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+/** Upload a JSON object to IPFS via the backend. */
+export const uploadJsonToIPFS = async (data, filename = 'metadata.json') => {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  return uploadFileToIPFS(blob, filename);
+};
+
+/** Compress large images before upload (best effort). */
+const compressImage = async (file) => {
+  if (!file.type || !file.type.startsWith('image/') || file.type === 'image/gif') return file;
+  try {
+    console.log(`[Upload] Original size: ${(file.size / 1024 / 1024).toFixed(2)} MB`);
+    const compressed = await imageCompression(file, {
+      maxSizeMB: 1,
+      maxWidthOrHeight: 1920,
+      useWebWorker: true,
+    });
+    console.log(`[Upload] Compressed size: ${(compressed.size / 1024 / 1024).toFixed(2)} MB`);
+    return compressed;
+  } catch (error) {
+    console.warn('Image compression failed, falling back to original file:', error);
+    return file;
+  }
+};
+
+/**
+ * Upload a post image (compressed, NSFW-checked by the backend).
+ * Returns { success: true, imageHash } or { success: false, error, nsfw? }.
+ */
+export const uploadImageToIPFS = async (file) => {
+  const toUpload = await compressImage(file);
+  const result = await uploadFileToIPFS(toUpload, file.name || 'image');
+  return result.success ? { success: true, imageHash: result.ipfsHash } : result;
 };
 
 export const uploadMetadataToPinata = async (imageHash, caption = '') => {
-  try {
-    const postMetadata = {
-      name: `Socio3 Post - ${Date.now()}`,
-      description: caption,
-      image: `ipfs://${imageHash}`,
-      imageUrl: getIPFSUrl(imageHash),
-      caption: caption,
-      timestamp: Date.now(),
-      app: 'socio3'
-    };
+  const postMetadata = {
+    name: `Socio3 Post - ${Date.now()}`,
+    description: caption,
+    image: `ipfs://${imageHash}`,
+    imageUrl: getIPFSUrl(imageHash),
+    caption: caption,
+    timestamp: Date.now(),
+    app: 'socio3'
+  };
 
-    const metadataBlob = new Blob([JSON.stringify(postMetadata, null, 2)], {
-      type: 'application/json'
-    });
-
-    const metadataFormData = new FormData();
-    metadataFormData.append('file', metadataBlob, 'metadata.json');
-
-    const metadataMetadata = JSON.stringify({
-      name: `socio3-metadata-${Date.now()}`,
-      keyvalues: {
-        app: 'socio3',
-        type: 'metadata',
-        timestamp: Date.now().toString()
-      }
-    });
-    metadataFormData.append('pinataMetadata', metadataMetadata);
-
-    const options = JSON.stringify({
-      cidVersion: 0,
-    });
-    metadataFormData.append('pinataOptions', options);
-
-    const metadataResponse = await fetch('https://api.pinata.cloud/pinning/pinFileToIPFS', {
-      method: 'POST',
-      headers: {
-        'pinata_api_key': PINATA_CONFIG.apiKey,
-        'pinata_secret_api_key': PINATA_CONFIG.apiSecret
-      },
-      body: metadataFormData
-    });
-
-    if (!metadataResponse.ok) {
-      throw new Error(`HTTP error! status: ${metadataResponse.status}`);
-    }
-
-    const metadataResult = await metadataResponse.json();
-    return {
-      success: true,
-      ipfsHash: metadataResult.IpfsHash,
-      imageHash: imageHash,
-      metadata: postMetadata
-    };
-  } catch (error) {
-    console.error('Error uploading metadata to Pinata:', error);
-    return {
-      success: false,
-      error: error.message
-    };
+  const result = await uploadJsonToIPFS(postMetadata, 'metadata.json');
+  if (!result.success) {
+    console.error('Error uploading metadata to IPFS:', result.error);
+    return { success: false, error: result.error };
   }
+
+  return {
+    success: true,
+    ipfsHash: result.ipfsHash,
+    imageHash,
+    metadata: postMetadata
+  };
 };
 
+/** Upload an image and its post metadata. Returns the metadata hash as ipfsHash. */
 export const uploadToPinata = async (file, caption = '') => {
-  try {
-    let fileToUpload = file;
-
-    // Compress image if applicable
-    if (file.type && file.type.startsWith('image/')) {
-      const options = {
-        maxSizeMB: 1, // Max file size in MB
-        maxWidthOrHeight: 1920,
-        useWebWorker: true,
-      };
-      try {
-        console.log(`[Upload] Original size: ${(file.size / 1024 / 1024).toFixed(2)} MB`);
-        fileToUpload = await imageCompression(file, options);
-        console.log(`[Upload] Compressed size: ${(fileToUpload.size / 1024 / 1024).toFixed(2)} MB`);
-      } catch (error) {
-        console.warn('Image compression failed, falling back to original file:', error);
-      }
-    }
-
-    // First upload the image file
-    const imageFormData = new FormData();
-    imageFormData.append('file', fileToUpload);
-
-    const imageMetadata = JSON.stringify({
-      name: `socio3-image-${Date.now()}`,
-      keyvalues: {
-        app: 'socio3',
-        type: 'image',
-        timestamp: Date.now().toString()
-      }
-    });
-    imageFormData.append('pinataMetadata', imageMetadata);
-
-    const options = JSON.stringify({
-      cidVersion: 0,
-    });
-    imageFormData.append('pinataOptions', options);
-
-    const imageResponse = await fetch('https://api.pinata.cloud/pinning/pinFileToIPFS', {
-      method: 'POST',
-      headers: {
-        'pinata_api_key': PINATA_CONFIG.apiKey,
-        'pinata_secret_api_key': PINATA_CONFIG.apiSecret
-      },
-      body: imageFormData
-    });
-
-    if (!imageResponse.ok) {
-      throw new Error(`HTTP error! status: ${imageResponse.status}`);
-    }
-
-    const imageResult = await imageResponse.json();
-    
-    // Upload metadata JSON
-    return await uploadMetadataToPinata(imageResult.IpfsHash, caption);
-  } catch (error) {
-    console.error('Error uploading to Pinata:', error);
-    return {
-      success: false,
-      error: error.message
-    };
-  }
-};
-
-export const unpinFile = async (hash) => {
-  try {
-    const response = await fetch(`https://api.pinata.cloud/pinning/unpin/${hash}`, {
-      method: 'DELETE',
-      headers: {
-        'pinata_api_key': PINATA_CONFIG.apiKey,
-        'pinata_secret_api_key': PINATA_CONFIG.apiSecret
-      }
-    });
-
-    if (!response.ok) {
-      throw new Error(`Failed to unpin file: ${response.status}`);
-    }
-    
-    return true;
-  } catch (error) {
-    console.error('Error unpinning file:', error);
-    return false;
-  }
+  const image = await uploadImageToIPFS(file);
+  if (!image.success) return image;
+  return uploadMetadataToPinata(image.imageHash, caption);
 };
 
 // Function to fetch metadata from IPFS

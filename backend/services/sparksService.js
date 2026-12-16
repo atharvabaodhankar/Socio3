@@ -4,6 +4,12 @@
 import { db, FieldValue } from './firebaseAdmin.js';
 import { executePayuPayout } from './payuPayouts.js';
 
+/** "rahul.k@okaxis" -> "ra***@okaxis": ledger entries never store a full UPI ID. */
+const maskUpi = (upi) => {
+  const [name = '', handle = ''] = String(upi).split('@');
+  return `${name.slice(0, 2)}***@${handle}`;
+};
+
 /**
  * Get user Sparks profile
  */
@@ -104,6 +110,113 @@ export const creditSparks = async ({
     });
 
     return { success: true, newBalance };
+  });
+};
+
+/**
+ * Settle a PayU payment intent in ONE Firestore transaction.
+ *
+ * Called by the browser callback, the server-to-server webhook and the
+ * reconciliation job. Whichever arrives first credits the Sparks; the others
+ * see status 'credited' and do nothing, so a payment is credited exactly once.
+ *
+ * The Sparks credited and the amount expected always come from the
+ * server-side intent created at /api/payu/initiate, never from the request.
+ *
+ * @param {object} p
+ * @param {string} p.txnid
+ * @param {'success'|'failure'} p.outcome   verified outcome from PayU
+ * @param {number} [p.paidAmount]           amount PayU reports (required for success)
+ * @param {string} p.via                    'callback' | 'webhook' | 'reconcile'
+ * @param {string} [p.errorMessage]
+ * @returns {Promise<{result: string, intent?: object, newBalance?: number}>}
+ *   result is one of: unknown_intent, credited, already_credited,
+ *   amount_mismatch, failed, ignored
+ */
+export const settlePaymentIntent = async ({ txnid, outcome, paidAmount, via, errorMessage = '' }) => {
+  if (!txnid) throw new Error('Missing txnid');
+  const intentRef = db.collection('payment_intents').doc(txnid);
+  const txRef = db.collection('spark_transactions').doc(txnid);
+
+  return await db.runTransaction(async (transaction) => {
+    const intentDoc = await transaction.get(intentRef);
+    if (!intentDoc.exists) {
+      return { result: 'unknown_intent' };
+    }
+
+    const intent = intentDoc.data();
+    if (intent.status === 'credited') {
+      return { result: 'already_credited', intent };
+    }
+
+    const userRef = db.collection('users_sparks').doc(intent.userAddress);
+    const [existingTx, userDoc] = await Promise.all([
+      transaction.get(txRef),
+      transaction.get(userRef)
+    ]);
+    const now = String(Date.now());
+
+    if (outcome !== 'success') {
+      // Never downgrade a settled intent; only an open one can be marked failed.
+      if (intent.status !== 'initiated') {
+        return { result: 'ignored', intent };
+      }
+      transaction.update(intentRef, {
+        status: 'failed',
+        failedAt: now,
+        failedVia: via,
+        error: String(errorMessage || 'Payment failed or cancelled').slice(0, 300)
+      });
+      return { result: 'failed', intent };
+    }
+
+    // Ledger entry already exists (credited by an older code path): just close the intent.
+    if (existingTx.exists) {
+      transaction.update(intentRef, { status: 'credited', creditedAt: now, creditedVia: via });
+      return {
+        result: 'already_credited',
+        intent,
+        newBalance: userDoc.exists ? Number(userDoc.data().balance || 0) : 0
+      };
+    }
+
+    const expected = Number(intent.inrAmount);
+    const paid = Number(paidAmount);
+    if (!Number.isFinite(paid) || Math.abs(paid - expected) > 0.01) {
+      transaction.update(intentRef, {
+        status: 'amount_mismatch',
+        failedAt: now,
+        failedVia: via,
+        paidAmount: Number.isFinite(paid) ? paid : null
+      });
+      return { result: 'amount_mismatch', intent };
+    }
+
+    const sparks = parseInt(intent.sparksCount, 10);
+    const currentBalance = userDoc.exists ? Number(userDoc.data().balance || 0) : 0;
+    const newBalance = currentBalance + sparks;
+
+    transaction.set(userRef, {
+      address: intent.userAddress,
+      balance: newBalance,
+      lastUpdated: now
+    }, { merge: true });
+
+    transaction.set(txRef, {
+      txnid,
+      userAddress: intent.userAddress,
+      type: 'payu_upi',
+      packId: intent.packId || null,
+      sparksAmount: sparks,
+      inrAmount: expected,
+      description: `Purchased ${sparks} Sparks via PayU UPI`,
+      timestamp: now,
+      status: 'success'
+    });
+
+    transaction.update(intentRef, { status: 'credited', creditedAt: now, creditedVia: via });
+
+    return { result: 'credited', intent, newBalance };
   });
 };
 
@@ -335,14 +448,50 @@ export const requestWithdrawalToUpi = async ({
       userName
     });
   } catch (payoutErr) {
-    payoutResult = { success: false, error: payoutErr.message };
+    // Unexpected error: we can't tell whether anything was sent, so don't refund.
+    payoutResult = { success: false, definitive: false, error: payoutErr.message };
   }
 
-  // Step 3: Handle outcome — Refund if failed!
+  // Step 3a: Outcome unknown (timeout / PayU 5xx): money may have moved.
+  // Keep the Sparks deducted and flag for review instead of refunding,
+  // otherwise the creator could get paid AND refunded.
+  if (!payoutResult.success && payoutResult.definitive === false) {
+    console.error(`[SparksService] Payout outcome unknown for ${withdrawId}; holding for review.`);
+    await db.runTransaction(async (transaction) => {
+      transaction.update(withdrawRef, {
+        status: 'pending_review',
+        error: payoutResult.error || 'Payout outcome unknown',
+        updatedAt: String(Date.now())
+      });
+      transaction.set(txRef, {
+        txnid: withdrawId,
+        userAddress: cleanAddr,
+        type: 'withdrawal',
+        sparksAmount: -amountToWithdraw,
+        inrAmount: parseFloat(inrPayout),
+        description: `UPI payout of ₹${inrPayout} to ${maskUpi(cleanUpi)} is being confirmed`,
+        timestamp: String(Date.now()),
+        status: 'processing',
+        utr: null
+      });
+    });
+
+    return {
+      success: true,
+      withdrawId,
+      remainingBalance: deductionResult.remainingBalance,
+      inrAmount: inrPayout,
+      upiId: cleanUpi,
+      status: 'processing',
+      utr: null,
+      message: 'Your payout is being confirmed with the bank. This can take a few hours.'
+    };
+  }
+
+  // Step 3b: Definitive failure: nothing was sent, refund atomically.
   if (!payoutResult.success) {
     console.error(`[SparksService] Payout failed for ${withdrawId}. Refunding ${amountToWithdraw} Sparks...`);
 
-    // Atomic refund
     await db.runTransaction(async (transaction) => {
       const userDoc = await transaction.get(userRef);
       const restoredBal = (userDoc.exists ? Number(userDoc.data().balance || 0) : 0) + amountToWithdraw;
@@ -373,8 +522,9 @@ export const requestWithdrawalToUpi = async ({
     throw new Error(`Payout failed: ${payoutResult.error || 'Payment gateway disbursal failed'}. Your Sparks have been refunded.`);
   }
 
-  // Step 4: Finalize successful withdrawal
-  const finalStatus = payoutResult.status || 'completed';
+  // Step 4: PayU accepted the payout. 'completed' only when PayU confirmed it
+  // with a bank reference; otherwise 'processing' until confirmed.
+  const finalStatus = payoutResult.status === 'completed' ? 'completed' : 'processing';
   const utr = payoutResult.utr || null;
 
   await db.runTransaction(async (transaction) => {
@@ -382,7 +532,7 @@ export const requestWithdrawalToUpi = async ({
       status: finalStatus,
       utr,
       payoutId: payoutResult.payoutId || null,
-      completedAt: String(Date.now())
+      ...(finalStatus === 'completed' ? { completedAt: String(Date.now()) } : { acceptedAt: String(Date.now()) })
     });
 
     transaction.set(txRef, {
@@ -391,11 +541,10 @@ export const requestWithdrawalToUpi = async ({
       type: 'withdrawal',
       sparksAmount: -amountToWithdraw,
       inrAmount: parseFloat(inrPayout),
-      description: `Instant UPI Payout of ₹${inrPayout} to ${cleanUpi}`,
+      description: `UPI Payout of ₹${inrPayout} to ${maskUpi(cleanUpi)}`,
       timestamp: String(Date.now()),
       status: finalStatus,
-      utr,
-      upiId: cleanUpi
+      utr
     });
   });
 
