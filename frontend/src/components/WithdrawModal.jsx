@@ -102,8 +102,15 @@ const WithdrawModal = ({
           </div>
 
           <p className="text-lg text-white mb-6 leading-relaxed font-medium">
-            {formatInr(successData.inrAmount)} sent to your bank account
+            {successData.status === 'completed'
+              ? `${formatInr(successData.inrAmount)} sent to your bank account`
+              : `${formatInr(successData.inrAmount)} payout is processing`}
           </p>
+          {successData.status !== 'completed' && (
+            <p className="text-sm text-white/60 -mt-4 mb-6">
+              {successData.message || 'Your bank will confirm the transfer shortly. You can track it in your wallet history.'}
+            </p>
+          )}
 
           {/* Receipt */}
           <div className="w-full bg-white/5 border border-white/10 rounded-xl p-4 text-left mb-6">

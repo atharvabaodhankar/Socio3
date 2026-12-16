@@ -203,46 +203,16 @@ const EditProfileModal = ({ isOpen, onClose, onProfileUpdate }) => {
   };
 
   const uploadImage = async (file) => {
-    try {
-      // Upload image directly to IPFS (not using post upload function)
-      const formData = new FormData();
-      formData.append('file', file);
-
-      const metadata = JSON.stringify({
-        name: `socio3-profile-image-${Date.now()}`,
-        keyvalues: {
-          app: 'socio3',
-          type: 'profile-image',
-          timestamp: Date.now().toString()
-        }
-      });
-      formData.append('pinataMetadata', metadata);
-
-      const options = JSON.stringify({
-        cidVersion: 0,
-      });
-      formData.append('pinataOptions', options);
-
-      const { PINATA_CONFIG } = await import('../config/pinata');
-      const response = await fetch('https://api.pinata.cloud/pinning/pinFileToIPFS', {
-        method: 'POST',
-        headers: {
-          'pinata_api_key': PINATA_CONFIG.apiKey,
-          'pinata_secret_api_key': PINATA_CONFIG.apiSecret
-        },
-        body: formData
-      });
-
-      if (!response.ok) {
-        throw new Error(`Image upload failed: ${response.status}`);
-      }
-
-      const result = await response.json();
-      return result.IpfsHash;
-    } catch (error) {
-      console.error('Error uploading image:', error);
-      throw error;
+    // Goes through the backend: login check + NSFW moderation, no keys in the browser.
+    const { uploadFileToIPFS } = await import('../config/pinata');
+    const result = await uploadFileToIPFS(file, file.name || 'profile-image');
+    if (!result.success) {
+      console.error('Error uploading image:', result.error);
+      throw new Error(result.nsfw
+        ? 'This image was flagged as inappropriate and cannot be used.'
+        : `Image upload failed: ${result.error}`);
     }
+    return result.ipfsHash;
   };
 
   const handleSave = async () => {

@@ -20,6 +20,7 @@ import {
   ArrowRight,
   TrendingUp,
   Receipt,
+  Clock,
   Layers
 } from "lucide-react";
 import { 
@@ -122,6 +123,14 @@ const Wallet = () => {
         type: 'error',
         title: 'Payment Failed',
         message: msg ? decodeURIComponent(msg) : 'PayU payment was declined or cancelled.',
+        txnid
+      });
+      window.history.replaceState({}, '', '/wallet');
+    } else if (paymentStatus === 'pending') {
+      setPaymentFeedback({
+        type: 'pending',
+        title: 'Confirming Payment',
+        message: msg ? decodeURIComponent(msg) : 'We are confirming your payment with PayU. Your Sparks will appear here once it clears.',
         txnid
       });
       window.history.replaceState({}, '', '/wallet');
@@ -359,8 +368,8 @@ const Wallet = () => {
     if (status === 'failed' || status === 'rejected') {
       return { label: 'Failed', className: 'text-red-400 bg-red-500/10' };
     }
-    if (status === 'pending') {
-      return { label: 'Pending', className: 'text-white/60 bg-white/10' };
+    if (status === 'pending' || status === 'processing' || status === 'pending_review') {
+      return { label: 'Processing', className: 'text-white/60 bg-white/10' };
     }
     return { label: status, className: 'text-white/60 bg-white/10' };
   };
@@ -390,11 +399,15 @@ const Wallet = () => {
         <div className={`p-4 rounded-2xl border mb-6 flex items-start justify-between gap-3 ${
           paymentFeedback.type === 'success'
             ? 'bg-emerald-500/10 border-emerald-500/20'
+            : paymentFeedback.type === 'pending'
+            ? 'bg-white/5 border-white/10'
             : 'bg-red-500/10 border-red-500/20'
         }`}>
           <div className="flex items-start gap-3">
             {paymentFeedback.type === 'success' ? (
               <Check className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+            ) : paymentFeedback.type === 'pending' ? (
+              <Clock className="w-5 h-5 text-white/60 shrink-0 mt-0.5" />
             ) : (
               <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
             )}

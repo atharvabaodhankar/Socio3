@@ -1,9 +1,109 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // TEMPORARY: Open rules for local testing
-    // TODO: Implement proper authentication integration before production
-    match /{document=**} {
+    // IMPORTANT: Firestore allows a request if ANY matching rule allows it.
+    // There is deliberately NO catch-all `match /{document=**}` that allows
+    // reads, because it would override the denies below. Every collection the
+    // apps use is listed explicitly; anything unlisted is denied by default.
+
+    // ── Sparks economy (written only by the backend Admin SDK) ──
+    // Balances: clients may observe their balance via onSnapshot, never write.
+    match /users_sparks/{userId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Ledger: served to clients through the backend API only.
+    match /spark_transactions/{txId} {
+      allow read, write: if false;
+    }
+
+    // Withdrawals hold UPI IDs: backend only.
+    match /spark_withdrawals/{withdrawId} {
+      allow read, write: if false;
+    }
+
+    // Payment intents: backend only.
+    match /payment_intents/{txnid} {
+      allow read, write: if false;
+    }
+
+    // ── Social collections used by the web app ──
+    // Still open: these need per-user rules once clients sign in to Firebase.
+    match /likes/{likeId} {
+      allow read, write: if true;
+    }
+
+    match /comments/{commentId} {
+      allow read, write: if true;
+    }
+
+    match /postStats/{postId} {
+      allow read, write: if true;
+    }
+
+    match /chats/{chatId} {
+      allow read, write: if true;
+
+      match /messages/{messageId} {
+        allow read, write: if true;
+      }
+    }
+
+    match /messageReadStatus/{statusId} {
+      allow read, write: if true;
+    }
+
+    match /users/{userId} {
+      allow read, write: if true;
+    }
+
+    match /followers/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /tips/{tipId} {
+      allow read, write: if true;
+    }
+
+    match /welcomeGifts/{giftId} {
+      allow read, write: if true;
+    }
+
+    match /savedPosts/{id} {
+      allow read, write: if true;
+    }
+
+    match /likedPosts/{id} {
+      allow read, write: if true;
+    }
+
+    match /notifications/{id} {
+      allow read, write: if true;
+    }
+
+    match /reports/{id} {
+      allow read, write: if true;
+    }
+
+    match /removals/{id} {
+      allow read, write: if true;
+    }
+
+    match /postSettings/{id} {
+      allow read, write: if true;
+    }
+
+    match /userInterests/{userId} {
+      allow read, write: if true;
+    }
+
+    match /posts/{postId} {
+      allow read, write: if true;
+    }
+
+    match /postMetadata/{postId} {
       allow read, write: if true;
     }
   }

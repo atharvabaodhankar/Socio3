@@ -1,8 +1,8 @@
+// backend/services/firestore.js
+// Firestore integration using Firebase Admin SDK
 
+import { db } from './firebaseAdmin.js';
 import { cacheSet } from './redis.js';
-
-const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || 'socio3-3c5a3';
-const FIRESTORE_BASE_URL = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents`;
 
 /**
  * Fetch all post statistics (comment counts, share counts) from Firestore.
@@ -10,29 +10,17 @@ const FIRESTORE_BASE_URL = `https://firestore.googleapis.com/v1/projects/${FIREB
  */
 export const getAllPostStats = async () => {
   try {
-    const url = `${FIRESTORE_BASE_URL}/postStats?pageSize=300`;
-    const res = await fetch(url);
-    if (!res.ok) {
-      throw new Error(`Firestore REST error: ${res.status}`);
-    }
-
-    const json = await res.json();
+    const snapshot = await db.collection('postStats').limit(300).get();
     const statsMap = new Map();
 
-    if (json.documents) {
-      json.documents.forEach((doc) => {
-        // Extract postId from name: "projects/socio3-3c5a3/databases/(default)/documents/postStats/1"
-        const parts = doc.name.split('/');
-        const postId = parts[parts.length - 1];
+    snapshot.forEach((doc) => {
+      const data = doc.data() || {};
+      const commentCount = parseInt(data.commentCount || 0, 10);
+      const likeCount = parseInt(data.likeCount || 0, 10);
+      const shareCount = parseInt(data.shareCount || 0, 10);
 
-        const fields = doc.fields || {};
-        const commentCount = fields.commentCount ? parseInt(fields.commentCount.integerValue || '0', 10) : 0;
-        const likeCount = fields.likeCount ? parseInt(fields.likeCount.integerValue || '0', 10) : 0;
-        const shareCount = fields.shareCount ? parseInt(fields.shareCount.integerValue || '0', 10) : 0;
-
-        statsMap.set(postId, { commentCount, likeCount, shareCount });
-      });
-    }
+      statsMap.set(doc.id, { commentCount, likeCount, shareCount });
+    });
 
     return statsMap;
   } catch (error) {
@@ -46,25 +34,18 @@ export const getAllPostStats = async () => {
  * Returns an object of tag -> score.
  */
 export const getUserInterests = async (userAddress) => {
+  if (!userAddress) return {};
   try {
-    const url = `${FIRESTORE_BASE_URL}/userInterests/${userAddress.toLowerCase()}`;
-    const res = await fetch(url);
-    if (res.status === 404) {
-      return {}; // User interest profile doesn't exist yet
-    }
-    if (!res.ok) {
-      throw new Error(`Firestore REST error: ${res.status}`);
+    const doc = await db.collection('userInterests').doc(userAddress.toLowerCase()).get();
+    if (!doc.exists) {
+      return {};
     }
 
-    const json = await res.json();
-    const fields = json.fields || {};
+    const data = doc.data() || {};
     const interests = {};
 
-    Object.keys(fields).forEach((key) => {
-      const val = fields[key];
-      // Firestore fields can have doubleValue or integerValue
-      const score = val.doubleValue || val.integerValue || '0';
-      interests[key] = parseFloat(score);
+    Object.keys(data).forEach((key) => {
+      interests[key] = parseFloat(data[key] || 0);
     });
 
     return interests;
@@ -78,24 +59,14 @@ export const getUserInterests = async (userAddress) => {
  * Save user interest profile back to Firestore.
  */
 export const saveUserInterests = async (userAddress, interests) => {
+  if (!userAddress) return false;
   try {
-    const url = `${FIRESTORE_BASE_URL}/userInterests/${userAddress.toLowerCase()}`;
-    
-    // Construct Firestore fields payload
-    const fields = {};
-    Object.keys(interests).forEach((key) => {
-      fields[key] = { doubleValue: interests[key] };
+    const cleanInterests = {};
+    Object.keys(interests || {}).forEach((key) => {
+      cleanInterests[key] = parseFloat(interests[key] || 0);
     });
 
-    const res = await fetch(url, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fields })
-    });
-
-    if (!res.ok) {
-      throw new Error(`Firestore PATCH error: ${res.status}`);
-    }
+    await db.collection('userInterests').doc(userAddress.toLowerCase()).set(cleanInterests, { merge: true });
     return true;
   } catch (error) {
     console.error(`[Firestore Service] Failed to save interests for ${userAddress}:`, error.message);
@@ -107,40 +78,20 @@ export const saveUserInterests = async (userAddress, interests) => {
  * Save AI post metadata to Firestore.
  */
 export const savePostMetadata = async (postId, metadata) => {
+  if (!postId) return false;
   try {
-    const url = `${FIRESTORE_BASE_URL}/postMetadata/${postId}`;
-    const fields = {
-      topics: {
-        arrayValue: {
-          values: (metadata.topics || []).map(t => ({ stringValue: t }))
-        }
-      },
-      hashtags: {
-        arrayValue: {
-          values: (metadata.hashtags || []).map(h => ({ stringValue: h }))
-        }
-      },
-      altText: { stringValue: metadata.altText || '' },
-      safe: { booleanValue: metadata.safe !== false },
+    const payload = {
+      topics: metadata.topics || [],
+      hashtags: metadata.hashtags || [],
+      altText: metadata.altText || '',
+      safe: metadata.safe !== false,
       aiGenerated: {
-        mapValue: {
-          fields: {
-            hashtags: { booleanValue: !!metadata.aiGenerated?.hashtags },
-            description: { booleanValue: !!metadata.aiGenerated?.description }
-          }
-        }
+        hashtags: Boolean(metadata.aiGenerated?.hashtags),
+        description: Boolean(metadata.aiGenerated?.description)
       }
     };
 
-    const res = await fetch(url, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fields })
-    });
-
-    if (!res.ok) {
-      throw new Error(`Firestore savePostMetadata error: ${res.status}`);
-    }
+    await db.collection('postMetadata').doc(String(postId)).set(payload, { merge: true });
 
     // Cache in Redis for fast feed ranking matches (7 days TTL)
     await cacheSet(`metadata:${postId}`, metadata, 60 * 60 * 24 * 7);
@@ -156,25 +107,20 @@ export const savePostMetadata = async (postId, metadata) => {
  * Fetch AI post metadata from Firestore.
  */
 export const getPostMetadata = async (postId) => {
+  if (!postId) return null;
   try {
-    const url = `${FIRESTORE_BASE_URL}/postMetadata/${postId}`;
-    const res = await fetch(url);
-    if (res.status === 404) {
+    const doc = await db.collection('postMetadata').doc(String(postId)).get();
+    if (!doc.exists) {
       return null;
     }
-    if (!res.ok) {
-      throw new Error(`Firestore getPostMetadata error: ${res.status}`);
-    }
 
-    const json = await res.json();
-    const fields = json.fields || {};
-    
-    const topics = fields.topics?.arrayValue?.values?.map(v => v.stringValue) || [];
-    const hashtags = fields.hashtags?.arrayValue?.values?.map(v => v.stringValue) || [];
-    const altText = fields.altText?.stringValue || '';
-    const safe = fields.safe?.booleanValue !== false;
-    
-    return { topics, hashtags, altText, safe };
+    const data = doc.data() || {};
+    return {
+      topics: data.topics || [],
+      hashtags: data.hashtags || [],
+      altText: data.altText || '',
+      safe: data.safe !== false
+    };
   } catch (err) {
     console.error(`[Firestore Service] getPostMetadata failed for ${postId}:`, err.message);
     return null;
@@ -184,15 +130,14 @@ export const getPostMetadata = async (postId) => {
 /**
  * Index a post in Firestore from the backend search index.
  */
-export const updatePostSearchIndex = async (postId, caption, hashtags, authorAddress, topics = []) => {
+export const updatePostSearchIndex = async (postId, caption, hashtags = [], authorAddress = '', topics = []) => {
+  if (!postId) return false;
   try {
-    const url = `${FIRESTORE_BASE_URL}/posts/${postId}`;
-    
     const terms = new Set();
     if (authorAddress) {
       terms.add(authorAddress.toLowerCase().trim());
     }
-    hashtags.forEach(tag => {
+    hashtags.forEach((tag) => {
       const cleanTag = tag.toLowerCase().trim();
       if (cleanTag) {
         terms.add(cleanTag);
@@ -201,7 +146,7 @@ export const updatePostSearchIndex = async (postId, caption, hashtags, authorAdd
         }
       }
     });
-    topics.forEach(topic => {
+    topics.forEach((topic) => {
       const cleanTopic = topic.toLowerCase().trim();
       if (cleanTopic) {
         terms.add(cleanTopic);
@@ -210,7 +155,7 @@ export const updatePostSearchIndex = async (postId, caption, hashtags, authorAdd
 
     if (caption) {
       const words = caption.toLowerCase().split(/\s+/);
-      words.forEach(word => {
+      words.forEach((word) => {
         const cleanWord = word.replace(/[^\w]/g, '').trim();
         if (cleanWord.length >= 2) {
           for (let i = 2; i <= cleanWord.length; i++) {
@@ -220,34 +165,16 @@ export const updatePostSearchIndex = async (postId, caption, hashtags, authorAdd
       });
     }
 
-    const searchTermsArray = Array.from(terms);
-
-    const fields = {
-      postId: { stringValue: String(postId) },
-      caption: { stringValue: caption || '' },
-      hashtags: {
-        arrayValue: {
-          values: hashtags.map(h => ({ stringValue: h.toLowerCase().trim() }))
-        }
-      },
-      author: { stringValue: authorAddress.toLowerCase().trim() },
-      timestamp: { integerValue: String(Date.now()) },
-      searchTerms: {
-        arrayValue: {
-          values: searchTermsArray.map(t => ({ stringValue: t }))
-        }
-      }
+    const payload = {
+      postId: String(postId),
+      caption: caption || '',
+      hashtags: hashtags.map((h) => h.toLowerCase().trim()),
+      author: authorAddress.toLowerCase().trim(),
+      timestamp: Date.now(),
+      searchTerms: Array.from(terms)
     };
 
-    const res = await fetch(url, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fields })
-    });
-
-    if (!res.ok) {
-      throw new Error(`Firestore updatePostSearchIndex error: ${res.status}`);
-    }
+    await db.collection('posts').doc(String(postId)).set(payload, { merge: true });
     return true;
   } catch (err) {
     console.error('[Firestore Service] updatePostSearchIndex failed:', err.message);
