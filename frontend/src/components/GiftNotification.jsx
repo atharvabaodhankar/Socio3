@@ -23,17 +23,17 @@ const GiftNotification = ({ show, onClose, giftData }) => {
           transition={{ duration: 0.2 }}
           className="fixed top-4 right-4 z-50 max-w-sm w-full p-2"
         >
-          <div className="bg-zinc-950/95 backdrop-blur-xl border border-emerald-500/30 rounded-2xl p-4 shadow-2xl">
+          <div className="bg-black/95 backdrop-blur-xl border border-white/10 rounded-2xl p-4 shadow-2xl">
             <div className="flex items-start gap-3">
-              <div className="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
                 <Sparkles className="w-4 h-4" />
               </div>
               
               <div className="flex-1 min-w-0">
-                <h3 className="text-xs font-bold text-white tracking-tight">
+                <h3 className="text-sm font-semibold text-white">
                   Welcome POL Received
                 </h3>
-                <p className="text-xs text-zinc-400 mt-0.5">
+                <p className="text-sm text-white/60 mt-0.5">
                   {giftData?.amount || '0.005'} POL has been credited to your Smart Account
                 </p>
                 
@@ -42,7 +42,7 @@ const GiftNotification = ({ show, onClose, giftData }) => {
                     href={giftData.explorerUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[11px] text-emerald-400 hover:underline flex items-center gap-1 mt-1 font-mono"
+                    className="text-xs text-white/60 hover:text-white flex items-center gap-1 mt-1.5"
                   >
                     <span>View Transaction</span>
                     <ExternalLink className="w-3 h-3" />
@@ -52,9 +52,10 @@ const GiftNotification = ({ show, onClose, giftData }) => {
               
               <button
                 onClick={onClose}
-                className="text-zinc-400 hover:text-white p-1 rounded-lg hover:bg-zinc-800 transition-colors shrink-0"
+                className="text-white/60 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors shrink-0"
+                aria-label="Dismiss"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
           </div>

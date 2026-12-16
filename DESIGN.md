@@ -142,15 +142,26 @@ Functions:
 
 ## 💡 7. Color Palette & Design Language
 
-| Element    | Color                                | Description                           |
-| ---------- | ------------------------------------ | ------------------------------------- |
-| Primary    | `#4F46E5`                            | Web3 violet-blue accent               |
-| Background | `#0F172A` (dark) / `#F9FAFB` (light) | Clean contrast                        |
-| Accent     | `#F472B6`                            | Interactive highlights (like, follow) |
-| Success    | `#10B981`                            | Confirmation/tips                     |
-| Error      | `#EF4444`                            | Warnings or errors                    |
+The app is black and white. Depth comes from white at different opacities, not from accent colors.
 
-Font: **Inter / Poppins**
+| Element          | Tailwind classes                                         | Use                                      |
+| ---------------- | -------------------------------------------------------- | ---------------------------------------- |
+| Background       | `bg-black`                                               | Pages                                    |
+| Surface          | `bg-white/5` + `border-white/10`                         | Cards, list rows, inputs                 |
+| Selected         | `bg-white/10`–`bg-white/20` + `border-white/30`          | Selected chips, active tabs              |
+| Text             | `text-white` / `text-white/60` / `text-white/40`         | Primary / secondary / hints              |
+| Primary button   | `bg-white text-black hover:bg-white/90`                  | The one main action in a view            |
+| Secondary button | `bg-white/10 border border-white/20 text-white`          | Other actions                            |
+| Success          | `emerald-400` / `emerald-500`                            | Confirmations, incoming amounts          |
+| Error            | `red-400` / `red-500`                                    | Errors                                   |
+
+Sparks has no accent color of its own. Use the shared pieces:
+
+* `components/Modal.jsx` for every modal (frame, Esc and outside-click close, stacking).
+* `SparksIcon` / `SparksAmount` from `components/SparksAmount.jsx` for the bolt icon and Sparks amounts.
+* `formatInr` / `sparksToInr` from `utils/sparks.js` for rupee values (100 Sparks = ₹50).
+
+Font: **Inter** (body), **Sora** (modal titles and display headings)
 Icons: **Lucide React**
 Animations: **Framer Motion (fade-in, pop, hover effects)**
 

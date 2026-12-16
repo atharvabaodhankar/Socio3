@@ -1,17 +1,14 @@
 import React, { useState, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { 
-  QrCode, 
   Copy, 
   Check, 
   Share2, 
-  X, 
-  Zap, 
-  ShieldCheck,
-  User,
   Download
 } from 'lucide-react';
+import Modal from './Modal';
+import { SparksIcon } from './SparksAmount';
+import { formatInr, sparksToInr } from '../utils/sparks';
 
 const PRESET_SPARKS = [0, 25, 50, 100, 250, 500];
 
@@ -74,7 +71,7 @@ const UpiQrModal = ({
     img.onload = () => {
       canvas.width = 400;
       canvas.height = 400;
-      ctx.fillStyle = '#f4f4f5';
+      ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, 400, 400);
       ctx.drawImage(img, 20, 20, 360, 360);
       const a = document.createElement('a');
@@ -85,160 +82,132 @@ const UpiQrModal = ({
     img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgData)));
   };
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-      <div 
-        className="relative w-full max-w-sm bg-zinc-950 border border-zinc-800 rounded-3xl p-6 shadow-2xl overflow-hidden text-center"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-zinc-800 mb-4">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
-              <QrCode className="w-4 h-4" />
-            </div>
-            <span className="text-xs font-bold text-white tracking-wide">
-              Socio3 Creator Pay QR
-            </span>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+  const chipClass = (selected) => `py-2 rounded-xl border text-sm font-medium transition-all cursor-pointer ${
+    selected
+      ? 'bg-white/10 border-white/30 text-white'
+      : 'bg-white/5 border-white/10 text-white/60 hover:text-white hover:bg-white/10'
+  }`;
+  const secondaryButtonClass = 'py-3 px-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold text-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer';
 
-        {/* High-Contrast Card */}
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Pay QR"
+      subtitle={`Scan to tip ${creatorName} with Sparks`}
+    >
+      <div className="space-y-5">
+        {/* Printable QR Card (kept light for scanning and saving) */}
         <div 
           ref={qrRef}
-          className="bg-white rounded-2xl p-5 text-zinc-950 shadow-lg border border-zinc-200 mb-4"
+          className="bg-white rounded-2xl p-5 text-black"
         >
-          {/* Card Top Brand */}
-          <div className="flex items-center justify-between mb-4 border-b border-zinc-100 pb-3">
-            <div className="flex items-center gap-1.5 font-bold text-xs tracking-tight text-zinc-900">
-              <div className="w-5 h-5 rounded-md bg-zinc-950 flex items-center justify-center text-amber-400">
-                <Zap className="w-3 h-3 fill-amber-400" />
-              </div>
+          {/* Card Top */}
+          <div className="flex items-center justify-between mb-4 border-b border-black/10 pb-3">
+            <div className="flex items-center gap-2 font-bold text-sm tracking-tight">
+              <span className="w-6 h-6 rounded-md bg-black flex items-center justify-center">
+                <img src="/socio3.png" alt="" className="w-4 h-4" />
+              </span>
               <span>Socio3 Pay</span>
             </div>
-            <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-semibold tracking-wide border border-emerald-200/60">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              <span>UPI &amp; Gasless</span>
-            </div>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/5 text-black/60 text-xs font-medium border border-black/10">
+              <SparksIcon className="w-3 h-3" />
+              <span>Sparks</span>
+            </span>
           </div>
 
-          {/* Creator Info */}
-          <div className="flex items-center gap-2.5 mb-4 text-left">
+          {/* Creator */}
+          <div className="flex items-center gap-3 mb-4 text-left">
             {creatorAvatar ? (
               <img
                 src={creatorAvatar}
                 alt={creatorName}
-                className="w-10 h-10 rounded-full object-cover border border-zinc-200 flex-shrink-0"
+                className="w-10 h-10 rounded-full object-cover border border-black/10 flex-shrink-0"
               />
             ) : (
-              <div className="w-10 h-10 rounded-full bg-zinc-950 text-white font-bold flex items-center justify-center text-xs border border-zinc-300 flex-shrink-0">
+              <div className="w-10 h-10 rounded-full bg-black text-white font-bold flex items-center justify-center text-sm flex-shrink-0">
                 {creatorName.slice(0, 2).toUpperCase()}
               </div>
             )}
-            <div className="overflow-hidden">
-              <h4 className="font-bold text-xs text-zinc-900 truncate">
+            <div className="min-w-0">
+              <h4 className="font-semibold text-sm truncate">
                 {creatorName}
               </h4>
-              <p className="text-[11px] text-zinc-500 font-mono truncate">
+              <p className="text-xs text-black/60 truncate">
                 {displayHandle}
               </p>
             </div>
           </div>
 
           {/* QR Code */}
-          <div className="bg-zinc-50 p-3 rounded-xl border border-zinc-200 flex items-center justify-center mx-auto mb-3">
+          <div className="p-3 rounded-xl border border-black/10 flex items-center justify-center mx-auto mb-3">
             <QRCodeSVG
               value={payUrl}
-              size={170}
+              size={180}
               level="H"
               includeMargin={false}
-              bgColor="#f4f4f5"
-              fgColor="#09090b"
+              bgColor="#ffffff"
+              fgColor="#000000"
             />
           </div>
 
-          {/* Preset Indicator */}
-          {selectedSparks > 0 ? (
-            <div className="text-[11px] font-semibold text-amber-700 bg-amber-50 py-1 px-2.5 rounded-lg border border-amber-200 inline-flex items-center gap-1 font-mono">
-              Requesting {selectedSparks} Sparks (₹{selectedSparks * 0.5})
-            </div>
-          ) : (
-            <div className="text-[11px] text-zinc-500">
-              Scan with camera to open instant tipping
-            </div>
-          )}
+          <p className="text-center text-xs text-black/60">
+            {selectedSparks > 0
+              ? `Requests ${selectedSparks} Sparks (${formatInr(sparksToInr(selectedSparks))})`
+              : 'Scan with your camera to tip instantly'}
+          </p>
         </div>
 
-        {/* Quick Amount Selector */}
-        <div className="mb-4 text-left">
-          <div className="text-[11px] text-zinc-400 font-medium mb-1.5">
-            Embed Specific Amount:
+        {/* Amount Selector */}
+        <div>
+          <div className="text-sm font-medium text-white/60 mb-2">
+            Request a specific amount
           </div>
-          <div className="grid grid-cols-6 gap-1">
-            {PRESET_SPARKS.map((amt) => {
-              const isSelected = selectedSparks === amt;
-              return (
-                <button
-                  key={amt}
-                  type="button"
-                  onClick={() => setSelectedSparks(amt)}
-                  className={`py-1.5 px-0.5 rounded-lg text-xs font-mono font-medium transition-all border cursor-pointer ${
-                    isSelected
-                      ? 'bg-amber-500 text-black border-amber-400 font-bold'
-                      : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-white'
-                  }`}
-                >
-                  {amt === 0 ? 'Any' : amt}
-                </button>
-              );
-            })}
+          <div className="grid grid-cols-6 gap-2">
+            {PRESET_SPARKS.map((amt) => (
+              <button
+                key={amt}
+                type="button"
+                onClick={() => setSelectedSparks(amt)}
+                className={chipClass(selectedSparks === amt)}
+              >
+                {amt === 0 ? 'Any' : amt}
+              </button>
+            ))}
           </div>
         </div>
 
-        {/* Action Buttons */}
+        {/* Actions */}
         <div className="grid grid-cols-3 gap-2">
-          <button
-            onClick={handleCopy}
-            className="py-2.5 px-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-xs border border-zinc-800 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-          >
+          <button onClick={handleCopy} className={secondaryButtonClass}>
             {copied ? (
               <>
-                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                <Check className="w-4 h-4 text-emerald-400" />
                 <span>Copied</span>
               </>
             ) : (
               <>
-                <Copy className="w-3.5 h-3.5" />
+                <Copy className="w-4 h-4" />
                 <span>Copy</span>
               </>
             )}
           </button>
 
-          <button
-            onClick={handleDownloadQr}
-            className="py-2.5 px-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-xs border border-zinc-800 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5 text-zinc-300" />
-            <span>Save QR</span>
+          <button onClick={handleDownloadQr} className={secondaryButtonClass}>
+            <Download className="w-4 h-4" />
+            <span>Save</span>
           </button>
 
           <button
             onClick={handleShare}
-            className="py-2.5 px-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+            className="py-3 px-2 rounded-xl bg-white hover:bg-white/90 text-black font-semibold text-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer"
           >
-            <Share2 className="w-3.5 h-3.5" />
+            <Share2 className="w-4 h-4" />
             <span>Share</span>
           </button>
         </div>
       </div>
-    </div>,
-    document.body
+    </Modal>
   );
 };
 
