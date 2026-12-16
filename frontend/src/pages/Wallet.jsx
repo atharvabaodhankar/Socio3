@@ -115,7 +115,7 @@ const Wallet = () => {
         txnid
       });
       notifySparksUpdated();
-      fetchSparks();
+      fetchSparks(true);
       // Clean query params from URL
       window.history.replaceState({}, '', '/wallet');
     } else if (paymentStatus === 'failed') {
@@ -147,9 +147,10 @@ const Wallet = () => {
   useEffect(() => {
     if (isConnected && provider && account) {
       fetchAllData();
+    } else if (account) {
+      fetchSparks();
     }
     if (account) {
-      fetchSparks();
       const unsub = subscribeToSparks(account, (data) => {
         setSparksData(data);
       });
@@ -157,24 +158,25 @@ const Wallet = () => {
     }
   }, [isConnected, provider, account]);
 
-  const fetchAllData = async () => {
+  const fetchAllData = async (force = false) => {
     setLoading(true);
     await Promise.all([
       fetchBalance(),
       fetchTipStats(),
       fetchTransactions(),
       fetchWelcomeGift(),
-      fetchSparks()
+      fetchSparks(force)
     ]);
     setLoading(false);
   };
 
-  const fetchSparks = async () => {
+  // force: skip the short shared cache, e.g. right after a tip or purchase
+  const fetchSparks = async (force = false) => {
     if (!account) return;
     try {
-      const sData = await fetchSparksBalance(account);
+      const sData = await fetchSparksBalance(account, { force });
       setSparksData(sData);
-      const txs = await fetchSparksTransactions(account);
+      const txs = await fetchSparksTransactions(account, { force });
       setSparksTransactions(txs);
     } catch (err) {
       console.warn('[Wallet] fetchSparks error:', err);
@@ -196,7 +198,7 @@ const Wallet = () => {
         type: 'success',
         text: 'Claimed 50 Free Welcome Sparks (₹25 value). You can now tip creators instantly with 0 gas.'
       });
-      fetchSparks();
+      fetchSparks(true);
     } catch (err) {
       setWelcomeMessage({
         type: 'error',
@@ -328,7 +330,7 @@ const Wallet = () => {
   };
 
   const handleRefresh = () => {
-    fetchAllData();
+    fetchAllData(true);
   };
 
   const displayedTransactions = showAllTransactions 
@@ -879,7 +881,7 @@ const Wallet = () => {
         currentSparks={sparksData.balance}
         onSparksUpdated={(newBal) => {
           setSparksData(prev => ({ ...prev, balance: newBal }));
-          fetchSparks();
+          fetchSparks(true);
         }}
       />
 
@@ -897,7 +899,7 @@ const Wallet = () => {
         currentSparks={sparksData.balance}
         onWithdrawSuccess={(newBal) => {
           setSparksData(prev => ({ ...prev, balance: newBal }));
-          fetchSparks();
+          fetchSparks(true);
         }}
       />
 

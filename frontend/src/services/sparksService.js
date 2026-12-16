@@ -17,104 +17,149 @@ export const notifySparksUpdated = (data = {}) => {
   }
 };
 
-/**
- * Fetch user's Sparks balance and metadata from backend
- */
-export const fetchSparksBalance = async (userAddress) => {
-  if (!userAddress) return { balance: 0, totalEarned: 0, totalSpent: 0, welcomeClaimed: false };
-  try {
-    const res = await fetch(`${SERVER_URL}/api/sparks/balance/${userAddress.toLowerCase()}`);
-    if (!res.ok) throw new Error(`HTTP error ${res.status}`);
-    const data = await res.json();
-    return {
-      address: userAddress.toLowerCase(),
-      balance: Number(data.balance || 0),
-      totalEarned: Number(data.totalEarned || 0),
-      totalSpent: Number(data.totalSpent || 0),
-      welcomeClaimed: Boolean(data.welcomeClaimed)
-    };
-  } catch (err) {
-    console.warn('[SparksService] fetchSparksBalance error:', err.message);
-    return { balance: 0, totalEarned: 0, totalSpent: 0, welcomeClaimed: false };
+const EMPTY_SPARKS = { balance: 0, totalEarned: 0, totalSpent: 0, welcomeClaimed: false };
+
+// Many components (Wallet, Profile, PostModal, TipModal) ask for the same
+// balance at once. Share one request per address, reuse an answer for a few
+// seconds, and stop calling the backend for a while after it says 429.
+const FRESH_MS = 5000;
+const POLL_MS = 60000;
+const balanceCache = new Map(); // address -> { data, at, inflight }
+const txCache = new Map();      // address -> { data, at, inflight }
+let pausedUntil = 0;
+
+const getJson = async (path) => {
+  if (Date.now() < pausedUntil) throw new Error('Rate limited: waiting before retrying');
+  const res = await fetch(`${SERVER_URL}${path}`);
+  if (res.status === 429) {
+    const secs = Number(res.headers.get('Retry-After') || res.headers.get('RateLimit-Reset')) || 60;
+    pausedUntil = Date.now() + Math.min(Math.max(secs, 10), 900) * 1000;
+    throw new Error('Rate limited (429)');
   }
+  if (!res.ok) throw new Error(`HTTP error ${res.status}`);
+  return res.json();
+};
+
+// Return a fresh cached value, join a request already in flight, or start one.
+// On failure keep the last good value rather than showing zero.
+const cachedFetch = (cache, key, path, parse, fallback, force) => {
+  const entry = cache.get(key) || {};
+  if (!force && entry.data !== undefined && Date.now() - entry.at < FRESH_MS) return Promise.resolve(entry.data);
+  if (entry.inflight) return entry.inflight;
+  const inflight = getJson(path)
+    .then((raw) => {
+      const data = parse(raw);
+      cache.set(key, { data, at: Date.now() });
+      return data;
+    })
+    .catch((err) => {
+      const prev = cache.get(key) || {};
+      cache.set(key, { data: prev.data, at: prev.at || 0 });
+      console.warn(`[SparksService] ${path.split('/')[3]} fetch failed:`, err.message);
+      return prev.data !== undefined ? prev.data : fallback;
+    });
+  cache.set(key, { ...entry, inflight });
+  return inflight;
+};
+
+const parseBalance = (address) => (data) => ({
+  address,
+  balance: Number(data.balance || 0),
+  totalEarned: Number(data.totalEarned || 0),
+  totalSpent: Number(data.totalSpent || 0),
+  welcomeClaimed: Boolean(data.welcomeClaimed)
+});
+
+/**
+ * Fetch user's Sparks balance and metadata from backend.
+ * Pass { force: true } to skip the short cache (e.g. right after a tip).
+ */
+export const fetchSparksBalance = async (userAddress, { force = false } = {}) => {
+  if (!userAddress) return { ...EMPTY_SPARKS };
+  const address = userAddress.toLowerCase().trim();
+  return cachedFetch(balanceCache, address, `/api/sparks/balance/${address}`,
+    parseBalance(address), { ...EMPTY_SPARKS, address }, force);
 };
 
 /**
- * Resilient multi-tier subscription to a user's Sparks balance:
- * 1. Immediate fetch from backend REST endpoint.
- * 2. Instant client-side custom event listener ('socio3:sparks_updated').
- * 3. Firestore onSnapshot real-time listener (when available).
- * 4. Periodic polling (every 15s when tab is active) to catch background payments.
+ * Live Sparks balance for an address, shared by every subscriber:
+ * 1. One immediate fetch from the backend.
+ * 2. Refetch on 'socio3:sparks_updated' (a tip, claim or purchase here).
+ * 3. Firestore onSnapshot for real-time changes.
+ * 4. Polling every 60s, only while the tab is visible and Firestore isn't live.
  */
-export const subscribeToSparks = (userAddress, onUpdate) => {
-  if (!userAddress) return () => {};
+const sparksSubscriptions = new Map(); // address -> { listeners, last, stop }
 
-  const cleanAddr = userAddress.toLowerCase().trim();
-  let isMounted = true;
-
-  // 1. Immediate fetch
-  fetchSparksBalance(cleanAddr).then((data) => {
-    if (isMounted) onUpdate(data);
-  }).catch(() => {});
-
-  // 2. Custom event listener for instant local sync
-  const handleCustomEvent = (e) => {
-    fetchSparksBalance(cleanAddr).then((data) => {
-      if (isMounted) onUpdate(data);
-    }).catch(() => {});
+const startSparksSubscription = (address) => {
+  const sub = { listeners: new Set(), last: null, stop: () => {} };
+  const emit = (data) => {
+    sub.last = data;
+    sub.listeners.forEach((fn) => { try { fn(data); } catch (e) { /* listener error */ } });
   };
+  const refresh = (force = false) => {
+    fetchSparksBalance(address, { force }).then(emit).catch(() => {});
+  };
+
+  refresh();
+
+  const handleCustomEvent = () => refresh(true);
   window.addEventListener('socio3:sparks_updated', handleCustomEvent);
 
-  // 3. Tab visibility listener
   const handleVisibilityChange = () => {
-    if (document.visibilityState === 'visible') {
-      fetchSparksBalance(cleanAddr).then((data) => {
-        if (isMounted) onUpdate(data);
-      }).catch(() => {});
-    }
+    if (document.visibilityState === 'visible') refresh();
   };
   document.addEventListener('visibilitychange', handleVisibilityChange);
 
-  // 4. Polling fallback every 15s
+  let firestoreLive = false;
   const pollInterval = setInterval(() => {
-    if (document.visibilityState === 'visible') {
-      fetchSparksBalance(cleanAddr).then((data) => {
-        if (isMounted) onUpdate(data);
-      }).catch(() => {});
-    }
-  }, 15000);
+    if (document.visibilityState === 'visible' && !firestoreLive) refresh();
+  }, POLL_MS);
 
-  // 5. Firestore real-time listener if available
   let unsubscribeFirestore = () => {};
   try {
-    const userDocRef = doc(db, 'users_sparks', cleanAddr);
-    unsubscribeFirestore = onSnapshot(userDocRef, (snap) => {
-      if (!isMounted) return;
-      if (snap.exists()) {
-        const data = snap.data();
-        onUpdate({
-          address: cleanAddr,
-          balance: Number(data.balance || 0),
-          totalEarned: Number(data.totalEarned || 0),
-          totalSpent: Number(data.totalSpent || 0),
-          welcomeClaimed: Boolean(data.welcomeClaimed)
-        });
-      }
-    }, (error) => {
-      // Non-fatal permission/offline error; REST poll continues
+    unsubscribeFirestore = onSnapshot(doc(db, 'users_sparks', address), (snap) => {
+      firestoreLive = true;
+      if (!snap.exists()) return;
+      const data = parseBalance(address)(snap.data());
+      balanceCache.set(address, { data, at: Date.now() });
+      emit(data);
+    }, () => {
+      // Permission/offline error: fall back to REST polling
+      firestoreLive = false;
     });
   } catch (err) {
     // Non-fatal
   }
 
-  // Cleanup
-  return () => {
-    isMounted = false;
+  sub.stop = () => {
     window.removeEventListener('socio3:sparks_updated', handleCustomEvent);
     document.removeEventListener('visibilitychange', handleVisibilityChange);
     clearInterval(pollInterval);
-    if (typeof unsubscribeFirestore === 'function') {
-      unsubscribeFirestore();
+    if (typeof unsubscribeFirestore === 'function') unsubscribeFirestore();
+  };
+  return sub;
+};
+
+export const subscribeToSparks = (userAddress, onUpdate) => {
+  if (!userAddress) return () => {};
+  const address = userAddress.toLowerCase().trim();
+
+  let sub = sparksSubscriptions.get(address);
+  if (!sub) {
+    sub = startSparksSubscription(address);
+    sparksSubscriptions.set(address, sub);
+  }
+  sub.listeners.add(onUpdate);
+  if (sub.last) {
+    const last = sub.last;
+    Promise.resolve().then(() => { if (sub.listeners.has(onUpdate)) onUpdate(last); });
+  }
+
+  return () => {
+    sub.listeners.delete(onUpdate);
+    if (sub.listeners.size === 0 && sparksSubscriptions.get(address) === sub) {
+      sub.stop();
+      sparksSubscriptions.delete(address);
     }
   };
 };
@@ -269,16 +314,11 @@ export const simulatePayuSuccess = async ({ userAddress, packId, sparksCount, in
 /**
  * Fetch Sparks transaction history for a user
  */
-export const fetchSparksTransactions = async (userAddress) => {
+export const fetchSparksTransactions = async (userAddress, { force = false } = {}) => {
   if (!userAddress) return [];
-  try {
-    const res = await fetch(`${SERVER_URL}/api/sparks/transactions/${userAddress.toLowerCase()}`);
-    if (!res.ok) return [];
-    return await res.json();
-  } catch (err) {
-    console.warn('[SparksService] fetchSparksTransactions error:', err.message);
-    return [];
-  }
+  const address = userAddress.toLowerCase().trim();
+  return cachedFetch(txCache, address, `/api/sparks/transactions/${address}`,
+    (data) => (Array.isArray(data) ? data : []), [], force);
 };
 
 /**
