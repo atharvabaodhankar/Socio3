@@ -17,7 +17,7 @@ import SuccessModal from './SuccessModal';
 import ErrorModal from './ErrorModal';
 import TipModal from './TipModal';
 import SparksModal from './SparksModal';
-import { Zap, Sparkles } from 'lucide-react';
+import SparksAmount, { SparksIcon } from './SparksAmount';
 import { tipWithSparks, subscribeToSparks, fetchSparksBalance } from '../services/sparksService';
 
 const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) => {
@@ -634,9 +634,9 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
                   }
                   setIsTipModalOpen(true);
                 }}
-                className="bg-amber-500 hover:bg-amber-400 px-4 py-2 rounded-xl text-black font-bold disabled:opacity-50 transition-colors flex items-center justify-center gap-1.5 cursor-pointer text-sm"
+                className="bg-white hover:bg-white/80 text-black px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-50 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Zap className="w-3.5 h-3.5 fill-black" />
+                <SparksIcon className="w-4 h-4" />
                 <span>Tip</span>
               </button>
             </div>
@@ -771,10 +771,10 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
                     return (
                       <div 
                         key={comment.id} 
-                        className="flex items-start space-x-3 p-3 rounded-2xl bg-gradient-to-r from-amber-500/[0.08] via-amber-500/[0.03] to-transparent border border-amber-500/30 shadow-sm shadow-amber-500/5 relative transition-all"
+                        className="flex items-start space-x-3 p-3 rounded-xl bg-white/5 border border-white/10 relative transition-all"
                       >
                         <div 
-                          className="w-8 h-8 rounded-full ring-2 ring-amber-400/60 flex items-center justify-center flex-shrink-0 cursor-pointer hover:scale-105 transition-transform overflow-hidden bg-amber-500/10"
+                          className="w-8 h-8 rounded-full ring-2 ring-white/30 flex items-center justify-center flex-shrink-0 cursor-pointer hover:scale-105 transition-transform overflow-hidden bg-white/10"
                           onClick={(e) => handleProfileClick(comment.userAddress, e)}
                         >
                           {getProfile(comment.userAddress)?.profileImage && (
@@ -788,28 +788,28 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
                               }}
                             />
                           )}
-                          <span className={`text-amber-300 font-bold text-xs ${getProfile(comment.userAddress)?.profileImage ? 'hidden' : ''}`}>
+                          <span className={`text-white font-semibold text-xs ${getProfile(comment.userAddress)?.profileImage ? 'hidden' : ''}`}>
                             {getDisplayName(comment.userAddress)?.slice(0, 2).toUpperCase()}
                           </span>
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-2 mb-0.5">
                             <span 
-                              className="font-bold text-white text-sm cursor-pointer hover:text-amber-300 transition-colors truncate"
+                              className="font-semibold text-white text-sm cursor-pointer hover:text-white/80 transition-colors truncate"
                               onClick={(e) => handleProfileClick(comment.userAddress, e)}
                             >
                               {getDisplayName(comment.userAddress)}
                             </span>
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0">
-                              <Zap className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
-                              <span>{comment.sparksTip} Sparks Tip</span>
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-white/10 text-white/80 border border-white/10 shrink-0">
+                              <SparksIcon className="w-3 h-3" />
+                              <span>{comment.sparksTip} Sparks</span>
                             </span>
                           </div>
-                          <p className="text-zinc-100 text-sm break-words leading-relaxed">
+                          <p className="text-white text-sm break-words leading-relaxed">
                             {comment.comment}
                           </p>
                           {comment.timestamp && (
-                            <p className="text-zinc-500 text-[10px] mt-1 font-mono">
+                            <p className="text-gray-400 text-xs mt-1">
                               {formatCommentDate(comment.timestamp)}
                             </p>
                           )}
@@ -915,9 +915,9 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
                     }
                     setIsTipModalOpen(true);
                   }}
-                  className="bg-amber-500 hover:bg-amber-400 text-black px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="bg-white hover:bg-white/80 text-black px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-50 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  <Zap className="w-3.5 h-3.5 fill-black" />
+                  <SparksIcon className="w-4 h-4" />
                   <span>Tip</span>
                 </button>
               </div>
@@ -938,9 +938,9 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
                 {post.author?.toLowerCase() !== account?.toLowerCase() && (
                   <div className="flex items-center justify-between gap-2 px-1">
                     <div className="flex items-center gap-1 overflow-x-auto pb-0.5 scrollbar-none">
-                      <span className="text-[11px] font-semibold text-zinc-400 flex items-center gap-1 shrink-0 mr-0.5">
-                        <Zap className="w-3 h-3 text-amber-400 fill-amber-400" />
-                        <span>Super Comment:</span>
+                      <span className="text-xs font-medium text-white/60 flex items-center gap-1.5 shrink-0 mr-1">
+                        <SparksIcon className="w-3.5 h-3.5" />
+                        <span>Super Comment</span>
                       </span>
                       {[
                         { label: 'Off', val: 0 },
@@ -964,10 +964,10 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
                               }
                               setSuperTipAmount(opt.val);
                             }}
-                            className={`px-2 py-0.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                            className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-all cursor-pointer ${
                               isActive
-                                ? 'bg-amber-500 text-black shadow-sm shadow-amber-500/20'
-                                : 'bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 border border-zinc-700/50'
+                                ? 'bg-white text-black border-white'
+                                : 'bg-white/5 hover:bg-white/10 text-white/60 hover:text-white border-white/10'
                             }`}
                           >
                             {opt.label}
@@ -980,11 +980,10 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
                       <button
                         type="button"
                         onClick={() => setIsBuySparksOpen(true)}
-                        className="flex items-center gap-1 text-[11px] font-mono text-zinc-400 hover:text-amber-400 transition-colors cursor-pointer shrink-0"
-                        title="Buy or manage Sparks"
+                        className="text-xs text-white/60 hover:text-white transition-colors cursor-pointer shrink-0"
+                        title="Your Sparks balance (tap to buy more)"
                       >
-                        <span>{userSparks}</span>
-                        <Zap className="w-3 h-3 text-amber-400 fill-amber-400" />
+                        <SparksAmount value={userSparks} label={false} iconClassName="w-3 h-3" className="gap-1" />
                       </button>
                     )}
                   </div>
@@ -993,8 +992,8 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
                 {/* Input row */}
                 <div className={`flex items-center space-x-3 p-2 rounded-2xl transition-all ${
                   superTipAmount > 0 
-                    ? 'bg-amber-500/[0.06] border border-amber-500/40 shadow-sm shadow-amber-500/10' 
-                    : 'bg-zinc-950/60 border border-zinc-800'
+                    ? 'bg-white/10 border border-white/30' 
+                    : 'bg-white/5 border border-white/10'
                 }`}>
                   <div className="w-8 h-8 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center flex-shrink-0 overflow-hidden">
                     {getProfile(account)?.profileImage && (
@@ -1024,23 +1023,23 @@ const PostModal = ({ post, isOpen, onClose, onNext, onPrev, hasNext, hasPrev }) 
                       }
                     }}
                     readOnly={!isConnected}
-                    className="flex-1 bg-transparent text-white placeholder-zinc-500 text-sm focus:outline-none"
+                    className="flex-1 bg-transparent text-white placeholder-white/40 text-sm focus:outline-none"
                   />
                   {comment.trim() && (
                     <button 
                       onClick={handleComment}
                       disabled={isPostingComment}
-                      className={`px-3 py-1 rounded-xl text-xs font-bold transition-all flex items-center gap-1 cursor-pointer disabled:opacity-50 ${
+                      className={`text-sm font-semibold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 ${
                         superTipAmount > 0 
-                          ? 'bg-amber-500 hover:bg-amber-400 text-black shadow-sm shadow-amber-500/20' 
-                          : 'bg-blue-500 hover:bg-blue-400 text-white'
+                          ? 'bg-white hover:bg-white/90 text-black px-3 py-1.5 rounded-xl' 
+                          : 'text-white hover:text-white/80 px-2'
                       }`}
                     >
                       {isPostingComment ? (
                         <span>Posting...</span>
                       ) : superTipAmount > 0 ? (
                         <>
-                          <Zap className="w-3 h-3 fill-black text-black" />
+                          <SparksIcon className="w-3.5 h-3.5" />
                           <span>Tip {superTipAmount} & Post</span>
                         </>
                       ) : (

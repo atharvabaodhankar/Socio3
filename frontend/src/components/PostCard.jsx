@@ -13,7 +13,7 @@ import { logInteraction } from "../services/interactionService";
 import { getIPFSUrl } from "../config/pinata";
 import HashtagText from "./HashtagText";
 import TipModal from "./TipModal";
-import { Zap } from "lucide-react";
+import { SparksIcon } from "./SparksAmount";
 
 const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
   const navigate = useNavigate();
@@ -604,7 +604,7 @@ const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
             disabled={!isConnected}
             className="bg-white hover:bg-white/80 text-black px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-50 transition-colors flex items-center space-x-1.5 cursor-pointer"
           >
-            <Zap className="w-3.5 h-3.5 fill-black" />
+            <SparksIcon className="w-4 h-4" />
             <span>Tip</span>
           </button>
         </div>
@@ -657,14 +657,14 @@ const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
                   key={comment.id || comment.comment} 
                   className={`flex items-start space-x-2 p-1.5 rounded-xl transition-all ${
                     isSuper 
-                      ? 'bg-amber-500/[0.08] border border-amber-500/25' 
+                      ? 'bg-white/5 border border-white/10' 
                       : ''
                   }`}
                 >
                   <div
                     className={`w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 cursor-pointer hover:scale-105 transition-transform overflow-hidden ${
                       isSuper 
-                        ? 'ring-1 ring-amber-400 bg-amber-500/20' 
+                        ? 'ring-1 ring-white/40 bg-white/10' 
                         : 'bg-gradient-to-br from-purple-500 to-pink-500'
                     }`}
                     onClick={(e) => {
@@ -699,9 +699,9 @@ const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
                         {getDisplayName(comment.userAddress)}
                       </span>
                       {isSuper && (
-                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 mr-1.5 align-middle">
-                          <Zap className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
-                          <span>{comment.sparksTip} Sparks Tip</span>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-white/10 text-white/80 border border-white/10 mr-1.5 align-middle">
+                          <SparksIcon className="w-3 h-3" />
+                          <span>{comment.sparksTip} Sparks</span>
                         </span>
                       )}
                       <span>{comment.comment}</span>
