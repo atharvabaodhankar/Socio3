@@ -10,6 +10,9 @@ import { getUserByAddress } from '../services/userMappingService';
 import { getUserProfile, getDisplayName } from '../services/profileService';
 import { getIPFSUrl } from '../config/pinata';
 import { navigateToPost } from '../utils/postNavigation';
+import { NETWORK_CONFIG } from '../config/contracts';
+import { Loader2, MessageSquare, ExternalLink } from 'lucide-react';
+import Modal from './Modal';
 
 const TipNotifications = ({ isOpen, onClose }) => {
   const { account, formatAddress, provider } = useWeb3();
@@ -112,210 +115,152 @@ const TipNotifications = ({ isOpen, onClose }) => {
     }
   };
 
-  if (!isOpen) return null;
+  const explorerTxUrl = (hash) =>
+    hash && hash !== 'unknown' ? `${NETWORK_CONFIG.blockExplorer}/tx/${hash}` : null;
+
+  const openProfile = (address) => {
+    onClose();
+    navigate(`/profile/${address}`);
+  };
+
+  const cleanMessage = (tip) => {
+    // Clean up the old message format for post tips
+    if (tip.tipType === 'post' && tip.message.includes('Tipped your post:')) {
+      const cleaned = tip.message.replace(/^Tipped your post:\s*"?([^"]*)"?$/, '$1').trim();
+      return cleaned === 'Post' || cleaned === '' ? 'Loved your post!' : `"${cleaned}"`;
+    }
+    return tip.tipType === 'profile' ? `"${tip.message}"` : tip.message;
+  };
 
   return (
-    <>
-      {/* Backdrop */}
-      <div 
-        className="fixed inset-0 bg-black/70 z-[999]"
-        onClick={onClose}
-      />
-      
-      {/* Modal */}
-      <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4">
-        <div 
-          className="bg-gray-900 border border-gray-700 rounded-2xl w-full max-w-2xl max-h-[80vh] overflow-hidden shadow-2xl"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {/* Header */}
-          <div className="flex items-center justify-between p-6 border-b border-gray-700">
-            <div className="flex items-center space-x-3">
-              <h2 className="text-xl font-semibold text-white">Tip Messages</h2>
-              {unreadCount > 0 && (
-                <span className="bg-purple-500 text-white text-xs px-2 py-1 rounded-full">
-                  {unreadCount} new
-                </span>
-              )}
-            </div>
-            <button
-              onClick={onClose}
-              className="p-2 hover:bg-gray-700 rounded-full transition-colors"
-            >
-              <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
-
-          {/* Content */}
-          <div className="max-h-96 overflow-y-auto">
-            {loading ? (
-              <div className="p-8 text-center">
-                <div className="w-8 h-8 border-2 border-purple-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-                <p className="text-gray-400">Loading tip messages...</p>
-              </div>
-            ) : tips.length === 0 ? (
-              <div className="p-8 text-center">
-                <div className="w-16 h-16 bg-gray-700 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1" />
-                  </svg>
-                </div>
-                <h3 className="text-xl font-semibold text-white mb-2">No Tips Yet</h3>
-                <p className="text-gray-400">Tip messages from your supporters will appear here.</p>
-              </div>
-            ) : (
-              <div className="p-4 space-y-4">
-                {tips.map((tip) => {
-                  const senderProfile = senderProfiles[tip.fromAddress];
-                  const displayName = senderProfile 
-                    ? getDisplayName(senderProfile, tip.fromAddress)
-                    : formatAddress(tip.fromAddress);
-                  
-                  return (
-                    <div 
-                      key={tip.id}
-                      className={`p-4 rounded-xl border transition-all ${
-                        tip.read 
-                          ? 'bg-gray-800/50 border-gray-700' 
-                          : 'bg-purple-500/10 border-purple-500/30'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between mb-3">
-                        <div className="flex items-center space-x-3">
-                          {/* Profile Picture */}
-                          <div 
-                            className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center overflow-hidden cursor-pointer hover:ring-2 hover:ring-purple-400 transition-all"
-                            onClick={() => {
-                              onClose();
-                              navigate(`/profile/${tip.fromAddress}`);
-                            }}
-                          >
-                            {senderProfile?.profileImage ? (
-                              <img
-                                src={getIPFSUrl(senderProfile.profileImage, 80)}
-                                alt="Profile"
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <span className="text-white font-semibold text-sm">
-                                {displayName.slice(0, 2).toUpperCase()}
-                              </span>
-                            )}
-                          </div>
-                          
-                          <div>
-                            {/* Clickable Username/Display Name */}
-                            <button
-                              onClick={() => {
-                                onClose();
-                                navigate(`/profile/${tip.fromAddress}`);
-                              }}
-                              className="text-white font-medium hover:text-purple-300 transition-colors text-left"
-                            >
-                              {displayName}
-                            </button>
-                            
-                            {/* Show username if display name is different */}
-                            {senderProfile?.username && senderProfile.username !== displayName && (
-                              <p className="text-gray-500 text-xs">
-                                @{senderProfile.username}
-                              </p>
-                            )}
-                            
-                            <p className="text-gray-400 text-sm">
-                              {formatTimestamp(tip.timestamp)}
-                            </p>
-                          </div>
-                        </div>
-                        
-                        <div className="text-right">
-                          <p className="text-green-400 font-semibold">
-                            +{tip.amount} ETH
-                          </p>
-                          {tip.tipType === 'post' && (
-                            <p className="text-xs text-purple-400">
-                              Post tip
-                            </p>
-                          )}
-                          {!tip.read && (
-                            <button
-                              onClick={() => handleMarkAsRead(tip.id)}
-                              className="text-xs text-purple-400 hover:text-purple-300 mt-1"
-                            >
-                              Mark as read
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                      
-                      {tip.message && (
-                        <div className="bg-gray-800/50 rounded-lg p-3 mb-3">
-                          <p className="text-gray-300 text-sm italic">
-                            {/* Clean up old message format for post tips */}
-                            {tip.tipType === 'post' && tip.message.includes('Tipped your post:') 
-                              ? (() => {
-                                  const cleaned = tip.message.replace(/^Tipped your post:\s*"?([^"]*)"?$/, '$1').trim();
-                                  return cleaned === 'Post' || cleaned === '' ? 'Loved your post!' : `"${cleaned}"`;
-                                })()
-                              : tip.tipType === 'profile' 
-                                ? `"${tip.message}"`
-                                : tip.message
-                            }
-                          </p>
-                          {tip.tipType === 'post' && tip.postId && (
-                            <div className="mt-3 flex items-center justify-between">
-                              <div className="flex items-center space-x-1 text-xs text-purple-400">
-                                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                                </svg>
-                                <span>Post tip</span>
-                              </div>
-                              <button
-                                onClick={() => {
-                                  onClose();
-                                  navigateToPost(navigate, tip.postId, tip.toAddress);
-                                }}
-                                className="px-3 py-1 bg-blue-500/20 hover:bg-blue-500/30 text-blue-400 hover:text-blue-300 text-xs rounded-lg transition-colors"
-                              >
-                                View Post
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                      
-                      <div className="flex items-center justify-between text-xs text-gray-500">
-                        <button
-                          onClick={() => {
-                            onClose();
-                            navigate(`/profile/${tip.fromAddress}`);
-                          }}
-                          className="text-purple-400 hover:text-purple-300 transition-colors"
-                        >
-                          View Profile
-                        </button>
-                        {tip.transactionHash && (
-                          <a
-                            href={`https://sepolia.etherscan.io/tx/${tip.transactionHash}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-purple-400 hover:text-purple-300"
-                          >
-                            View Transaction
-                          </a>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Tip Messages"
+      subtitle={unreadCount > 0 ? `${unreadCount} new` : 'Messages from your supporters'}
+      maxWidth="max-w-2xl"
+    >
+      {loading ? (
+        <div className="py-10 flex flex-col items-center gap-3 text-white/60">
+          <Loader2 className="w-6 h-6 animate-spin" />
+          <p className="text-sm">Loading tip messages...</p>
         </div>
-      </div>
-    </>
+      ) : tips.length === 0 ? (
+        <div className="py-10 text-center">
+          <div className="w-14 h-14 bg-white/5 border border-white/10 rounded-full flex items-center justify-center mx-auto mb-4">
+            <MessageSquare className="w-6 h-6 text-white/40" />
+          </div>
+          <h3 className="text-lg font-semibold text-white mb-1">No tips yet</h3>
+          <p className="text-sm text-white/60">Tip messages from your supporters will appear here.</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {tips.map((tip) => {
+            const senderProfile = senderProfiles[tip.fromAddress];
+            const displayName = senderProfile
+              ? getDisplayName(senderProfile, tip.fromAddress)
+              : formatAddress(tip.fromAddress);
+            const txUrl = explorerTxUrl(tip.transactionHash);
+
+            return (
+              <div
+                key={tip.id}
+                className={`p-4 rounded-xl border transition-colors ${
+                  tip.read ? 'bg-white/5 border-white/10' : 'bg-white/10 border-white/30'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <button
+                      onClick={() => openProfile(tip.fromAddress)}
+                      className="w-11 h-11 shrink-0 bg-white/10 rounded-full flex items-center justify-center overflow-hidden hover:ring-2 hover:ring-white/30 transition-all"
+                      aria-label={`Open ${displayName}'s profile`}
+                    >
+                      {senderProfile?.profileImage ? (
+                        <img
+                          src={getIPFSUrl(senderProfile.profileImage, 80)}
+                          alt=""
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-white font-semibold text-sm">
+                          {displayName.slice(0, 2).toUpperCase()}
+                        </span>
+                      )}
+                    </button>
+
+                    <div className="min-w-0">
+                      <button
+                        onClick={() => openProfile(tip.fromAddress)}
+                        className="block text-white font-medium hover:text-white/80 transition-colors text-left truncate max-w-full"
+                      >
+                        {displayName}
+                      </button>
+                      {senderProfile?.username && senderProfile.username !== displayName && (
+                        <p className="text-xs text-white/40">@{senderProfile.username}</p>
+                      )}
+                      <p className="text-xs text-white/40">
+                        {formatTimestamp(tip.timestamp)}
+                        {tip.tipType === 'post' ? ' · Post tip' : ''}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="text-right shrink-0">
+                    <p className="text-sm font-semibold text-emerald-400">+{tip.amount} POL</p>
+                    {!tip.read && (
+                      <button
+                        onClick={() => handleMarkAsRead(tip.id)}
+                        className="text-xs text-white/60 hover:text-white transition-colors mt-1"
+                      >
+                        Mark as read
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {tip.message && (
+                  <p className="mt-3 bg-white/5 rounded-xl px-3 py-2.5 text-sm text-white/80">
+                    {cleanMessage(tip)}
+                  </p>
+                )}
+
+                <div className="mt-3 flex items-center gap-4 text-xs">
+                  <button
+                    onClick={() => openProfile(tip.fromAddress)}
+                    className="text-white/60 hover:text-white transition-colors"
+                  >
+                    View profile
+                  </button>
+                  {tip.tipType === 'post' && tip.postId && (
+                    <button
+                      onClick={() => {
+                        onClose();
+                        navigateToPost(navigate, tip.postId, tip.toAddress);
+                      }}
+                      className="text-white/60 hover:text-white transition-colors"
+                    >
+                      View post
+                    </button>
+                  )}
+                  {txUrl && (
+                    <a
+                      href={txUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="ml-auto inline-flex items-center gap-1 text-white/60 hover:text-white transition-colors"
+                    >
+                      View transaction
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Modal>
   );
 };
 
