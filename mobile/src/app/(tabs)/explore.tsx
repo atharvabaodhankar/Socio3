@@ -28,7 +28,7 @@ import { Palette } from '@/theme/colors';
 import { Typography } from '@/theme/typography';
 import { Spacing, Radii } from '@/theme/spacing';
 import { FontFamily } from '@/theme/fonts';
-import { formatAddress, formatSparks } from '@/utils/formatting';
+import { formatAddress, formatPol } from '@/utils/formatting';
 import { Flame, Zap, Clock, Heart, Users } from 'lucide-react-native';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -138,10 +138,7 @@ export default function ExploreScreen() {
                 key={creator.address}
                 activeOpacity={0.85}
                 onPress={() =>
-                  router.push({
-                    pathname: '/profile',
-                    params: { address: creator.address },
-                  })
+                  router.push(`/user/${creator.address}`)
                 }
               >
                 <AppCard style={styles.creatorCard} variant="elevated">
@@ -167,10 +164,7 @@ export default function ExploreScreen() {
                     title="View Profile"
                     size="sm"
                     onPress={() =>
-                      router.push({
-                        pathname: '/profile',
-                        params: { address: creator.address },
-                      })
+                      router.push(`/user/${creator.address}`)
                     }
                     style={styles.followBtn}
                   />
@@ -238,11 +232,10 @@ export default function ExploreScreen() {
                       <Heart size={12} color="#ffffff" fill="#ffffff" />
                       <Text style={styles.gridStatText}>{post.likesCount || 0}</Text>
                     </View>
-                    {post.tipsTotal && post.tipsTotal > 0 ? (
+                    {formatPol(post.tipsTotal) ? (
                       <View style={styles.gridStat}>
-                        <Zap size={12} color={Palette.accentGold} fill={Palette.accentGold} />
                         <Text style={[styles.gridStatText, { color: Palette.accentGold }]}>
-                          {formatSparks(post.tipsTotal)}
+                          {formatPol(post.tipsTotal)} POL
                         </Text>
                       </View>
                     ) : null}

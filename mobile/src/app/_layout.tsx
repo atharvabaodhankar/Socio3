@@ -56,6 +56,13 @@ export default function RootLayout() {
           }}
         />
         <Stack.Screen
+          name="user/[address]"
+          options={{
+            title: 'Profile',
+            headerBackTitle: 'Back',
+          }}
+        />
+        <Stack.Screen
           name="wallet"
           options={{
             title: 'Wallet & Sparks',

@@ -1,14 +1,22 @@
 import { Tabs, router } from 'expo-router';
 import { TouchableOpacity, StyleSheet, View, Text, ActivityIndicator } from 'react-native';
 import { Home, Compass, PlusSquare, Search, User, Zap, LogIn } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/AuthContext';
+import { useSparksBalance } from '@/hooks/useSparksBalance';
+import { formatSparks } from '@/utils/formatting';
 import { Palette } from '@/theme/colors';
 import { Typography } from '@/theme/typography';
 import { FontFamily } from '@/theme/fonts';
 import { Spacing, Radii } from '@/theme/spacing';
 
 export default function TabLayout() {
-  const { isAuthenticated, login, isLoading } = useAuth();
+  const { isAuthenticated, login, isLoading, account } = useAuth();
+  const { balance } = useSparksBalance(isAuthenticated ? account : null);
+  // Android draws the app under the system navigation bar (edge-to-edge), so the
+  // tab bar has to grow by the bar's height or the system buttons cover it.
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, 0);
 
   return (
     <Tabs
@@ -25,7 +33,10 @@ export default function TabLayout() {
           letterSpacing: -0.3,
         },
         headerShadowVisible: false,
-        tabBarStyle: styles.tabBar,
+        tabBarStyle: [
+          styles.tabBar,
+          { height: 62 + bottomInset, paddingBottom: 8 + bottomInset },
+        ],
         tabBarActiveTintColor: '#ffffff',
         tabBarInactiveTintColor: Palette.tabInactive,
         tabBarShowLabel: true,
@@ -39,7 +50,9 @@ export default function TabLayout() {
               accessibilityLabel="View wallet and Sparks"
             >
               <Zap size={14} color={Palette.accentGold} fill={Palette.accentGold} />
-              <Text style={styles.sparksPillText}>50</Text>
+              <Text style={styles.sparksPillText}>
+                {balance ? formatSparks(balance.balance) : '–'}
+              </Text>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity

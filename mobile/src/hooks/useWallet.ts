@@ -10,6 +10,7 @@ import {
 import { sparksRepository } from '@/repositories/sparksRepository';
 import { TipParams, isValidAddress } from '@/services/sparksService';
 import { useAuth } from '@/context/AuthContext';
+import { primeSparksBalance } from '@/hooks/useSparksBalance';
 
 export function useWallet() {
   const { user, account, getAccessToken } = useAuth();
@@ -54,6 +55,7 @@ export function useWallet() {
           welcomeClaimed: false,
         }
       );
+      if (bal) primeSparksBalance(activeAddress, bal);
       setTransactions(txs || []);
       setTopSupporters(supporters || []);
     } catch (err: any) {

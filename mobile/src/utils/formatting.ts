@@ -19,6 +19,16 @@ export function formatSparks(amount: number): string {
 }
 
 /**
+ * Formats a POL amount for display. Returns '' for zero or dust (< 0.0001),
+ * so tiny on-chain tips never show up as "7e-11".
+ */
+export function formatPol(amount?: number | string | null): string {
+  const value = Number(amount || 0);
+  if (!isFinite(value) || value < 0.0001) return '';
+  return value.toFixed(4).replace(/\.?0+$/, '');
+}
+
+/**
  * Formats a timestamp into relative time (e.g. 2h ago, 3d ago)
  */
 export function formatRelativeTime(timestamp: number): string {

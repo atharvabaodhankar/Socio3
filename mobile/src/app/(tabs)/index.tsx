@@ -15,16 +15,14 @@ import {
 import { router } from 'expo-router';
 import { useFeed } from '@/hooks/useFeed';
 import { useAuth } from '@/context/AuthContext';
-import { sparksRepository } from '@/repositories/sparksRepository';
 import { FeedMode } from '@/types/feed';
 import {
   PostCard,
   PostCardSkeleton,
   StorySkeleton,
   Avatar,
-  Modal,
-  PrimaryButton,
   Toast,
+  TipSheet,
   EmptyState,
   ErrorState,
 } from '@/components/ui';
@@ -65,57 +63,9 @@ export default function HomeScreen() {
     retry,
   } = useFeed();
 
-  const { user, account, getAccessToken, isAuthenticated, login } = useAuth();
+  const { isAuthenticated, login } = useAuth();
   const [tipModalPost, setTipModalPost] = useState<any | null>(null);
-  const [selectedTipAmount, setSelectedTipAmount] = useState<number>(10);
-  const [tippingPost, setTippingPost] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  const confirmTip = async () => {
-    if (!tipModalPost) return;
-    const currentAddress = account;
-    if (!currentAddress) {
-      setToastMessage('Please sign in to send Sparks');
-      return;
-    }
-
-    if (
-      tipModalPost.author &&
-      tipModalPost.author.toLowerCase() === currentAddress.toLowerCase()
-    ) {
-      setToastMessage('Cannot tip your own post');
-      return;
-    }
-
-    try {
-      setTippingPost(true);
-      const token = await getAccessToken();
-      const res = await sparksRepository.tipCreator(
-        {
-          fromAddress: currentAddress,
-          toAddress: tipModalPost.author,
-          amount: selectedTipAmount,
-          postId: tipModalPost.id,
-          fromName: user?.username || undefined,
-          toName: tipModalPost.authorName || undefined,
-        },
-        token
-      );
-
-      if (res.success) {
-        setToastMessage(
-          `Tipped ${selectedTipAmount} Sparks to ${tipModalPost.authorName || 'creator'}! ⚡️`
-        );
-        setTipModalPost(null);
-      } else {
-        setToastMessage(res.error || 'Failed to send Sparks tip');
-      }
-    } catch (err: any) {
-      setToastMessage(err?.message || 'Failed to dispatch tip');
-    } finally {
-      setTippingPost(false);
-    }
-  };
 
   return (
     <View style={styles.screen}>
@@ -223,10 +173,7 @@ export default function HomeScreen() {
                     key={creator.address}
                     style={styles.storyItem}
                     onPress={() =>
-                      router.push({
-                        pathname: '/profile',
-                        params: { address: creator.address },
-                      })
+                      router.push(`/user/${creator.address}`)
                     }
                     activeOpacity={0.8}
                     accessibilityLabel={`View ${creator.username}'s profile`}
@@ -272,6 +219,7 @@ export default function HomeScreen() {
             onLike={() => handleLike(item.id)}
             onComment={() => router.push(`/post/${item.id}`)}
             onTip={() => setTipModalPost(item)}
+            onAuthorPress={() => router.push(`/user/${item.author}`)}
             onShare={() => setToastMessage('Post link copied to clipboard')}
           />
         )}
@@ -313,56 +261,21 @@ export default function HomeScreen() {
         }
       />
 
-      {/* Tip Sparks Modal */}
-      <Modal
+      {/* Tip: creator is filled in from the post, just pick an amount */}
+      <TipSheet
         visible={Boolean(tipModalPost)}
         onClose={() => setTipModalPost(null)}
-        title="Tip Creator with Sparks"
-      >
-        <Text style={styles.tipDesc}>
-          Send Sparks to support this content creator. Gasless transaction powered by Pimlico on
-          Polygon Amoy.
-        </Text>
-        <View style={styles.packsRow}>
-          {[10, 25, 50, 100].map((amount) => (
-            <TouchableOpacity
-              key={amount}
-              onPress={() => setSelectedTipAmount(amount)}
-              style={[
-                styles.packChip,
-                selectedTipAmount === amount && styles.packChipActive,
-              ]}
-              accessibilityLabel={`Select ${amount} Sparks`}
-            >
-              <Zap
-                size={14}
-                color={selectedTipAmount === amount ? '#000000' : Palette.accentGold}
-                fill={selectedTipAmount === amount ? '#000000' : Palette.accentGold}
-              />
-              <Text
-                style={[
-                  styles.packText,
-                  selectedTipAmount === amount && styles.packTextActive,
-                ]}
-              >
-                {amount}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        <PrimaryButton
-          title={
-            tippingPost
-              ? 'Sending Tip...'
-              : `Confirm Tip (${selectedTipAmount} Sparks)`
-          }
-          onPress={confirmTip}
-          loading={tippingPost}
-          disabled={tippingPost}
-          style={{ marginTop: Spacing.xl }}
-        />
-      </Modal>
+        recipient={
+          tipModalPost
+            ? {
+                address: tipModalPost.author,
+                name: tipModalPost.authorUsername,
+                avatarUrl: tipModalPost.authorAvatarUrl,
+              }
+            : null
+        }
+        postId={tipModalPost?.id}
+      />
 
       {/* Action Toast */}
       <Toast
