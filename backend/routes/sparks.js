@@ -1,5 +1,5 @@
 // backend/routes/sparks.js
-// Sparks In-App Economy Routes
+// Sparks In-App Economy Routes with Privy Authentication & Input Validation
 
 import express from 'express';
 import {
@@ -10,19 +10,24 @@ import {
   getUserSparksTransactions,
   getTopSupporters
 } from '../services/sparksService.js';
+import { requireAuth } from '../middleware/auth.js';
 
 const router = express.Router();
 
 /**
+ * Validate standard Ethereum hex address
+ */
+const isValidAddress = (addr) => typeof addr === 'string' && /^0x[a-fA-F0-9]{40}$/.test(addr.trim());
+
+/**
  * GET /api/sparks/top-supporters/:creatorAddress
- * Query Firestore spark_transactions for tips received by toAddress == creatorAddress
- * Returns top 3 to 5 supporters with rank (Gold, Silver, Bronze)
+ * Query top supporters for a creator
  */
 router.get('/top-supporters/:creatorAddress', async (req, res) => {
   try {
     const { creatorAddress } = req.params;
-    if (!creatorAddress) {
-      return res.status(400).json({ error: 'creatorAddress is required' });
+    if (!creatorAddress || !isValidAddress(creatorAddress)) {
+      return res.status(400).json({ error: 'Valid creatorAddress is required' });
     }
 
     const supporters = await getTopSupporters(creatorAddress);
@@ -32,27 +37,27 @@ router.get('/top-supporters/:creatorAddress', async (req, res) => {
       supporters
     });
   } catch (err) {
-    console.error('[Sparks Route] Error getting top supporters:', err);
-    res.status(500).json({ error: 'Failed to fetch top supporters: ' + err.message });
+    console.error('[Sparks Route] Error getting top supporters:', err.message);
+    res.status(500).json({ error: 'Failed to fetch top supporters' });
   }
 });
 
 /**
  * GET /api/sparks/transactions/:address
- * Get user's Sparks transactions (tips, purchases, withdrawals, bonuses)
+ * Get user's Sparks transactions
  */
 router.get('/transactions/:address', async (req, res) => {
   try {
     const { address } = req.params;
-    if (!address) {
-      return res.status(400).json({ error: 'Address is required' });
+    if (!address || !isValidAddress(address)) {
+      return res.status(400).json({ error: 'Valid wallet address is required' });
     }
 
     const txs = await getUserSparksTransactions(address);
     res.status(200).json(txs);
   } catch (err) {
-    console.error('[Sparks Route] Error getting transactions:', err);
-    res.status(500).json({ error: 'Failed to fetch transactions: ' + err.message });
+    console.error('[Sparks Route] Error getting transactions:', err.message);
+    res.status(500).json({ error: 'Failed to fetch transactions' });
   }
 });
 
@@ -63,49 +68,55 @@ router.get('/transactions/:address', async (req, res) => {
 router.get('/balance/:address', async (req, res) => {
   try {
     const { address } = req.params;
-    if (!address) {
-      return res.status(400).json({ error: 'Address is required' });
+    if (!address || !isValidAddress(address)) {
+      return res.status(400).json({ error: 'Valid wallet address is required' });
     }
 
     const data = await getUserSparks(address);
     res.status(200).json(data);
   } catch (err) {
-    console.error('[Sparks Route] Error getting balance:', err);
-    res.status(500).json({ error: 'Failed to fetch sparks balance: ' + err.message });
+    console.error('[Sparks Route] Error getting balance:', err.message);
+    res.status(500).json({ error: 'Failed to fetch sparks balance' });
   }
 });
 
 /**
  * POST /api/sparks/claim-welcome
- * Claim 50 Free Welcome Sparks for new profile
+ * Claim 50 Free Welcome Sparks (Protected)
  */
-router.post('/claim-welcome', async (req, res) => {
+router.post('/claim-welcome', requireAuth, async (req, res) => {
   try {
-    const { userAddress } = req.body;
-    if (!userAddress) {
-      return res.status(400).json({ error: 'userAddress is required' });
+    let targetAddress = req.body.userAddress;
+
+    // If authenticated via Privy and caller didn't provide userAddress or provided smart account,
+    // fallback to user's verified primary wallet
+    if (!targetAddress && req.user?.allowedWallets?.length > 0) {
+      targetAddress = req.user.allowedWallets[0];
     }
 
-    const result = await claimWelcomeSparks(userAddress);
+    if (!targetAddress || !isValidAddress(targetAddress)) {
+      return res.status(400).json({ error: 'Valid userAddress is required' });
+    }
+
+    const result = await claimWelcomeSparks(targetAddress);
     if (!result.success) {
       return res.status(400).json(result);
     }
 
     res.status(200).json(result);
   } catch (err) {
-    console.error('[Sparks Route] Claim welcome error:', err);
-    res.status(500).json({ error: 'Failed to claim welcome sparks: ' + err.message });
+    console.error('[Sparks Route] Claim welcome error:', err.message);
+    res.status(500).json({ error: 'Failed to claim welcome sparks' });
   }
 });
 
 /**
  * POST /api/sparks/tip
- * Tip a creator with Sparks (Off-chain instant micro-transaction with zero gas)
+ * Tip a creator with Sparks (Protected)
  */
-router.post('/tip', async (req, res) => {
+router.post('/tip', requireAuth, async (req, res) => {
   try {
     const {
-      fromAddress,
       toAddress,
       amount,
       postId,
@@ -114,14 +125,28 @@ router.post('/tip', async (req, res) => {
       toName
     } = req.body;
 
-    if (!fromAddress || !toAddress || !amount) {
-      return res.status(400).json({ error: 'Missing fromAddress, toAddress, or amount' });
+    let fromAddress = req.body.fromAddress;
+    if (!fromAddress && req.user?.allowedWallets?.length > 0) {
+      fromAddress = req.user.allowedWallets[0];
+    }
+
+    if (!fromAddress || !isValidAddress(fromAddress)) {
+      return res.status(400).json({ error: 'Valid fromAddress is required' });
+    }
+
+    if (!toAddress || !isValidAddress(toAddress)) {
+      return res.status(400).json({ error: 'Valid toAddress is required' });
+    }
+
+    const tipAmount = parseInt(amount, 10);
+    if (isNaN(tipAmount) || tipAmount <= 0) {
+      return res.status(400).json({ error: 'amount must be a positive integer' });
     }
 
     const result = await tipCreatorWithSparks({
       fromAddress,
       toAddress,
-      amount,
+      amount: tipAmount,
       postId,
       message,
       fromName,
@@ -137,24 +162,37 @@ router.post('/tip', async (req, res) => {
 
 /**
  * POST /api/sparks/withdraw
- * Creator requests payout of Sparks to their UPI ID
+ * Creator requests payout of Sparks to their UPI ID (Protected)
  */
-router.post('/withdraw', async (req, res) => {
+router.post('/withdraw', requireAuth, async (req, res) => {
   try {
     const {
-      userAddress,
       sparksAmount,
       upiId,
       userName
     } = req.body;
 
-    if (!userAddress || !sparksAmount || !upiId) {
-      return res.status(400).json({ error: 'Missing userAddress, sparksAmount, or upiId' });
+    let userAddress = req.body.userAddress;
+    if (!userAddress && req.user?.allowedWallets?.length > 0) {
+      userAddress = req.user.allowedWallets[0];
+    }
+
+    if (!userAddress || !isValidAddress(userAddress)) {
+      return res.status(400).json({ error: 'Valid userAddress is required' });
+    }
+
+    const amount = parseInt(sparksAmount, 10);
+    if (isNaN(amount) || amount < 100) {
+      return res.status(400).json({ error: 'sparksAmount must be at least 100 Sparks' });
+    }
+
+    if (!upiId || !upiId.includes('@')) {
+      return res.status(400).json({ error: 'Valid upiId is required' });
     }
 
     const result = await requestWithdrawalToUpi({
       userAddress,
-      sparksAmount,
+      sparksAmount: amount,
       upiId,
       userName
     });
