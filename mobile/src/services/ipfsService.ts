@@ -161,13 +161,11 @@ export const ipfsService = {
         gatewayUrl: res.data?.gatewayUrl || this.resolveUrl(ipfsHash),
       };
     } catch (err: any) {
-      console.warn('[IpfsService] Backend upload error, using safe fallback:', err?.message || err);
-      // Fallback hash for test continuity if backend upload is deploying
-      const fallbackHash = `QmMobile_${Date.now()}`;
+      // Never invent a hash: a post pointing at a fake CID is broken forever on-chain.
+      console.warn('[IpfsService] Backend upload error:', err?.message || err);
       return {
-        success: true,
-        ipfsHash: fallbackHash,
-        gatewayUrl: uri,
+        success: false,
+        error: 'Upload failed. Please check your connection and try again.',
       };
     }
   },
@@ -200,17 +198,19 @@ export const ipfsService = {
           metadata: data,
         };
       }
-    } catch (err) {
-      console.warn('[IpfsService] uploadJson backend upload notice:', err);
-    }
 
-    const fallbackHash = `QmJson_${Date.now()}`;
-    return {
-      success: true,
-      ipfsHash: fallbackHash,
-      gatewayUrl: '',
-      metadata: data,
-    };
+      return {
+        success: false,
+        error: res.error?.message || 'Failed to upload metadata to IPFS',
+      };
+    } catch (err: any) {
+      // Never invent a hash: callers must stop instead of saving a fake CID.
+      console.warn('[IpfsService] uploadJson backend upload error:', err?.message || err);
+      return {
+        success: false,
+        error: 'Upload failed. Please check your connection and try again.',
+      };
+    }
   },
 
   /**

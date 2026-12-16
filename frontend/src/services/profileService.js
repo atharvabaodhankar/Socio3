@@ -52,28 +52,11 @@ export const saveUserProfile = async (signerOrSmartClient, profileData) => {
       userAddress = await signerOrSmartClient.getAddress();
     }
 
-    // Upload profile data to IPFS
-    const profileBlob = new Blob([JSON.stringify(profileData)], { type: "application/json" });
-    const profileFile = new File([profileBlob], "profile.json", { type: "application/json" });
-
-    // Upload profile JSON
-    const formData = new FormData();
-    formData.append('file', profileFile);
-    formData.append('pinataMetadata', JSON.stringify({ name: `socio3-profile-${Date.now()}` }));
-    
-    const { PINATA_CONFIG } = await import("../config/pinata");
-    const response = await fetch('https://api.pinata.cloud/pinning/pinFileToIPFS', {
-      method: 'POST',
-      headers: {
-        'pinata_api_key': PINATA_CONFIG.apiKey,
-        'pinata_secret_api_key': PINATA_CONFIG.apiSecret
-      },
-      body: formData
-    });
-
-    if (!response.ok) throw new Error(`IPFS upload failed: ${response.status}`);
-    const uploadResult = await response.json();
-    const ipfsHash = uploadResult.IpfsHash;
+    // Upload profile data to IPFS (via the backend: login check, no keys in the browser)
+    const { uploadJsonToIPFS } = await import("../config/pinata");
+    const uploadResult = await uploadJsonToIPFS(profileData, "profile.json");
+    if (!uploadResult.success) throw new Error(`IPFS upload failed: ${uploadResult.error}`);
+    const ipfsHash = uploadResult.ipfsHash;
 
     let txHash = '';
     

@@ -73,6 +73,7 @@ const SparksModal = ({ isOpen, onClose, userAddress, currentSparks = 0, onSparks
       const totalSparks = selectedPack.sparks + selectedPack.bonus;
       const res = await initiatePayuPayment({
         userAddress,
+        packId: selectedPack.id,
         sparksCount: totalSparks,
         inrAmount: selectedPack.priceInr,
         firstname: 'Socio3 User',
@@ -120,6 +121,7 @@ const SparksModal = ({ isOpen, onClose, userAddress, currentSparks = 0, onSparks
       const totalSparks = selectedPack.sparks + selectedPack.bonus;
       const res = await simulatePayuSuccess({
         userAddress,
+        packId: selectedPack.id,
         sparksCount: totalSparks,
         inrAmount: selectedPack.priceInr
       });

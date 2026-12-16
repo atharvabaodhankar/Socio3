@@ -10,8 +10,10 @@ import { sparksRepository } from '@/repositories/sparksRepository';
 import { useAuth } from '@/context/AuthContext';
 
 export function usePostDetails(postId: string) {
-  const { user, smartAccountClient, getAccessToken } = useAuth();
-  const currentAddress = user?.address || '0xf5caf845421a21d2326f3ba04fb99ed0f75b8465';
+  const { user, account, smartAccountClient, getAccessToken } = useAuth();
+  // Same address as the Wallet screen and the web app (smart account first),
+  // so likes, comments and tips all belong to one identity. Null when signed out.
+  const currentAddress = account;
 
   const [post, setPost] = useState<Post | null>(null);
   const [comments, setComments] = useState<Comment[]>([]);
@@ -73,6 +75,10 @@ export function usePostDetails(postId: string) {
 
   const handleLike = async () => {
     if (!post) return;
+    if (!currentAddress) {
+      setError('Please sign in to like posts');
+      return;
+    }
     const currentLikes = post.likesCount ?? 0;
     const wasLiked = Boolean(post.hasLiked);
     const nextLiked = !wasLiked;
@@ -118,6 +124,10 @@ export function usePostDetails(postId: string) {
 
   const handleAddComment = async (): Promise<boolean> => {
     if (!commentText.trim()) return false;
+    if (!currentAddress) {
+      setError('Please sign in to comment');
+      return false;
+    }
     try {
       setIsSubmitting(true);
       setError(null);
@@ -168,6 +178,10 @@ export function usePostDetails(postId: string) {
 
   const handleTipPost = async (amount: number): Promise<boolean> => {
     if (!post || amount <= 0) return false;
+    if (!currentAddress) {
+      setError('Please sign in to send Sparks');
+      return false;
+    }
     try {
       const token = await getAccessToken();
       const res = await sparksRepository.tipCreator(

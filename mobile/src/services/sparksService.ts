@@ -219,7 +219,13 @@ export const sparksService = {
           type = 'welcome';
         } else if (tx.type === 'withdrawal') {
           type = 'withdrawal';
-        } else if (tx.type === 'payu_purchase' || tx.type === 'credit') {
+        } else if (
+          tx.type === 'payu_purchase' ||
+          tx.type === 'payu_upi' ||
+          tx.type === 'payu_sandbox_simulation' ||
+          tx.type === 'withdrawal_refund' ||
+          tx.type === 'credit'
+        ) {
           type = 'credit';
         }
 
@@ -239,7 +245,12 @@ export const sparksService = {
           fromAddress: tx.fromAddress,
           toAddress: tx.toAddress,
           timestamp,
-          status: tx.status === 'success' ? 'completed' : tx.status || 'completed',
+          status:
+            tx.status === 'success' || tx.status === 'refunded'
+              ? 'completed'
+              : tx.status === 'processing' || tx.status === 'pending_review'
+                ? 'pending'
+                : tx.status || 'completed',
           message: tx.message || '',
           description: tx.description || '',
           fromName: tx.fromName || '',

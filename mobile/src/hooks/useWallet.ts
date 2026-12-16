@@ -12,11 +12,10 @@ import { TipParams, isValidAddress } from '@/services/sparksService';
 import { useAuth } from '@/context/AuthContext';
 
 export function useWallet() {
-  const { user, getAccessToken } = useAuth();
-  const activeAddress =
-    user?.smartAccountAddress ||
-    user?.address ||
-    '0xf5caf845421a21d2326f3ba04fb99ed0f75b8465';
+  const { user, account, getAccessToken } = useAuth();
+  // Same identity the web app uses: smart account when ready, else the wallet.
+  // No fallback address: signed-out users have no wallet to show or spend from.
+  const activeAddress = account;
 
   const [balanceData, setBalanceData] = useState<SparksBalance | null>(null);
   const [transactions, setTransactions] = useState<SparksTransaction[]>([]);
@@ -28,6 +27,14 @@ export function useWallet() {
   const [error, setError] = useState<string | null>(null);
 
   const loadWallet = useCallback(async () => {
+    if (!activeAddress) {
+      setBalanceData(null);
+      setTransactions([]);
+      setTopSupporters([]);
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
       setError(null);
@@ -70,6 +77,11 @@ export function useWallet() {
   }, [loadWallet]);
 
   const handleClaimWelcome = async (): Promise<boolean> => {
+    if (!activeAddress) {
+      setError('Please sign in to claim your Welcome Sparks');
+      return false;
+    }
+
     if (balanceData?.welcomeClaimed) {
       setMessage('You have already claimed your 50 Welcome Sparks bonus!');
       return false;
@@ -112,6 +124,11 @@ export function useWallet() {
   const handleSendTip = async (
     params: Omit<TipParams, 'fromAddress'>
   ): Promise<boolean> => {
+    if (!activeAddress) {
+      setError('Please sign in to send Sparks');
+      return false;
+    }
+
     const toAddress = params.toAddress.toLowerCase().trim();
 
     // Client-side validations

@@ -60,7 +60,7 @@ const PayoutReceiptModal = ({ isOpen, onClose, transaction }) => {
 
   // Status handling
   const isFailed = transaction.status === 'failed' || transaction.status === 'rejected';
-  const isPending = transaction.status === 'pending';
+  const isPending = ['pending', 'processing', 'pending_review'].includes(transaction.status);
   const status = isFailed
     ? { label: 'Failed', icon: XCircle, className: 'bg-red-500/10 border-red-500/20 text-red-400' }
     : isPending

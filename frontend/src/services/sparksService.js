@@ -3,6 +3,7 @@
 
 import { db } from '../config/firebase';
 import { doc, onSnapshot } from 'firebase/firestore';
+import { authHeaders } from './authToken';
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:3001';
 
@@ -125,7 +126,7 @@ export const claimWelcomeSparks = async (userAddress) => {
   if (!userAddress) throw new Error('User address required');
   const res = await fetch(`${SERVER_URL}/api/sparks/claim-welcome`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: await authHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ userAddress: userAddress.toLowerCase() })
   });
 
@@ -156,7 +157,7 @@ export const tipWithSparks = async ({
 
   const res = await fetch(`${SERVER_URL}/api/sparks/tip`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: await authHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({
       fromAddress: fromAddress.toLowerCase(),
       toAddress: toAddress.toLowerCase(),
@@ -188,7 +189,7 @@ export const requestWithdrawalToUpi = async ({
 }) => {
   const res = await fetch(`${SERVER_URL}/api/sparks/withdraw`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: await authHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({
       userAddress: userAddress.toLowerCase(),
       sparksAmount: parseInt(sparksAmount, 10),
@@ -211,6 +212,7 @@ export const requestWithdrawalToUpi = async ({
  */
 export const initiatePayuPayment = async ({
   userAddress,
+  packId,
   sparksCount,
   inrAmount,
   firstname = 'Socio3 User',
@@ -223,13 +225,13 @@ export const initiatePayuPayment = async ({
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       userAddress: userAddress.toLowerCase(),
+      packId,
       sparksCount,
       inrAmount,
       firstname,
       email,
       phone,
-      origin: clientOrigin,
-      backendUrl: SERVER_URL
+      origin: clientOrigin
     })
   });
 
@@ -243,12 +245,13 @@ export const initiatePayuPayment = async ({
 /**
  * Simulate PayU payment success in sandbox mode (instant credit for testing)
  */
-export const simulatePayuSuccess = async ({ userAddress, sparksCount, inrAmount }) => {
+export const simulatePayuSuccess = async ({ userAddress, packId, sparksCount, inrAmount }) => {
   const res = await fetch(`${SERVER_URL}/api/payu/simulate-success`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       userAddress: userAddress.toLowerCase(),
+      packId,
       sparksCount,
       inrAmount
     })

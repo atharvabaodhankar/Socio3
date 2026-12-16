@@ -8,7 +8,8 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
+import { pathToFileURL } from 'node:url';
 import ipfsRouter from './routes/ipfs.js';
 import faucetRouter from './routes/faucet.js';
 import feedRouter from './routes/feed.js';
@@ -35,9 +36,14 @@ app.use(helmet({
 // ─── Rate Limiting (Fix 9) ────────────────────────────────────────────────────
 
 // Global rate limiter: 200 requests per 15 minutes per IP
+// Render sits behind Cloudflare: key on the real client IP Cloudflare reports,
+// otherwise many users behind one Cloudflare edge would share one bucket.
+const clientKey = (req) => ipKeyGenerator(req.get('cf-connecting-ip') || req.ip || '');
+
 const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 200,
+  keyGenerator: clientKey,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many requests from this IP, please try again later', code: 'RATE_LIMIT_EXCEEDED' }
@@ -48,6 +54,7 @@ app.use('/api/', globalLimiter);
 const sparksLimiter = rateLimit({
   windowMs: 5 * 60 * 1000,
   max: 40,
+  keyGenerator: clientKey,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many Sparks operations, please slow down', code: 'SPARKS_RATE_LIMIT' }
@@ -58,6 +65,9 @@ app.use('/api/sparks/', sparksLimiter);
 const payuLimiter = rateLimit({
   windowMs: 5 * 60 * 1000,
   max: 30,
+  keyGenerator: clientKey,
+  // PayU's own server-to-server webhook calls share PayU's IPs: don't throttle them here.
+  skip: (req) => req.path === '/webhook',
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many payment requests, please try again later', code: 'PAYU_RATE_LIMIT' }
@@ -156,8 +166,11 @@ export default app;
 
 // ─── Start Server (Only when run directly, not when imported by test suites) ───
 
-if (process.env.NODE_ENV !== 'test' && import.meta.url === `file://${process.argv[1]}`) {
+const isRunDirectly = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (process.env.NODE_ENV !== 'test' && isRunDirectly) {
   const { cacheTrendingFeed } = await import('./routes/feed.js');
+  const { reconcileOpenPayments } = await import('./services/payuReconcile.js');
 
   app.listen(PORT, () => {
     console.log(`[Server] Socio3 backend running on port ${PORT}`);
@@ -170,5 +183,10 @@ if (process.env.NODE_ENV !== 'test' && import.meta.url === `file://${process.arg
         cacheTrendingFeed().catch((err) => console.error('[Scheduler Run Error]', err));
       }, 15 * 60 * 1000);
     }, 5000);
+
+    // Settle PayU payments whose browser callback never arrived (closed tab etc.)
+    setInterval(() => {
+      reconcileOpenPayments().catch((err) => console.error('[PayU Reconcile Error]', err.message));
+    }, 10 * 60 * 1000);
   });
 }

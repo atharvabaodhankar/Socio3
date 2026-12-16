@@ -7,7 +7,34 @@ import { generatePayuHash, verifyPayuReverseHash } from '../services/payu.js';
 import { executePayuPayout } from '../services/payuPayouts.js';
 import { resolveSafeOrigin } from '../routes/payu.js';
 import { isValidIpfsCid, getSafeGatewayBase } from '../routes/ipfs.js';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireAuthStrict } from '../middleware/auth.js';
+import { setSmartAccountResolver } from '../services/smartAccount.js';
+import { findSparkPack, packTotalSparks } from '../config/sparksPacks.js';
+
+// Mock (unsigned) tokens are only accepted under NODE_ENV=test.
+process.env.NODE_ENV = 'test';
+delete process.env.PRIVY_APP_ID;
+delete process.env.PRIVY_APP_SECRET;
+delete process.env.REQUIRE_AUTH;
+
+// Deterministic "smart account" for owner wallets, no chain access needed.
+const smartAccountOf = (owner) => `0x${'5a'.repeat(10)}${owner.slice(-20)}`.toLowerCase();
+setSmartAccountResolver(async (owner) => smartAccountOf(owner));
+
+const mockToken = (payload) =>
+  `mock.${Buffer.from(JSON.stringify(payload)).toString('base64')}.mock`;
+
+const runMiddleware = async (middleware, req) => {
+  const out = { statusCode: 0, body: null, nextCalled: false };
+  const res = {
+    status: (code) => {
+      out.statusCode = code;
+      return { json: (data) => { out.body = data; } };
+    }
+  };
+  await middleware(req, res, () => { out.nextCalled = true; });
+  return out;
+};
 
 let passed = 0;
 let failed = 0;
@@ -30,14 +57,22 @@ console.log('========================================\n');
 // ── FIX 1: Firestore Security ──────────────────────────────────────────────────
 console.log('[Fix 1: Firestore Security]');
 
-await runTest('Firestore rules block client writes on users_sparks and spark_withdrawals', async () => {
-  import('fs').then(fs => {
-    const rules = fs.readFileSync('firestore.rules', 'utf8');
-    assert(rules.includes('match /users_sparks/{userId}'), 'Missing users_sparks rule');
-    assert(rules.includes('allow write: if false;'), 'users_sparks must disallow client writes');
-    assert(rules.includes('match /spark_withdrawals/{withdrawId}'), 'Missing spark_withdrawals rule');
-    assert(rules.includes('allow read, write: if false;'), 'spark_withdrawals must be strictly private');
-  });
+await runTest('Firestore rules lock Sparks collections and have no catch-all read', async () => {
+  const fs = await import('fs');
+  const rules = fs.readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8')
+    .replace(/\/\/.*$/gm, ''); // ignore comments
+  const block = (name) => {
+    const start = rules.indexOf(`match /${name}/`);
+    assert(start !== -1, `Missing ${name} rule`);
+    return rules.slice(start, rules.indexOf('\n    }', start));
+  };
+  assert(block('users_sparks').includes('allow write: if false;'), 'users_sparks must disallow client writes');
+  assert(block('spark_withdrawals').includes('allow read, write: if false;'), 'spark_withdrawals must be private');
+  assert(block('payment_intents').includes('allow read, write: if false;'), 'payment_intents must be private');
+  assert(block('spark_transactions').includes('allow read, write: if false;'), 'spark_transactions must be private');
+  // Firestore ORs matching rules: a recursive wildcard that allows reads would
+  // re-open every private collection above.
+  assert(!/match \/\{document=\*\*\}/.test(rules), 'Rules must not contain a {document=**} catch-all');
 });
 
 // ── FIX 2: Privy Auth & Impersonation Prevention ──────────────────────────────
@@ -96,6 +131,60 @@ await runTest('Accepts request when user wallet matches authenticated claims', a
   await requireAuth(req, res, () => { nextCalled = true; });
   assert.strictEqual(nextCalled, true, 'Next should be called for authorized wallet');
   assert.strictEqual(req.user.allowedWallets[0], legitAddress.toLowerCase());
+});
+
+await runTest('Accepts the smart account derived from a linked wallet', async () => {
+  const owner = '0x6666666666666666666666666666666666666666';
+  const out = await runMiddleware(requireAuth, {
+    headers: { authorization: `Bearer ${mockToken({ sub: 'did:privy:u1', address: owner })}` },
+    body: { fromAddress: smartAccountOf(owner), toAddress: '0x4444444444444444444444444444444444444444', amount: 5 }
+  });
+  assert.strictEqual(out.nextCalled, true, 'Smart account of the signed-in owner must be accepted');
+});
+
+await runTest('Rejects acting as any address when the token has no wallets', async () => {
+  const out = await runMiddleware(requireAuth, {
+    headers: { authorization: `Bearer ${mockToken({ sub: 'did:privy:nowallet' })}` },
+    body: { fromAddress: '0x1111111111111111111111111111111111111111' }
+  });
+  assert.strictEqual(out.statusCode, 403);
+  assert.strictEqual(out.body.code, 'WALLET_MISMATCH');
+});
+
+await runTest('Fails closed outside tests when Privy credentials are missing', async () => {
+  process.env.NODE_ENV = 'production';
+  try {
+    const out = await runMiddleware(requireAuth, {
+      headers: { authorization: `Bearer ${mockToken({ sub: 'x', address: '0x3333333333333333333333333333333333333333' })}` },
+      body: { fromAddress: '0x3333333333333333333333333333333333333333' }
+    });
+    assert.strictEqual(out.nextCalled, false, 'Unsigned token must never pass in production');
+    assert.strictEqual(out.statusCode, 503);
+    assert.strictEqual(out.body.code, 'AUTH_NOT_CONFIGURED');
+  } finally {
+    process.env.NODE_ENV = 'test';
+  }
+});
+
+await runTest('Tokenless requests: allowed only while REQUIRE_AUTH is off; strict routes always reject', async () => {
+  const req = { headers: {}, body: { fromAddress: '0x1111111111111111111111111111111111111111' }, originalUrl: '/api/sparks/tip' };
+  assert.strictEqual((await runMiddleware(requireAuth, req)).nextCalled, true);
+  process.env.REQUIRE_AUTH = 'true';
+  try {
+    const out = await runMiddleware(requireAuth, req);
+    assert.strictEqual(out.statusCode, 401);
+  } finally {
+    delete process.env.REQUIRE_AUTH;
+  }
+  const strict = await runMiddleware(requireAuthStrict, { headers: {}, body: undefined, originalUrl: '/api/ipfs/upload' });
+  assert.strictEqual(strict.statusCode, 401, 'Upload must require a token');
+});
+
+await runTest('Sparks pack prices come from the server table', async () => {
+  assert.strictEqual(findSparkPack({ packId: 'popular' }).priceInr, 199);
+  assert.strictEqual(packTotalSparks(findSparkPack({ sparksCount: 550 })), 550);
+  assert.strictEqual(findSparkPack({ sparksCount: 10000 }), null, 'Unknown pack sizes must be rejected');
+  assert.strictEqual(findSparkPack({ packId: '__proto__' }), null);
 });
 
 // ── FIX 3: Simulated PayU Endpoint ─────────────────────────────────────────────
@@ -181,6 +270,22 @@ await runTest('PayU Callback rejects forged or tampered signatures', async () =>
 
   const verification = verifyPayuReverseHash(forgedPayload);
   assert.strictEqual(verification.isValid, false, 'Forged payload must be rejected');
+});
+
+await runTest('Live mode refuses the public sandbox PayU credentials', async () => {
+  const saved = ['PAYU_MODE', 'PAYU_MERCHANT_KEY', 'PAYU_MERCHANT_SALT'].map((k) => [k, process.env[k]]);
+  process.env.PAYU_MODE = 'live';
+  delete process.env.PAYU_MERCHANT_KEY;
+  delete process.env.PAYU_MERCHANT_SALT;
+  try {
+    assert.throws(() => generatePayuHash({ txnid: 'T1', amount: '199', productinfo: 'p', firstname: 'f', email: 'e' }), /must be set/);
+    assert.throws(() => verifyPayuReverseHash({ status: 'success', txnid: 'T1', amount: '199', hash: 'x' }), /must be set/);
+  } finally {
+    for (const [k, v] of saved) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
 });
 
 await runTest('Safe redirect allowlist blocks open redirect attempts', async () => {
