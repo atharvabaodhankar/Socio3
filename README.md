@@ -3,7 +3,7 @@
 > [!WARNING]
 > **This project is retired and no longer maintained.** The repository is kept as a public record of how Socio3 V2 was built. The contracts live on a testnet (Polygon Amoy), the hosted services may be switched off at any time, and issues or pull requests will not be answered.
 >
-> TODO (owner): Date: 18/12/2026
+> Date: 18/12/2026
 
 Socio3 is an Instagram-style social app built on Web3. Posts, follows, likes and tips are recorded by smart contracts, media lives on IPFS, and users can sign in with Google or email and use the app without paying gas.
 
