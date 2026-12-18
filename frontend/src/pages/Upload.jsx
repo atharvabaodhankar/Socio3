@@ -142,7 +142,6 @@ const Upload = () => {
 
       // Background upload didn't finish with a result: upload (and moderate) now.
       if (!imageHash) {
-        console.log('Uploading image to IPFS...');
         const image = await uploadImageToIPFS(selectedFile);
         if (!image.success) {
           if (image.nsfw) updateValidationStatus('unsafe');
@@ -152,12 +151,10 @@ const Upload = () => {
       }
 
       // Upload the post metadata WITH the caption
-      console.log('Uploading metadata to IPFS...');
       const finalPinataResult = await uploadMetadataToPinata(imageHash, caption);
       if (!finalPinataResult.success) throw new Error(finalPinataResult.error);
 
       // Create post on blockchain
-      console.log('Creating post on blockchain...');
       const postResult = await createPost(finalPinataResult.ipfsHash);
       
       // Save post settings & index for search

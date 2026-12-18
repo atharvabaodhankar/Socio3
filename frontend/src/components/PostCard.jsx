@@ -198,7 +198,6 @@ const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
 
   const handleShare = async (e) => {
     e.stopPropagation(); // Prevent triggering post click
-    console.log("Share button clicked!", post);
 
     const postUrl = `${window.location.origin}/post/${post.id}/${post.author}`;
     const shareText = post.caption
@@ -209,13 +208,10 @@ const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
         }"`
       : `Check out this post by ${getDisplayName(post.author)} on Socio3`;
 
-    console.log("Share URL:", postUrl);
-    console.log("Share text:", shareText);
 
     // Try native Web Share API first (mobile/modern browsers)
     if (navigator.share) {
       try {
-        console.log("Using native share API");
         await navigator.share({
           title: "Socio3 Post",
           text: shareText,
@@ -232,7 +228,6 @@ const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
 
     // Fallback: Copy to clipboard
     try {
-      console.log("Using clipboard fallback");
       await navigator.clipboard.writeText(`${shareText}\n\n${postUrl}`);
 
       // Show success feedback
@@ -242,7 +237,6 @@ const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
       console.error("Clipboard error:", clipboardError);
 
       // Final fallback: Show share modal with options
-      console.log("Opening share modal");
       setShowShareModal(true);
     }
   };
@@ -254,7 +248,6 @@ const PostCard = ({ post, onLike, onTip, onComment, onClick }) => {
       setIsLoading(true);
       
       // Call smart contract reportPost function
-      console.log('Reporting post:', post.id, 'Type:', reportType, 'Reason:', reason);
       const tx = await reportPost(post.id, reportType, reason);
       
       // Save report to Firebase for tracking

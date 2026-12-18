@@ -59,7 +59,6 @@ export const indexPostForSearch = async (postId, caption, hashtags = [], authorA
       searchTerms
     }, { merge: true });
 
-    console.log(`[Search Index] Successfully indexed post ${postId}`);
   } catch (error) {
     console.error(`[Search Index] Failed to index post ${postId}:`, error.message);
   }

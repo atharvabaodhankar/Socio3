@@ -6,7 +6,6 @@ const SERVER_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:3001';
 
 export const requestTestPOLAdmin = async (address) => {
   try {
-    console.log(`[Faucet] Requesting test POL for: ${address}`);
 
     const response = await fetch(`${SERVER_URL}/api/faucet`, {
       method: 'POST',
@@ -21,7 +20,6 @@ export const requestTestPOLAdmin = async (address) => {
       throw new Error(data.error || 'Faucet request failed');
     }
 
-    console.log('[Faucet] Success:', data);
     return {
       success: true,
       transactionHash: data.transactionHash,
@@ -52,7 +50,6 @@ export const checkUserNeedsPOL = async (provider, address) => {
   try {
     const balance = await provider.getBalance(address);
     const balanceInEth = parseFloat(balance.toString()) / 1e18;
-    console.log(`[Faucet] User balance: ${balanceInEth} POL`);
     return balanceInEth < 0.01;
   } catch (error) {
     console.error('[Faucet] Balance check failed:', error);

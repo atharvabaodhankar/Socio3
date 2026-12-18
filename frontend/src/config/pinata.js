@@ -47,13 +47,11 @@ export const uploadJsonToIPFS = async (data, filename = 'metadata.json') => {
 const compressImage = async (file) => {
   if (!file.type || !file.type.startsWith('image/') || file.type === 'image/gif') return file;
   try {
-    console.log(`[Upload] Original size: ${(file.size / 1024 / 1024).toFixed(2)} MB`);
     const compressed = await imageCompression(file, {
       maxSizeMB: 1,
       maxWidthOrHeight: 1920,
       useWebWorker: true,
     });
-    console.log(`[Upload] Compressed size: ${(compressed.size / 1024 / 1024).toFixed(2)} MB`);
     return compressed;
   } catch (error) {
     console.warn('Image compression failed, falling back to original file:', error);
@@ -123,12 +121,6 @@ export const fetchPostMetadata = async (metadataHash) => {
     }
 
     const metadata = await response.json();
-
-    // Log cache status in development
-    if (import.meta.env.DEV) {
-      const status = metadata.cached ? 'HIT' : 'MISS';
-      console.debug(`[IPFS Cache] ${status} — ${metadataHash.slice(0, 12)}...`);
-    }
 
     return metadata;
 

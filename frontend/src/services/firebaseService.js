@@ -69,7 +69,6 @@ export const likePost = async (postId, userAddress) => {
       });
     }
 
-    console.log(`[Firebase] Liked post ${postIdStr}`);
   } catch (error) {
     console.error('Error liking post:', error);
     throw error;
@@ -108,7 +107,6 @@ export const unlikePost = async (postId, userAddress) => {
       likeCount: increment(-1)
     }, { merge: true });
 
-    console.log(`[Firebase] Unliked post ${postIdStr}`);
   } catch (error) {
     console.error('Error unliking post:', error);
     throw error;
@@ -194,7 +192,6 @@ export const addComment = async (postId, userAddress, comment, extraData = {}) =
       });
     }
 
-    console.log(`[Firebase] Added comment to post ${postIdStr}`);
     return docRef.id;
   } catch (error) {
     console.error('Error adding comment:', error);
@@ -322,7 +319,6 @@ export const incrementShareCount = async (postId) => {
       });
     }
 
-    console.log(`[Firebase] Incremented share count for post ${String(postId)}`);
   } catch (error) {
     console.error('Error incrementing share count:', error);
     throw error;
@@ -387,7 +383,6 @@ export const recordWelcomeGift = async (userAddress, txHash, chainId = 80002) =>
       giftSent: true
     });
 
-    console.log(`[Firebase] Recorded welcome gift for ${userAddress} on chain ${chainId}`);
   } catch (error) {
     console.error('Error recording welcome gift:', error);
     throw error;
@@ -411,7 +406,6 @@ export const recordFailedWelcomeGift = async (userAddress, error, chainId = 8000
       giftSent: false
     });
 
-    console.log(`[Firebase] Recorded failed welcome gift for ${userAddress}`);
   } catch (firebaseError) {
     console.error('Error recording failed welcome gift:', firebaseError);
   }
@@ -516,7 +510,6 @@ export const createOrGetChat = async (currentUserAddress, otherUserAddress) => {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
       });
-      console.log('[Chat] Created new chat:', chatId);
     } else {
       // Update timestamp to bring chat to top
       await setDoc(chatRef, {
@@ -556,7 +549,6 @@ export const sendMessage = async (chatId, senderAddress, text) => {
       updatedAt: serverTimestamp()
     }, { merge: true });
 
-    console.log('[Chat] Message sent and chat updated:', chatId);
     return true;
   } catch (error) {
     console.error('Error sending message:', error);
@@ -595,7 +587,6 @@ export const subscribeToMyChats = (userAddress, callback, onError) => {
       orderBy('lastMessageTime', 'desc')
     );
 
-    console.log('[Firebase] Setting up chat subscription for:', userAddress);
 
     return onSnapshot(q, 
       (querySnapshot) => {
@@ -607,7 +598,6 @@ export const subscribeToMyChats = (userAddress, callback, onError) => {
             ...data
           });
         });
-        console.log('[Firebase] Chat snapshot received:', chats.length, 'chats');
         callback(chats);
       },
       (error) => {
@@ -692,7 +682,6 @@ export const deleteMessage = async (chatId, messageId) => {
   try {
     const messageRef = doc(db, CHATS_COLLECTION, chatId, 'messages', messageId);
     await deleteDoc(messageRef);
-    console.log('[Chat] Message deleted:', messageId);
     return true;
   } catch (error) {
     console.error('Error deleting message:', error);
@@ -712,7 +701,6 @@ export const editMessage = async (chatId, messageId, newText) => {
       edited: true,
       editedAt: serverTimestamp()
     }, { merge: true });
-    console.log('[Chat] Message edited:', messageId);
     return true;
   } catch (error) {
     console.error('Error editing message:', error);
@@ -751,7 +739,6 @@ export const addReaction = async (chatId, messageId, userAddress, emoji) => {
         reactions
       }, { merge: true });
 
-      console.log('[Chat] Reaction updated:', messageId);
       return true;
     }
   } catch (error) {

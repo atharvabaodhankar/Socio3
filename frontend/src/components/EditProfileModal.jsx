@@ -89,8 +89,6 @@ const EditProfileModal = ({ isOpen, onClose, onProfileUpdate }) => {
       const { getUsername } = await import('../services/profileService');
       const blockchainUsername = await getUsername(provider, account);
       
-      console.log('[EditProfileModal] Profile from IPFS:', profile);
-      console.log('[EditProfileModal] Username from blockchain:', blockchainUsername);
       
       if (profile && profile.exists) {
         // Merge with default values, prioritizing blockchain username
@@ -151,12 +149,10 @@ const EditProfileModal = ({ isOpen, onClose, onProfileUpdate }) => {
     
     try {
       setGettingPOL(true);
-      console.log('[GetPOL] Requesting POL for new user...');
       
       const result = await requestTestPOLAdmin(account);
       
       if (result.success) {
-        console.log('[GetPOL] POL sent successfully:', result);
         await markUserAsWelcomed(account, result);
         setNeedsPOL(false);
         setSuccessMessage(`Great! We've sent you ${result.amount} POL. You can now create your profile!`);
@@ -260,7 +256,6 @@ const EditProfileModal = ({ isOpen, onClose, onProfileUpdate }) => {
       // Create/update Firebase mapping for search
       try {
         await createUserMapping(account, result.profile || result);
-        console.log('Firebase user mapping created/updated');
       } catch (firebaseError) {
         console.error('Error creating Firebase mapping:', firebaseError);
         // Don't fail the whole operation if Firebase fails
@@ -274,12 +269,10 @@ const EditProfileModal = ({ isOpen, onClose, onProfileUpdate }) => {
         // which reverts on-chain when sent to a deployed Smart Account contract, but succeeds 100% of the time on EOA.
         // Once received on EOA, the user can easily bridge it to their Smart Account via the Wallet page in one click!
         const faucetRecipient = privyUserAddress || account;
-        console.log(`[Onboarding] Welcome POL gift requested for EOA: ${faucetRecipient} to be bridged to Smart Account: ${account}`);
         
         requestTestPOLAdmin(faucetRecipient)
           .then(res => {
             if (res.success) {
-              console.log('[Onboarding] Welcome POL gift deposited successfully:', res.amount);
               // Mark user as welcomed in Firebase with gift result (still track on active account for consistency)
               markUserAsWelcomed(account, res).catch(() => {});
             }

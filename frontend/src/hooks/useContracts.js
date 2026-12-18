@@ -81,7 +81,6 @@ export const useContracts = () => {
     // Phase 4: Use smart account if available (sponsored, gasless)
     if (smartAccountClient) {
       try {
-        console.log('[useContracts] Creating post gaslessly via smart account:', ipfsHash);
         
         const hash = await smartAccountClient.writeContract({
           address: CONTRACT_ADDRESSES.POST_CONTRACT,
@@ -153,7 +152,6 @@ export const useContracts = () => {
     // Phase 4: Use smart account if available
     if (smartAccountClient) {
       try {
-        console.log('[useContracts] Following user gaslessly:', userAddress);
         const hash = await smartAccountClient.writeContract({
           address: CONTRACT_ADDRESSES.SOCIAL_CONTRACT,
           abi: SOCIAL_CONTRACT_ABI,
@@ -188,7 +186,6 @@ export const useContracts = () => {
     // Phase 4: Use smart account if available
     if (smartAccountClient) {
       try {
-        console.log('[useContracts] Unfollowing user gaslessly:', userAddress);
         const hash = await smartAccountClient.writeContract({
           address: CONTRACT_ADDRESSES.SOCIAL_CONTRACT,
           abi: SOCIAL_CONTRACT_ABI,
@@ -223,7 +220,6 @@ export const useContracts = () => {
     // Phase 4: Use smart account if available
     if (smartAccountClient) {
       try {
-        console.log('[useContracts] Liking post gaslessly:', postId);
         const hash = await smartAccountClient.writeContract({
           address: CONTRACT_ADDRESSES.SOCIAL_CONTRACT,
           abi: SOCIAL_CONTRACT_ABI,
@@ -258,7 +254,6 @@ export const useContracts = () => {
     // Phase 4: Use smart account if available
     if (smartAccountClient) {
       try {
-        console.log('[useContracts] Unliking post gaslessly:', postId);
         const hash = await smartAccountClient.writeContract({
           address: CONTRACT_ADDRESSES.SOCIAL_CONTRACT,
           abi: SOCIAL_CONTRACT_ABI,
@@ -293,7 +288,6 @@ export const useContracts = () => {
     // Phase 4: Use smart account if available (covers gas, user pays tip)
     if (smartAccountClient) {
       try {
-        console.log('[useContracts] Tipping post via smart account:', postId, recipientAddress, amount);
         const hash = await smartAccountClient.writeContract({
           address: CONTRACT_ADDRESSES.SOCIAL_CONTRACT,
           abi: SOCIAL_CONTRACT_ABI,
@@ -335,7 +329,6 @@ export const useContracts = () => {
     // Phase 4: Use smart account if available
     if (smartAccountClient) {
       try {
-        console.log('[useContracts] Reporting post gaslessly:', postId, reportType, reason);
         const hash = await smartAccountClient.writeContract({
           address: CONTRACT_ADDRESSES.POST_CONTRACT,
           abi: POST_CONTRACT_ABI,

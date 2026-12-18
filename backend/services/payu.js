@@ -1,22 +1,16 @@
 import crypto from 'crypto';
 
-const PAYU_KEY = process.env.PAYU_MERCHANT_KEY || 'uSK2M2';
-const PAYU_SALT = process.env.PAYU_MERCHANT_SALT || 'bcZZYm1jTZaVRMtWPf74DjjSOzUc3OTf';
 const PAYU_BASE_URL = process.env.PAYU_BASE_URL || 'https://test.payu.in/_payment';
 
 /**
- * Merchant key + salt used for hashing. The fallbacks above are PayU's public
- * sandbox credentials: they are only allowed outside live mode, otherwise anyone
- * could sign a fake "payment successful" callback with them.
+ * Merchant key + salt used for hashing. Both must come from the environment
+ * (PAYU_MERCHANT_KEY / PAYU_MERCHANT_SALT); there are no built-in fallbacks.
  */
 const getMerchantCreds = () => {
   const key = process.env.PAYU_MERCHANT_KEY;
   const salt = process.env.PAYU_MERCHANT_SALT;
   if (key && salt) return { key, salt };
-  if ((process.env.PAYU_MODE || 'test').toLowerCase() === 'live') {
-    throw new Error('PAYU_MERCHANT_KEY and PAYU_MERCHANT_SALT must be set when PAYU_MODE=live');
-  }
-  return { key: key || PAYU_KEY, salt: salt || PAYU_SALT };
+  throw new Error('PAYU_MERCHANT_KEY and PAYU_MERCHANT_SALT must be set');
 };
 
 /**
@@ -107,7 +101,7 @@ export const verifyPayuReverseHash = (body) => {
  * Get PayU gateway endpoint and mode
  */
 export const getPayuConfig = () => ({
-  key: process.env.PAYU_MERCHANT_KEY || PAYU_KEY,
+  key: process.env.PAYU_MERCHANT_KEY,
   baseUrl: process.env.PAYU_BASE_URL || PAYU_BASE_URL,
   mode: (process.env.PAYU_MODE || 'test').toLowerCase()
 });

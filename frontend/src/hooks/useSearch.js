@@ -119,8 +119,8 @@ export const useSearch = () => {
               // Self-healing: register address mapping in background
               createUserMapping(addr, profile).catch(e => {});
             }
-          } catch (error) {
-            console.log('Profile not found for address:', queryText);
+          } catch {
+            // No profile for this address: leave it out of the results.
           }
         }
       }

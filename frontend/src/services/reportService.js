@@ -10,7 +10,6 @@ export const saveReportNotification = async (reportData) => {
       status: 'pending' // pending, reviewed, resolved
     });
     
-    console.log('Report notification saved with ID: ', docRef.id);
     return docRef.id;
   } catch (error) {
     console.error('Error saving report notification: ', error);
@@ -27,7 +26,6 @@ export const saveRemovalNotification = async (removalData) => {
       notified: false
     });
     
-    console.log('Removal notification saved with ID: ', docRef.id);
     return docRef.id;
   } catch (error) {
     console.error('Error saving removal notification: ', error);

@@ -1,6 +1,9 @@
 node_modules
 .env
 frontend/.env
+.env.local
+.env.production
+.env.*.local
 
 # Hardhat files
 /cache
@@ -20,3 +23,16 @@ ignition/deployments/chain-31337
 # Frontend build
 frontend/dist
 frontend/node_modules
+
+# Logs (Firebase emulator writes firestore-debug.log / firebase-debug.log)
+*.log
+
+# The Graph build output (regenerate with `npm run build` in socio3-subgraph/)
+socio3-subgraph/build/
+
+# Local agent / editor state
+.claude/
+
+# Firebase native config files (mobile)
+google-services.json
+GoogleService-Info.plist

@@ -78,9 +78,7 @@ const TipNotifications = ({ isOpen, onClose }) => {
     if (!account) return;
     
     try {
-      console.log('Loading unread count for account:', account);
       const count = await getUnreadTipCount(account);
-      console.log('Unread count:', count);
       setUnreadCount(count);
     } catch (error) {
       console.error('Error loading unread count:', error);
