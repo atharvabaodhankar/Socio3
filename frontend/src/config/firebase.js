@@ -21,10 +21,7 @@ export const auth = getAuth(app);
 
 // Connect to emulator only when explicitly enabled
 if (import.meta.env.VITE_USE_FIREBASE_EMULATOR === 'true') {
-  console.log('[Firebase] Using Firestore Emulator at localhost:9080');
   connectFirestoreEmulator(db, 'localhost', 9080);
-} else {
-  console.log('[Firebase] Connected to production Firestore');
 }
 
 export default app;

@@ -22,21 +22,6 @@ export const Web3Provider = ({ children }) => {
   const [signer, setSigner] = useState(null);
   const [isConnecting, setIsConnecting] = useState(false);
 
-  // Diagnostics
-  useEffect(() => {
-    if (ready) {
-      console.log('=== Socio3 V2 Auth Diagnostics ===');
-      console.log('Privy Ready:', ready);
-      console.log('Authenticated:', authenticated);
-      console.log('User Address (EOA):', userAddress);
-      console.log('Wallets count:', wallets?.length);
-      console.log('Wallets array:', wallets);
-      console.log('Smart Account Address (AA):', smartAccountAddress);
-      console.log('Smart Account Ready:', aaReady);
-      console.log('==================================');
-    }
-  }, [ready, authenticated, userAddress, wallets, smartAccountAddress, aaReady]);
-
   // Synchronize Ethers provider/signer with Privy active wallet for V1 compat (reads & tips)
   useEffect(() => {
     const syncEthers = async () => {

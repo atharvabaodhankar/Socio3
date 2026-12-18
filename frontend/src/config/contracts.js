@@ -20,7 +20,7 @@ export const PROFILE_CONTRACT_ABI = [{"type":"event","anonymous":false,"name":"P
 export const NETWORK_CONFIG = {
   chainId: 80002,
   chainName: 'Polygon Amoy',
-  rpcUrl: import.meta.env.VITE_RPC_URL || "https://polygon-amoy.g.alchemy.com/v2/YH8ErTqInvcMQ4ZkvCzSMVXee0aAg8LG",
+  rpcUrl: import.meta.env.VITE_RPC_URL || "https://rpc-amoy.polygon.technology",
   blockExplorer: import.meta.env.VITE_BLOCK_EXPLORER || "https://amoy.polygonscan.com",
   nativeCurrency: { name: 'POL', symbol: 'POL', decimals: 18 }
 };

@@ -61,10 +61,8 @@ const Messages = () => {
     useEffect(() => {
         if (!account) return;
 
-        console.log('[Messages] Subscribing to chats for:', account);
         
         const unsubscribe = subscribeToMyChats(account, (chatsData) => {
-            console.log('[Messages] Received chats update:', chatsData.length, 'chats');
             setChats(chatsData);
 
             // Load profiles for all chat participants

@@ -16,6 +16,9 @@ process.env.NODE_ENV = 'test';
 delete process.env.PRIVY_APP_ID;
 delete process.env.PRIVY_APP_SECRET;
 delete process.env.REQUIRE_AUTH;
+// Fake PayU sandbox credentials for hashing tests (not real values).
+process.env.PAYU_MERCHANT_KEY = 'test_merchant_key';
+process.env.PAYU_MERCHANT_SALT = 'test_merchant_salt_not_real';
 
 // Deterministic "smart account" for owner wallets, no chain access needed.
 const smartAccountOf = (owner) => `0x${'5a'.repeat(10)}${owner.slice(-20)}`.toLowerCase();
@@ -236,7 +239,7 @@ await runTest('PayU Reverse Hash correctly verifies authentic signature', async 
 
   // Compute valid reverse hash matching standard formula
   const crypto = await import('crypto');
-  const salt = process.env.PAYU_MERCHANT_SALT || 'bcZZYm1jTZaVRMtWPf74DjjSOzUc3OTf';
+  const salt = process.env.PAYU_MERCHANT_SALT;
   const fields = [
     salt,
     'success',

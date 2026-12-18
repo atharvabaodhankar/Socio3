@@ -80,7 +80,6 @@ export const createUserMapping = async (address, profile) => {
     };
 
     await setDoc(userRef, userData, { merge: true });
-    console.log('User mapping created/updated:', address);
     return userData;
   } catch (error) {
     console.error('Error creating user mapping:', error);
@@ -199,7 +198,6 @@ export const deleteUserMapping = async (address) => {
   try {
     const userRef = doc(db, USERS_COLLECTION, address.toLowerCase());
     await deleteDoc(userRef);
-    console.log('User mapping deleted:', address);
   } catch (error) {
     console.error('Error deleting user mapping:', error);
     throw error;

@@ -58,11 +58,9 @@ export const usePrivyAuth = () => {
     if (!hasEmbeddedWallet) {
       createAttemptedRef.current = true;
       setIsCreatingWallet(true);
-      console.log('[usePrivyAuth] Authenticated user has no embedded wallet, creating one now...');
 
       createWallet()
         .then((newWallet) => {
-          console.log('[usePrivyAuth] Successfully created embedded wallet:', newWallet?.address);
           if (newWallet?.address) {
             setUserAddress(newWallet.address);
           }

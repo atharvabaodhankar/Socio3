@@ -41,7 +41,6 @@ const getFeeData = async (provider) => {
 // Save user profile to blockchain + IPFS
 export const saveUserProfile = async (signerOrSmartClient, profileData) => {
   try {
-    console.log("=== SAVE USER PROFILE CALLED ===");
     
     const isSmartClient = signerOrSmartClient && typeof signerOrSmartClient.writeContract === 'function';
     let userAddress;
@@ -61,7 +60,6 @@ export const saveUserProfile = async (signerOrSmartClient, profileData) => {
     let txHash = '';
     
     if (isSmartClient) {
-      console.log("Saving profile gaslessly via Smart Account Client...");
       
       let hasProfile = false;
       try {
@@ -78,7 +76,6 @@ export const saveUserProfile = async (signerOrSmartClient, profileData) => {
 
       let hash;
       if (hasProfile) {
-        console.log("Updating profile gaslessly...");
         hash = await signerOrSmartClient.writeContract({
           address: CONTRACT_ADDRESSES.PROFILE_CONTRACT,
           abi: PROFILE_CONTRACT_ABI,
@@ -86,7 +83,6 @@ export const saveUserProfile = async (signerOrSmartClient, profileData) => {
           args: [ipfsHash]
         });
       } else {
-        console.log("Creating profile gaslessly...");
         const username = profileData.username || "";
         hash = await signerOrSmartClient.writeContract({
           address: CONTRACT_ADDRESSES.PROFILE_CONTRACT,
@@ -126,7 +122,6 @@ export const saveUserProfile = async (signerOrSmartClient, profileData) => {
       // Fallback MetaMask Ethers write flow
       const provider = signerOrSmartClient.provider;
       const fees = await getFeeData(provider);
-      console.log("Using gas fees:", fees);
 
       const contract = new ethers.Contract(CONTRACT_ADDRESSES.PROFILE_CONTRACT, PROFILE_CONTRACT_ABI, signerOrSmartClient);
       
@@ -137,12 +132,10 @@ export const saveUserProfile = async (signerOrSmartClient, profileData) => {
 
       let tx;
       if (hasProfile) {
-        console.log("Updating profile with fees...");
         const estimatedGas = await contract.updateProfile.estimateGas(ipfsHash, { ...fees });
         const gasLimit = (estimatedGas * 120n) / 100n;
         tx = await contract.updateProfile(ipfsHash, { ...fees, gasLimit });
       } else {
-        console.log("Creating profile with fees...");
         const username = profileData.username || "";
         const estimatedGas = await contract.createProfile.estimateGas(ipfsHash, username, { ...fees });
         const gasLimit = (estimatedGas * 120n) / 100n;
@@ -177,7 +170,6 @@ export const saveUserProfile = async (signerOrSmartClient, profileData) => {
 // Get user profile from blockchain (via The Graph) + IPFS
 export const getUserProfile = async (provider, userAddress) => {
   try {
-    console.log('[getUserProfile] Fetching profile for:', userAddress);
     
     // Import here to avoid circular dependency
     const { getUserFromGraph } = await import("./graphService");
@@ -185,10 +177,8 @@ export const getUserProfile = async (provider, userAddress) => {
     // 1. Get profile metadata from The Graph (INSTANT)
     const graphUser = await getUserFromGraph(userAddress);
     
-    console.log('[getUserProfile] Graph data:', graphUser);
 
     if (!graphUser || !graphUser.profileIpfsHash) {
-      console.log('[getUserProfile] Profile does not exist in Graph, returning default');
       return getDefaultProfile(userAddress);
     }
 
@@ -202,7 +192,6 @@ export const getUserProfile = async (provider, userAddress) => {
       }
 
       const profileData = await response.json();
-      console.log('[getUserProfile] Profile data from IPFS:', profileData);
 
       return {
         ...profileData,

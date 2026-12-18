@@ -2,7 +2,7 @@
  * The Graph Subgraph Client Helper
  */
 
-import { ENV } from '@/constants/env';
+import { ENV } from '@/config/env';
 
 export async function querySubgraph<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
   const response = await fetch(ENV.GRAPH_URL, {

@@ -122,13 +122,6 @@ const Profile = () => {
 
   // Load user profile and tip stats
   useEffect(() => {
-    console.log('=== Profile Page Diagnostics ===');
-    console.log('profileAddress:', profileAddress);
-    console.log('account:', account);
-    console.log('isConnected:', isConnected);
-    console.log('isOwnProfile:', isOwnProfile);
-    console.log('================================');
-
     if (profileAddress) {
       setUserProfile(null);
       setProfileLoading(true);

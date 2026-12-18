@@ -27,9 +27,7 @@ export const useLikedPosts = (userAddress) => {
     setError(null);
     
     try {
-      console.log(`Loading liked posts for ${userAddress}`);
       const likedPostsData = await getLikedPosts(userAddress);
-      console.log(`Found ${likedPostsData.length} liked posts`);
       
       // Convert Firebase data to post format
       const formattedPosts = likedPostsData.map(likedPost => ({
