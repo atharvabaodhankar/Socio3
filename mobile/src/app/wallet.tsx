@@ -10,23 +10,22 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   RefreshControl,
-  Keyboard,
 } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWallet } from '@/hooks/useWallet';
 import {
   AppCard,
   PrimaryButton,
   Badge,
-  Modal,
-  InputField,
   Toast,
+  TipSheet,
 } from '@/components/ui';
 import { Palette } from '@/theme/colors';
 import { Typography } from '@/theme/typography';
 import { Spacing, Radii } from '@/theme/spacing';
 import { FontFamily } from '@/theme/fonts';
 import { formatAddress, formatRelativeTime, formatSparks } from '@/utils/formatting';
-import { isValidAddress } from '@/services/sparksService';
 import {
   Zap,
   Gift,
@@ -42,8 +41,6 @@ import {
   CheckCircle2,
 } from 'lucide-react-native';
 
-const PREDEFINED_SPARKS = ['10', '25', '50', '100', '250', '500'];
-
 export default function WalletScreen() {
   const {
     balanceData,
@@ -51,11 +48,9 @@ export default function WalletScreen() {
     topSupporters,
     loading,
     claiming,
-    tipping,
     message,
     error,
     claimWelcome,
-    sendTip,
     clearMessage,
     reloadWallet,
   } = useWallet();
@@ -63,10 +58,8 @@ export default function WalletScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [isSendModalOpen, setIsSendModalOpen] = useState(false);
-  const [recipient, setRecipient] = useState('');
-  const [amount, setAmount] = useState('25');
-  const [tipMessage, setTipMessage] = useState('');
   const [localFeedback, setLocalFeedback] = useState<string | null>(null);
+  const insets = useSafeAreaInsets();
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -74,59 +67,17 @@ export default function WalletScreen() {
     setRefreshing(false);
   }, [reloadWallet]);
 
-  const copyToClipboard = (text: string, key: string) => {
-    setCopiedKey(key);
-    setLocalFeedback(`Copied address: ${formatAddress(text)}`);
-    setTimeout(() => setCopiedKey(null), 2000);
-  };
-
-  const handleSendTip = async () => {
-    Keyboard.dismiss();
-    const cleanTo = recipient.trim();
-    if (!cleanTo || !amount) return;
-
-    if (!isValidAddress(cleanTo)) {
-      setLocalFeedback('Please enter a valid 40-character Ethereum address');
-      return;
-    }
-
-    const numAmount = parseInt(amount, 10);
-    if (isNaN(numAmount) || numAmount <= 0) {
-      setLocalFeedback('Please enter a positive amount of Sparks');
-      return;
-    }
-
-    if (balanceData && balanceData.balance < numAmount) {
-      setLocalFeedback(
-        `Insufficient Sparks. You have ${balanceData.balance} Sparks, but need ${numAmount}.`
-      );
-      return;
-    }
-
-    const success = await sendTip({
-      toAddress: cleanTo,
-      amount: numAmount,
-      message: tipMessage.trim() || undefined,
-    });
-
-    if (success) {
-      setLocalFeedback(`Sent ${numAmount} Sparks to ${formatAddress(cleanTo)}! ⚡️`);
-      setIsSendModalOpen(false);
-      setRecipient('');
-      setAmount('25');
-      setTipMessage('');
+  const copyToClipboard = async (text: string, key: string) => {
+    try {
+      await Clipboard.setStringAsync(text);
+      setCopiedKey(key);
+      setLocalFeedback(`Copied address: ${formatAddress(text)}`);
+      setTimeout(() => setCopiedKey(null), 2000);
+    } catch {
+      setLocalFeedback('Could not copy the address');
     }
   };
 
-  const numAmount = parseInt(amount, 10);
-  const isInsufficient = Boolean(
-    balanceData && !isNaN(numAmount) && numAmount > balanceData.balance
-  );
-  const isRecipientSelf = Boolean(
-    balanceData &&
-      recipient.trim().toLowerCase() === balanceData.address.toLowerCase()
-  );
-  const isValidRecipient = isValidAddress(recipient.trim());
 
   if (loading && !refreshing && !balanceData) {
     return (
@@ -140,7 +91,7 @@ export default function WalletScreen() {
   return (
     <View style={styles.screen}>
       <ScrollView
-        contentContainerStyle={styles.container}
+        contentContainerStyle={[styles.container, { paddingBottom: Spacing['4xl'] + insets.bottom }]}
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
@@ -403,105 +354,12 @@ export default function WalletScreen() {
         )}
       </ScrollView>
 
-      {/* Send Tip Modal */}
-      <Modal
+      {/* Tip a creator: search by username or paste an address */}
+      <TipSheet
         visible={isSendModalOpen}
         onClose={() => setIsSendModalOpen(false)}
-        title="Send Sparks Tip"
-      >
-        <InputField
-          label="Recipient Address"
-          placeholder="0x... (40 hex characters)"
-          value={recipient}
-          onChangeText={setRecipient}
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
-
-        {recipient.trim().length > 0 && !isValidRecipient ? (
-          <View style={styles.warningRow}>
-            <AlertCircle size={14} color={Palette.error} />
-            <Text style={styles.warningText}>
-              Must be a valid 40-character 0x Ethereum address
-            </Text>
-          </View>
-        ) : null}
-
-        {isRecipientSelf ? (
-          <View style={styles.warningRow}>
-            <AlertCircle size={14} color={Palette.error} />
-            <Text style={styles.warningText}>Cannot tip your own account</Text>
-          </View>
-        ) : null}
-
-        <View style={styles.balancePromptRow}>
-          <Text style={styles.quickLabel}>Select Amount (Sparks)</Text>
-          <Text style={styles.availableBalanceText}>
-            Available: {balanceData ? formatSparks(balanceData.balance) : '0'} ⚡️
-          </Text>
-        </View>
-
-        <View style={styles.chipRow}>
-          {PREDEFINED_SPARKS.map((preset) => {
-            const isSelected = amount === preset;
-            return (
-              <TouchableOpacity
-                key={preset}
-                onPress={() => setAmount(preset)}
-                style={[styles.chip, isSelected && styles.chipSelected]}
-                accessibilityRole="button"
-                accessibilityLabel={`${preset} Sparks`}
-              >
-                <Text
-                  style={[styles.chipText, isSelected && styles.chipTextSelected]}
-                >
-                  {preset}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        <InputField
-          label="Custom Sparks Amount"
-          placeholder="Enter amount"
-          value={amount}
-          onChangeText={setAmount}
-          keyboardType="numeric"
-        />
-
-        {isInsufficient ? (
-          <View style={styles.warningRow}>
-            <AlertCircle size={14} color={Palette.error} />
-            <Text style={styles.warningText}>
-              Insufficient balance. You need {amount} Sparks.
-            </Text>
-          </View>
-        ) : null}
-
-        <InputField
-          label="Message to Creator (Optional)"
-          placeholder="Add an encouraging note..."
-          value={tipMessage}
-          onChangeText={setTipMessage}
-        />
-
-        <PrimaryButton
-          title={tipping ? 'Sending Tip...' : `Send ${amount || '0'} Sparks ⚡️`}
-          onPress={handleSendTip}
-          loading={tipping}
-          disabled={
-            tipping ||
-            !isValidRecipient ||
-            isRecipientSelf ||
-            isInsufficient ||
-            !amount ||
-            Number(amount) <= 0
-          }
-          style={{ marginTop: Spacing.md }}
-          accessibilityLabel={`Confirm sending ${amount || '0'} Sparks`}
-        />
-      </Modal>
+        onTipped={() => reloadWallet()}
+      />
 
       <Toast
         visible={Boolean(localFeedback || message || error)}

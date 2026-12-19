@@ -22,6 +22,8 @@ import {
   ErrorState,
   Badge,
   Toast,
+  TipSheet,
+  TipRecipient,
 } from '@/components/ui';
 import { Palette } from '@/theme/colors';
 import { Typography } from '@/theme/typography';
@@ -46,6 +48,9 @@ export default function SearchScreen() {
   } = useSearch();
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [tipTarget, setTipTarget] = useState<{ recipient: TipRecipient; postId: string } | null>(
+    null
+  );
 
   return (
     <View style={styles.screen}>
@@ -152,10 +157,7 @@ export default function SearchScreen() {
                 key={user.address}
                 style={styles.userCard}
                 onPress={() =>
-                  router.push({
-                    pathname: '/profile',
-                    params: { address: user.address },
-                  })
+                  router.push(`/user/${user.address}`)
                 }
               >
                 <Avatar
@@ -185,10 +187,7 @@ export default function SearchScreen() {
                   title="View"
                   size="sm"
                   onPress={() =>
-                    router.push({
-                      pathname: '/profile',
-                      params: { address: user.address },
-                    })
+                    router.push(`/user/${user.address}`)
                   }
                 />
               </AppCard>
@@ -218,6 +217,17 @@ export default function SearchScreen() {
                   hasLiked: post.hasLiked,
                 }}
                 onPress={() => router.push(`/post/${post.id}`)}
+                onAuthorPress={() => router.push(`/user/${post.author}`)}
+                onTip={() =>
+                  setTipTarget({
+                    recipient: {
+                      address: post.author,
+                      name: post.authorUsername || undefined,
+                      avatarUrl: post.authorAvatarUrl,
+                    },
+                    postId: post.id,
+                  })
+                }
                 onShare={() => setToastMessage('Post link copied to clipboard')}
               />
             ))
@@ -229,6 +239,13 @@ export default function SearchScreen() {
           )
         )}
       </ScrollView>
+
+      <TipSheet
+        visible={Boolean(tipTarget)}
+        onClose={() => setTipTarget(null)}
+        recipient={tipTarget?.recipient}
+        postId={tipTarget?.postId}
+      />
 
       <Toast
         visible={Boolean(toastMessage)}

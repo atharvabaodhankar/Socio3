@@ -15,7 +15,7 @@ import { Palette } from '@/theme/colors';
 import { Typography } from '@/theme/typography';
 import { Spacing, Radii } from '@/theme/spacing';
 import { FontFamily } from '@/theme/fonts';
-import { formatAddress, formatRelativeTime } from '@/utils/formatting';
+import { formatAddress, formatRelativeTime, formatPol } from '@/utils/formatting';
 
 export interface PostCardData {
   id: string;
@@ -39,6 +39,8 @@ export interface PostCardProps {
   onTip?: () => void;
   onShare?: () => void;
   onOptions?: () => void;
+  /** Tap on the avatar or name; opens the creator's profile. */
+  onAuthorPress?: () => void;
 }
 
 export const PostCard: React.FC<PostCardProps> = ({
@@ -49,6 +51,7 @@ export const PostCard: React.FC<PostCardProps> = ({
   onTip,
   onShare,
   onOptions,
+  onAuthorPress,
 }) => {
   const authorAddress = typeof post.author === 'string' ? post.author : '';
   const authorName = post.displayName || (authorAddress ? formatAddress(authorAddress) : 'Anonymous');
@@ -72,7 +75,15 @@ export const PostCard: React.FC<PostCardProps> = ({
     <AppCard style={styles.card} onPress={onPress} noPadding>
       {/* ── Header: Avatar, Author, Options ── */}
       <View style={styles.header}>
-        <View style={styles.authorRow}>
+        <TouchableOpacity
+          style={styles.authorRow}
+          onPress={onAuthorPress}
+          disabled={!onAuthorPress}
+          activeOpacity={0.7}
+          hitSlop={{ top: 6, bottom: 6 }}
+          accessibilityRole="button"
+          accessibilityLabel={`Open ${authorName}'s profile`}
+        >
           <Avatar
             name={authorName}
             imageUrl={post.avatarUrl}
@@ -88,7 +99,7 @@ export const PostCard: React.FC<PostCardProps> = ({
               <Text style={styles.timeText}>{timeString}</Text>
             </View>
           </View>
-        </View>
+        </TouchableOpacity>
 
         {onOptions ? (
           <TouchableOpacity
@@ -170,10 +181,13 @@ export const PostCard: React.FC<PostCardProps> = ({
             accessibilityLabel="Tip author with Sparks"
           >
             <Zap size={16} color={Palette.accentGold} fill={Palette.accentGold} />
-            <Text style={[styles.actionCount, styles.tipText]}>
-              {post.tipsAmount ? `${post.tipsAmount} Sparks` : 'Tip'}
-            </Text>
+            <Text style={[styles.actionCount, styles.tipText]}>Tip</Text>
           </TouchableOpacity>
+
+          {/* On-chain POL tips (web shows the same "POL in tips"); hidden when it rounds to 0 */}
+          {formatPol(post.tipsAmount) ? (
+            <Text style={styles.polTips}>{formatPol(post.tipsAmount)} POL</Text>
+          ) : null}
         </View>
 
         {/* Share */}
@@ -296,6 +310,12 @@ const styles = StyleSheet.create({
   tipText: {
     color: Palette.accentGold,
     fontWeight: '600',
+  },
+  polTips: {
+    color: Palette.textMuted,
+    fontFamily: FontFamily.bodyMedium,
+    fontSize: Typography.sizes.xs,
+    marginLeft: -Spacing.sm,
   },
   shareBtn: {
     padding: 4,

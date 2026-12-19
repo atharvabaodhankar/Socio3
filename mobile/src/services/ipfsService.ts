@@ -126,9 +126,17 @@ export const ipfsService = {
    */
   async uploadMedia(uri: string, filename = 'post.jpg'): Promise<UploadResult> {
     try {
-      const isVideo = uri.endsWith('.mp4') || uri.endsWith('.mov') || filename.endsWith('.mp4');
-      const isPng = uri.endsWith('.png') || filename.endsWith('.png');
-      const mimeType = isVideo ? 'video/mp4' : isPng ? 'image/png' : 'image/jpeg';
+      const lower = `${uri} ${filename}`.toLowerCase();
+      const isVideo = /\.(mp4|mov|m4v)\b/.test(lower);
+      const mimeType = isVideo
+        ? 'video/mp4'
+        : /\.png\b/.test(lower)
+        ? 'image/png'
+        : /\.webp\b/.test(lower)
+        ? 'image/webp'
+        : /\.gif\b/.test(lower)
+        ? 'image/gif'
+        : 'image/jpeg';
 
       const formData = new FormData();
       formData.append('file', {
@@ -137,9 +145,9 @@ export const ipfsService = {
         type: mimeType,
       } as any);
 
-      const res = await apiClient.post<any>('/api/ipfs/upload', formData, {
-        headers: { Accept: 'application/json' },
-        timeoutMs: 15000,
+      // Upload through XMLHttpRequest: expo/fetch cannot send { uri } file parts.
+      const res = await apiClient.upload<any>('/api/ipfs/upload', formData, {
+        timeoutMs: isVideo ? 120000 : 60000,
       });
 
       if (!res.ok) {
@@ -185,9 +193,8 @@ export const ipfsService = {
         type: 'application/json',
       } as any);
 
-      const res = await apiClient.post<any>('/api/ipfs/upload', formData, {
-        headers: { Accept: 'application/json' },
-        timeoutMs: 12000,
+      const res = await apiClient.upload<any>('/api/ipfs/upload', formData, {
+        timeoutMs: 30000,
       });
 
       if (res.ok && res.data?.ipfsHash) {

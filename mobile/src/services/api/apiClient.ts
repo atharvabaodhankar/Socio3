@@ -213,6 +213,72 @@ export class ApiClient {
     }
   }
 
+  /**
+   * Multipart upload through React Native's own XMLHttpRequest.
+   *
+   * Expo replaces the global fetch with expo/fetch, which cannot send React Native
+   * file parts ({ uri, name, type }) and throws "Unsupported FormDataPart
+   * implementation". XMLHttpRequest still uses React Native's networking, which
+   * streams file://, content:// and data: URIs straight from disk.
+   */
+  async upload<T = any>(
+    endpoint: string,
+    formData: FormData,
+    config: { timeoutMs?: number; authToken?: string | null } = {}
+  ): Promise<ApiResponse<T>> {
+    const url = endpoint.startsWith('http')
+      ? endpoint
+      : `${this.baseUrl}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
+
+    let token = config.authToken;
+    if (!token && this.authTokenGetter) {
+      try {
+        token = await this.authTokenGetter();
+      } catch {
+        // Token getter failed; proceed unauthenticated
+      }
+    }
+
+    return new Promise<ApiResponse<T>>((resolve) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', url);
+      xhr.timeout = config.timeoutMs || 60000;
+      xhr.setRequestHeader('Accept', 'application/json');
+      if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+
+      const fail = (message: string) => {
+        const normalized = this.normalizeError(new Error(message), 0);
+        resolve({ success: false, ok: false, error: normalized, status: normalized.statusCode || 0 });
+      };
+
+      xhr.onload = () => {
+        let parsed: any = null;
+        const text = xhr.responseText;
+        if (text) {
+          try {
+            parsed = JSON.parse(text);
+          } catch {
+            parsed = text;
+          }
+        }
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve({ success: true, ok: true, data: parsed as T, status: xhr.status });
+          return;
+        }
+        const errorMsg = parsed?.error || parsed?.message;
+        resolve({
+          success: false,
+          ok: false,
+          error: this.normalizeError(errorMsg, xhr.status),
+          status: xhr.status,
+        });
+      };
+      xhr.onerror = () => fail('Network request failed');
+      xhr.ontimeout = () => fail('Request timeout');
+      xhr.send(formData);
+    });
+  }
+
   private normalizeConfig(
     config?: Omit<RequestConfig, 'body' | 'method'> | Record<string, string>
   ): RequestConfig {

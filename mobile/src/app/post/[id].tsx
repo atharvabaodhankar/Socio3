@@ -19,10 +19,10 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import { Image } from 'expo-image';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePostDetails } from '@/hooks/usePostDetails';
-import { Avatar, AppCard, Modal, PrimaryButton, Toast, Badge, EmptyState, CommentSkeleton } from '@/components/ui';
+import { Avatar, AppCard, Toast, Badge, EmptyState, CommentSkeleton, TipSheet } from '@/components/ui';
 import { Palette } from '@/theme/colors';
 import { Typography } from '@/theme/typography';
 import { Spacing, Radii } from '@/theme/spacing';
@@ -45,11 +45,9 @@ export default function PostDetailsScreen() {
     isSubmitting,
     handleLike,
     handleAddComment,
-    handleTipPost,
   } = usePostDetails(id || '1');
 
   const [isTipModalOpen, setIsTipModalOpen] = useState(false);
-  const [selectedTip, setSelectedTip] = useState(10);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const heartScale = useSharedValue(1);
@@ -73,14 +71,6 @@ export default function PostDetailsScreen() {
     }
   };
 
-  const onConfirmTip = async () => {
-    const ok = await handleTipPost(selectedTip);
-    if (ok) {
-      setToastMessage(`Tipped ${selectedTip} Sparks to creator! ⚡️`);
-      setIsTipModalOpen(false);
-    }
-  };
-
   if (loading || !post) {
     return (
       <View style={[styles.screen, styles.center]}>
@@ -98,16 +88,30 @@ export default function PostDetailsScreen() {
     >
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* Author Header */}
-        <View style={styles.authorHeader}>
-          <Avatar name={post.author} size="md" />
+        <TouchableOpacity
+          style={styles.authorHeader}
+          onPress={() => router.push(`/user/${post.author}`)}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Open creator profile"
+        >
+          <Avatar
+            name={post.authorUsername || post.author}
+            imageUrl={post.authorAvatarUrl}
+            size="md"
+          />
           <View style={styles.authorMeta}>
             <Text style={styles.authorName}>
-              {formatAddress(post.author)}
+              {post.authorUsername
+                ? post.authorUsername.startsWith('@')
+                  ? post.authorUsername
+                  : `@${post.authorUsername}`
+                : formatAddress(post.author)}
             </Text>
             <Text style={styles.authorAddress}>{formatAddress(post.author)}</Text>
           </View>
           <Text style={styles.timestamp}>{formatRelativeTime(post.timestamp)}</Text>
-        </View>
+        </TouchableOpacity>
 
         {/* Media / Image */}
         {post.imageUrl ? (
@@ -257,47 +261,17 @@ export default function PostDetailsScreen() {
         </View>
       </View>
 
-      {/* Tip Modal */}
-      <Modal
+      {/* Tip: creator and post are filled in */}
+      <TipSheet
         visible={isTipModalOpen}
         onClose={() => setIsTipModalOpen(false)}
-        title="Tip Creator with Sparks"
-      >
-        <Text style={styles.modalSub}>
-          Send Sparks to support this content creator with 0 gas fees on Polygon Amoy.
-        </Text>
-        <View style={styles.tipOptionsRow}>
-          {[10, 25, 50, 100].map((amt) => (
-            <TouchableOpacity
-              key={amt}
-              onPress={() => setSelectedTip(amt)}
-              style={[
-                styles.tipOptionBtn,
-                selectedTip === amt && styles.tipOptionBtnActive,
-              ]}
-            >
-              <Zap
-                size={14}
-                color={selectedTip === amt ? '#000000' : Palette.accentGold}
-                fill={selectedTip === amt ? '#000000' : Palette.accentGold}
-              />
-              <Text
-                style={[
-                  styles.tipOptionText,
-                  selectedTip === amt && styles.tipOptionTextActive,
-                ]}
-              >
-                {amt}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-        <PrimaryButton
-          title={`Confirm Tip (${selectedTip} Sparks)`}
-          onPress={onConfirmTip}
-          style={{ marginTop: Spacing.xl }}
-        />
-      </Modal>
+        recipient={{
+          address: post.author,
+          name: post.authorUsername || undefined,
+          avatarUrl: post.authorAvatarUrl,
+        }}
+        postId={post.id}
+      />
 
       <Toast
         visible={Boolean(toastMessage)}
